@@ -24,6 +24,7 @@ fn usage() {
     println!("  anima index rebuild | search <mots…>");
     println!("  anima lint | compteur | acteurs [init | modele A-2 <modele>]");
     println!("  anima pull <sujet> · search <mots> · stats · export [--format md|json] [--out fichier]");
+    println!("  anima sujets <dossier 2-Chantiers> · sessions <dossier Sessions>");
     println!("  anima projeter <dossier>   (Markdown : Faits/, Sujets/, MOC — n'écrit que dans ce dossier)");
     println!("  anima ref <REF>");
     println!("  anima --version");
@@ -346,7 +347,11 @@ fn wake_cmd(args: &[String]) {
     let identite_path = h.join("identity.md");
     let identite = std::fs::read_to_string(&identite_path).ok();
     let today = flag(args, "--today").unwrap_or_else(anima_core::facts::today);
-    let w = anima_core::wake::build(&st, &today, budget, identite.as_deref());
+    let vault = flag(args, "--vault").or_else(|| std::env::var("ANIMA_VAULT").ok());
+    let sujets = vault
+        .map(|v| anima_core::sujets::charger_sujets(&std::path::Path::new(&v).join("2-Chantiers")))
+        .unwrap_or_default();
+    let w = anima_core::wake::build_sujets(&st, &sujets, &today, budget, identite.as_deref());
     println!("{}", w.text);
     eprintln!("— {} tokens (budget {}), {} fait(s) référencé(s)", w.tokens, budget, w.refs.len());
 }
@@ -388,6 +393,36 @@ fn acteurs_cmd(args: &[String]) {
             }
         }
     }
+}
+
+fn sujets_cmd(args: &[String]) {
+    let dir = match args.first() {
+        Some(d) => d.clone(),
+        None => {
+            eprintln!("anima sujets : dossier 2-Chantiers attendu");
+            std::process::exit(2);
+        }
+    };
+    let sujets = anima_core::sujets::charger_sujets(std::path::Path::new(&dir));
+    for s in &sujets {
+        println!("{} · {} · {} — cible : {} · prochain pas : {}", s.topic, s.title, s.status, s.cible, s.prochain_pas);
+    }
+    eprintln!("— {} sujet(s)", sujets.len());
+}
+
+fn sessions_cmd(args: &[String]) {
+    let dir = match args.first() {
+        Some(d) => d.clone(),
+        None => {
+            eprintln!("anima sessions : dossier Sessions attendu");
+            std::process::exit(2);
+        }
+    };
+    let sessions = anima_core::sessions::charger_sessions(std::path::Path::new(&dir));
+    for s in &sessions {
+        println!("{} · {} · {} · sujets : {}", s.id, s.date, s.status, s.sujets.join(", "));
+    }
+    eprintln!("— {} session(s)", sessions.len());
 }
 
 fn pull_cmd(args: &[String]) {
@@ -555,6 +590,8 @@ fn main() {
         Some("compteur") => compteur_cmd(),
         Some("acteurs") => acteurs_cmd(&args[1..]),
         Some("pull") => pull_cmd(&args[1..]),
+        Some("sujets") => sujets_cmd(&args[1..]),
+        Some("sessions") => sessions_cmd(&args[1..]),
         Some("search") => search_cmd(&args[1..]),
         Some("stats") => stats_cmd(),
         Some("export") => export_cmd(&args[1..]),

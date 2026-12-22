@@ -65,16 +65,21 @@ fn coupe(s: &str, max: usize) -> String {
 
 /// Compose le wake depuis les faits vivants.
 pub fn build(st: &Facts, today: &str, budget: usize, identite: Option<&str>) -> Wake {
+    build_sujets(st, &[], today, budget, identite)
+}
+
+/// Variante avec les sujets du vault (cible, prochain pas) : THEME les affiche en priorité.
+pub fn build_sujets(st: &Facts, sujets_vault: &[crate::sujets::Sujet], today: &str, budget: usize, identite: Option<&str>) -> Wake {
     // Sujets : uniquement les faits vivants, groupés, triés par date la plus récente.
     let mut par_sujet: BTreeMap<String, Vec<&crate::facts::Fact>> = BTreeMap::new();
     for f in st.facts.iter().filter(|f| f.statut == Statut::Vive) {
         par_sujet.entry(f.sujet.clone()).or_default().push(f);
     }
-    let mut sujets: Vec<(String, Vec<&crate::facts::Fact>)> = par_sujet.into_iter().collect();
-    for (_, fs) in sujets.iter_mut() {
+    let mut groupes: Vec<(String, Vec<&crate::facts::Fact>)> = par_sujet.into_iter().collect();
+    for (_, fs) in groupes.iter_mut() {
         fs.sort_by(|a, b| (b.valide_du.as_str(), b.id.as_str()).cmp(&(a.valide_du.as_str(), a.id.as_str())));
     }
-    sujets.sort_by(|a, b| {
+    groupes.sort_by(|a, b| {
         let da = a.1.first().map(|f| f.valide_du.clone()).unwrap_or_default();
         let db = b.1.first().map(|f| f.valide_du.clone()).unwrap_or_default();
         (db, b.1.len()).cmp(&(da, a.1.len()))
@@ -86,7 +91,7 @@ pub fn build(st: &Facts, today: &str, budget: usize, identite: Option<&str>) -> 
 
     let mut cap: usize = 150; // coupe par ligne de sujet
     let mut voix_n: usize = 4;
-    let mut sujet_n: usize = sujets.len();
+    let mut sujet_n: usize = if groupes.is_empty() { sujets_vault.len() } else { groupes.len() };
     loop {
         let mut lines: Vec<String> = Vec::new();
         if let Some(id) = identite {
@@ -97,21 +102,38 @@ pub fn build(st: &Facts, today: &str, budget: usize, identite: Option<&str>) -> 
         }
         lines.push(format!("Aujourd'hui : {today} (les [J-N] comptent en jours avant aujourd'hui)."));
         lines.push("## THEME — SUJETS ACTIFS".to_string());
-        if sujets.is_empty() {
-            lines.push("- (aucun fait vivant)".to_string());
-        }
-        for (nom, fs) in sujets.iter().take(sujet_n) {
-            let f = fs[0];
-            lines.push(format!(
-                "- {nom} : {} · {} faits · {} [{}]",
-                jour_j(today, &f.valide_du),
-                fs.len(),
-                coupe(&f.texte, cap),
-                f.id
-            ));
+        if !sujets_vault.is_empty() {
+            let mut sv: Vec<&crate::sujets::Sujet> = sujets_vault
+                .iter()
+                .filter(|s| !matches!(s.status.as_str(), "archive" | "archivé" | "archived"))
+                .collect();
+            sv.sort_by(|a, b| b.last_touch.cmp(&a.last_touch));
+            for s in sv.iter().take(sujet_n) {
+                let td = if s.last_touch.is_empty() { String::new() } else { format!(" · {}", jour_j(today, &s.last_touch)) };
+                let detail = if s.cible.is_empty() {
+                    coupe(&s.prochain_pas, cap)
+                } else {
+                    format!("cible : {} · prochain pas : {}", coupe(&s.cible, cap), coupe(&s.prochain_pas, cap))
+                };
+                lines.push(format!("- {} · {}{} — {}", s.topic, s.title, td, detail));
+            }
+        } else {
+            if groupes.is_empty() {
+                lines.push("- (aucun fait vivant)".to_string());
+            }
+            for (nom, fs) in groupes.iter().take(sujet_n) {
+                let f = fs[0];
+                lines.push(format!(
+                    "- {nom} : {} · {} faits · {} [{}]",
+                    jour_j(today, &f.valide_du),
+                    fs.len(),
+                    coupe(&f.texte, cap),
+                    f.id
+                ));
+            }
         }
         lines.push("## LE LEVIER — REPÈRES DE TEMPS".to_string());
-        for (nom, fs) in sujets.iter().take(sujet_n) {
+        for (nom, fs) in groupes.iter().take(sujet_n) {
             let dernier = &fs[0];
             let premier = fs[fs.len() - 1];
             lines.push(format!(
@@ -121,6 +143,13 @@ pub fn build(st: &Facts, today: &str, budget: usize, identite: Option<&str>) -> 
                 premier.valide_du,
                 fs.len()
             ));
+        }
+        if groupes.is_empty() && !sujets_vault.is_empty() {
+            let mut sv: Vec<&crate::sujets::Sujet> = sujets_vault.iter().filter(|s| !s.last_touch.is_empty()).collect();
+            sv.sort_by(|a, b| b.last_touch.cmp(&a.last_touch));
+            for s in sv.iter().take(sujet_n) {
+                lines.push(format!("- {} : dernier {} ({}) · 0 fait", s.topic, s.last_touch, jour_j(today, &s.last_touch)));
+            }
         }
         lines.push("## VOIX FINE — DERNIERS FAITS".to_string());
         for f in recents.iter().take(voix_n) {

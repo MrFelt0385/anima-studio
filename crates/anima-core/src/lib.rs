@@ -13,6 +13,8 @@ pub mod index;
 pub mod journal;
 pub mod projection;
 pub mod refs;
+pub mod sujets;
+pub mod sessions;
 pub mod wake;
 
 /// Types de références immuables (alphabet Crockford, 8 caractères tirés au hasard).
