@@ -12,6 +12,7 @@ fn vault() -> PathBuf {
 
 /// Photographie complète en lecture seule : journal, faits, sujets du vault, acteurs, wake.
 fn snapshot_value() -> Value {
+    let t0 = std::time::Instant::now();
     let h = home::anima_home();
     let j = Journal::in_home(&h);
     let evs = j.read_all().unwrap_or_default();
@@ -33,6 +34,7 @@ fn snapshot_value() -> Value {
         "acteurs": reg.acteurs,
         "evenements": evs,
         "lint": facts::lint(&st),
+        "gen_ms": t0.elapsed().as_millis() as u64,
         "journal_ok": verif.is_ok(),
         "journal_msg": match verif { Ok(n) => format!("{} événement(s), chaîne valide", n), Err(e) => e },
     })
@@ -53,6 +55,10 @@ fn journal_verify() -> Value {
 }
 
 fn main() {
+    if std::env::args().any(|a| a == "--dump") {
+        println!("{}", serde_json::to_string(&snapshot_value()).unwrap_or_default());
+        return;
+    }
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![snapshot, journal_verify])
         .run(tauri::generate_context!())

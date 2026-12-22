@@ -366,7 +366,7 @@ function montrer(v) {
     $("#pt-j").classList.toggle("ko", !s.journal_ok);
     $("#msg-j").textContent = s.journal_msg || "";
     $("#pied-today").textContent = s.today || "";
-    $("#pied-ver").textContent = "v" + (s.version || "?") + " · " + (s.faits || []).length + " faits";
+    $("#pied-ver").textContent = "v" + (s.version || "?") + " · " + (s.faits || []).length + " faits" + (s.gen_ms != null ? " · " + s.gen_ms + " ms" : "");
     rendreReveil(); rendreFaits(); rendreSujets(); rendreChrono(); rendreActeurs(); rendreEcheances();
     montrer((location.hash || "#reveil").slice(1));
   }).catch(e => { $("#msg-j").textContent = "snapshot illusoire : " + e; });
