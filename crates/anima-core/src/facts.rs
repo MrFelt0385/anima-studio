@@ -369,13 +369,9 @@ pub fn fiche_sujet(st: &Facts, sujet: &str) -> Option<String> {
     Some(out)
 }
 
-/// Faits vivants du même sujet proches par les mots de contenu (score ≥ 2), triés.
-/// Mots vides exclus — même esprit que `_content_words` du plugin (accents retirés).
-pub fn similaires(st: &Facts, sujet: &str, texte: &str) -> Vec<(usize, String)> {
-    const STOP: &str = " les des une que qui quoi dont est sont suis etait ete etre avoir ont avons avez pour avec dans plus moins mais donc tout tous toute toutes bien tres fait faire cette cet ces elle nous vous quand combien encore depuis entre aussi sans sous chez vers peut doit peuvent doivent veulent alors quel quelle lors ainsi selon apres avant jadis finalement desormais remplace corrige lieu passe nouveau nouvelle ancien ancienne vrai maintenant aujourd hier demain chose truc autre autres meme memes mon mes ton ta tes son sa ses notre votre leur leurs suis sommes etes etais ai as ont "
-       ;
-    let stop: std::collections::HashSet<&str> = STOP.split_whitespace().collect();
-    fn contenu(s: &str, stop: &std::collections::HashSet<&str>) -> std::collections::HashSet<String> {
+/// Faits vivants du même sujet quasi-identiques (Jaccard des mots ≥ 0,85) — parité `find_similar`.
+pub fn similaires(st: &Facts, sujet: &str, texte: &str) -> Vec<String> {
+    fn tokens(s: &str) -> std::collections::HashSet<String> {
         let mut out = String::with_capacity(s.len());
         for c in s.to_lowercase().chars() {
             let c2 = match c {
@@ -385,21 +381,29 @@ pub fn similaires(st: &Facts, sujet: &str, texte: &str) -> Vec<(usize, String)> 
             out.push(c2);
         }
         out.split(|c: char| !c.is_alphanumeric())
-            .filter(|w| w.chars().count() >= 3 && !stop.contains(*w))
+            .filter(|w| w.chars().count() >= 3)
             .map(String::from)
             .collect()
     }
-    let nw = contenu(texte, &stop);
-    let mut out: Vec<(usize, String)> = Vec::new();
+    let tw = tokens(texte);
+    if tw.is_empty() {
+        return Vec::new();
+    }
+    let mut out: Vec<(f64, String)> = Vec::new();
     for f in st.facts.iter().filter(|f| f.sujet == sujet && f.statut == Statut::Vive) {
-        let fw = contenu(&f.texte, &stop);
-        let sc = nw.intersection(&fw).count();
-        if sc >= 2 {
-            out.push((sc, f.id.clone()));
+        let fw = tokens(&f.texte);
+        if fw.is_empty() {
+            continue;
+        }
+        let inter = fw.intersection(&tw).count() as f64;
+        let union = fw.union(&tw).count() as f64;
+        let j = inter / union.max(1.0);
+        if j >= 0.85 {
+            out.push((j, f.id.clone()));
         }
     }
-    out.sort_by(|a, b| b.0.cmp(&a.0));
-    out
+    out.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+    out.into_iter().map(|(_, id)| id).collect()
 }
 
 /// Champs d'un fait à créer.

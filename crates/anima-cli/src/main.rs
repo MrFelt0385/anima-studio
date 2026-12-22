@@ -167,7 +167,7 @@ fn fait_cmd(args: &[String]) {
                 std::process::exit(2);
             }
             let res = anima_core::facts::similaires(&st, &pos[0], &pos[1]);
-            if let Some((_, id)) = res.first() {
+            if let Some(id) = res.first() {
                 println!("{id}");
             }
         }
