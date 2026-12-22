@@ -540,6 +540,22 @@ fn sujets_cmd(args: &[String]) {
         let arr: Vec<serde_json::Value> = sujets
             .iter()
             .map(|s| {
+                let body = anima_core::sujets::lire_note(std::path::Path::new(&s.fichier)).map(|n| n.body).unwrap_or_default();
+                let absences: Vec<String> = {
+                    let mut out = Vec::new();
+                    let mut dedans = false;
+                    for l in body.lines() {
+                        let tr = l.trim();
+                        if tr.starts_with('#') {
+                            dedans = tr.to_lowercase().contains("absence");
+                            continue;
+                        }
+                        if dedans && tr.starts_with("- ") {
+                            out.push(tr[2..].trim().to_string());
+                        }
+                    }
+                    out
+                };
                 serde_json::json!({
                     "tier": anima_core::chaleur::tier_of(&s.last_touch, &today),
                     "heat": anima_core::chaleur::chaleur_sujet(s, &today),
@@ -555,7 +571,8 @@ fn sujets_cmd(args: &[String]) {
                     "intention": s.intention,
                     "echeance": s.echeance,
                     "sous_cibles": s.sous_cibles,
-                    "body": "",
+                    "body": body,
+                    "absences": absences,
                     "meta": {},
                     "full": format!("{} {} {} {}", s.title, s.cible, s.intention, s.prochain_pas),
                 })

@@ -45,6 +45,14 @@ def _run(*args: str, timeout: int = 30) -> str:
     return p.stdout.rstrip("\n")
 
 
+def _anima_json(*args):
+    import json as _json
+    try:
+        return _json.loads(_run(*args) or "[]")
+    except Exception:
+        return []
+
+
 def _vault() -> str:
     return os.environ.get("ANIMA_VAULT", _VAULT)
 
@@ -135,8 +143,15 @@ def find_topic(q: str):
 
 
 def load_all():
-    """Non couvert (structure riche de memory_logic) : renvoie une liste vide."""
-    return []
+    """Sujets au format attendu par memory_logic (JSON de `anima sujets --json`)."""
+    rows = _anima_json("sujets", str(Path(_vault()) / "2-Chantiers"), "--json")
+    for r in rows:
+        r.setdefault("addr", r.get("slug", ""))
+        r.setdefault("meta", {})
+    return rows
+
+
+topics = load_all
 
 
 def record_recall(slug: str) -> None:

@@ -370,18 +370,29 @@ pub fn fiche_sujet(st: &Facts, sujet: &str) -> Option<String> {
 }
 
 /// Faits vivants du même sujet proches par les mots de contenu (score ≥ 2), triés.
+/// Mots vides exclus — même esprit que `_content_words` du plugin (accents retirés).
 pub fn similaires(st: &Facts, sujet: &str, texte: &str) -> Vec<(usize, String)> {
-    fn contenu(s: &str) -> std::collections::HashSet<String> {
-        s.to_lowercase()
-            .split(|c: char| !c.is_alphanumeric())
-            .filter(|w| w.chars().count() >= 3)
+    const STOP: &str = " les des une que qui quoi dont est sont suis etait ete etre avoir ont avons avez pour avec dans plus moins mais donc tout tous toute toutes bien tres fait faire cette cet ces elle nous vous quand combien encore depuis entre aussi sans sous chez vers peut doit peuvent doivent veulent alors quel quelle lors ainsi selon apres avant jadis finalement desormais remplace corrige lieu passe nouveau nouvelle ancien ancienne vrai maintenant aujourd hier demain chose truc autre autres meme memes mon mes ton ta tes son sa ses notre votre leur leurs suis sommes etes etais ai as ont "
+       ;
+    let stop: std::collections::HashSet<&str> = STOP.split_whitespace().collect();
+    fn contenu(s: &str, stop: &std::collections::HashSet<&str>) -> std::collections::HashSet<String> {
+        let mut out = String::with_capacity(s.len());
+        for c in s.to_lowercase().chars() {
+            let c2 = match c {
+                'à'|'â'|'ä' => 'a', 'é'|'è'|'ê'|'ë' => 'e', 'î'|'ï' => 'i', 'ô'|'ö' => 'o',
+                'ù'|'û'|'ü' => 'u', 'ç' => 'c', 'œ' => 'o', _ => c,
+            };
+            out.push(c2);
+        }
+        out.split(|c: char| !c.is_alphanumeric())
+            .filter(|w| w.chars().count() >= 3 && !stop.contains(*w))
             .map(String::from)
             .collect()
     }
-    let nw = contenu(texte);
+    let nw = contenu(texte, &stop);
     let mut out: Vec<(usize, String)> = Vec::new();
     for f in st.facts.iter().filter(|f| f.sujet == sujet && f.statut == Statut::Vive) {
-        let fw = contenu(&f.texte);
+        let fw = contenu(&f.texte, &stop);
         let sc = nw.intersection(&fw).count();
         if sc >= 2 {
             out.push((sc, f.id.clone()));
