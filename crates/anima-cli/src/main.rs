@@ -13,8 +13,8 @@ fn usage() {
     println!("  anima journal verify | tail [N]");
     println!("  anima fait new <sujet> <texte> [--preuve etabli|demontre|rapporte|conteste] [--type fait|recit]");
     println!("               [--valide YYYY-MM-DD] [--source S] [--origines R-…,R-…] [--reserves a|b]");
-    println!("               [--tags a,b] [--deduit] [--remplace F-…] [--acteur A-…]");
-    println!("  anima fait list [sujet] [--tous]");
+    println!("               [--tags a,b] [--deduit] [--remplace F-…] [--acteur A-…] [--pour A-…]");
+    println!("  anima fait list [sujet] [--tous] [--acteur A-…] [--pour A-…]");
     println!("  anima fait show <F-…>");
     println!("  anima fait ecarte <F-…> [--motif texte]");
     println!("  anima fait dormir <F-…>");
@@ -22,7 +22,7 @@ fn usage() {
     println!("  anima fait vrai-au <date> [sujet]");
     println!("  anima fait appris-le <date>");
     println!("  anima index rebuild | search <mots…>");
-    println!("  anima lint | compteur");
+    println!("  anima lint | compteur | acteurs [init | modele A-2 <modele>]");
     println!("  anima ref <REF>");
     println!("  anima --version");
 }
@@ -131,6 +131,11 @@ fn print_fact(f: &anima_core::facts::Fact) {
         println!("  remplace : {} · remplacé par : {}", f.remplace, f.remplace_par);
     }
     println!("  texte : {}", f.texte);
+    println!(
+        "  acteur : {}{}",
+        f.acteur,
+        if f.pour_le_compte_de.is_empty() { String::new() } else { format!(" (pour le compte de {})", f.pour_le_compte_de) }
+    );
     if !f.origines.is_empty() {
         println!("  origines : {}", f.origines.join(", "));
     }
@@ -147,7 +152,7 @@ fn fait_cmd(args: &[String]) {
         Some("new") => {
             let pos = positionals(
                 &args[1..],
-                &["--preuve", "--type", "--valide", "--source", "--origines", "--reserves", "--tags", "--remplace", "--acteur"],
+                &["--preuve", "--type", "--valide", "--source", "--origines", "--reserves", "--tags", "--remplace", "--acteur", "--pour"],
             );
             if pos.len() < 2 {
                 eprintln!("anima fait new : <sujet> <texte> attendus");
@@ -172,6 +177,7 @@ fn fait_cmd(args: &[String]) {
             nf.vu = !has_flag(args, "--deduit");
             nf.remplace = flag(args, "--remplace").unwrap_or_default();
             nf.acteur = flag(args, "--acteur").unwrap_or_else(|| "A-2".to_string());
+            nf.pour_le_compte_de = flag(args, "--pour").unwrap_or_default();
             match anima_core::arbitre::soumettre(&j, &nf) {
                 Ok(anima_core::arbitre::Issue::Cree(id)) => println!(
                     "fait {id} créé{}",
@@ -191,10 +197,14 @@ fn fait_cmd(args: &[String]) {
         Some("list") => {
             let sujet = args.get(1).filter(|s| !s.starts_with("--")).cloned();
             let tous = has_flag(args, "--tous");
+            let acteur = flag(args, "--acteur");
+            let pour = flag(args, "--pour");
             for f in st
                 .facts
                 .iter()
                 .filter(|f| sujet.as_deref().map(|s| f.sujet == s).unwrap_or(true) && (tous || f.statut == anima_core::facts::Statut::Vive))
+                .filter(|f| acteur.as_deref().map(|a| f.acteur == a).unwrap_or(true))
+                .filter(|f| pour.as_deref().map(|a| f.pour_le_compte_de == a).unwrap_or(true))
             {
                 println!(
                     "- {} {} [{}] {} — {}",
@@ -339,6 +349,45 @@ fn wake_cmd(args: &[String]) {
     eprintln!("— {} tokens (budget {}), {} fait(s) référencé(s)", w.tokens, budget, w.refs.len());
 }
 
+fn acteurs_cmd(args: &[String]) {
+    let h = home::anima_home();
+    let _ = home::ensure_home(&h);
+    match args.first().map(String::as_str) {
+        Some("init") => match anima_core::acteurs::init(&h) {
+            Ok(r) => println!("registre écrit — {} acteur(s) → {}", r.acteurs.len(), anima_core::acteurs::chemin(&h).display()),
+            Err(e) => {
+                eprintln!("anima acteurs init : {e}");
+                std::process::exit(1);
+            }
+        },
+        Some("modele") => {
+            let r = args.get(1).cloned().unwrap_or_default();
+            let m = args.get(2).cloned().unwrap_or_default();
+            let d = flag(args, "--date").unwrap_or_else(anima_core::facts::today);
+            match anima_core::acteurs::changer_modele(&h, &r, &m, &d) {
+                Ok(a) => println!("{} : modèle {} depuis le {}", a.ref_, a.modele, a.modele_depuis),
+                Err(e) => {
+                    eprintln!("anima acteurs modele : {e}");
+                    std::process::exit(1);
+                }
+            }
+        }
+        _ => {
+            let reg = anima_core::acteurs::charger(&h);
+            for a in &reg.acteurs {
+                println!(
+                    "{} {} — {} — autorité: {}{}",
+                    a.ref_,
+                    a.nom,
+                    a.role,
+                    if a.autorite.is_empty() { "—".to_string() } else { a.autorite.join(", ") },
+                    if a.modele.is_empty() { String::new() } else { format!(" — modèle: {} ({})", a.modele, a.modele_depuis) }
+                );
+            }
+        }
+    }
+}
+
 fn compteur_cmd() {
     let h = home::anima_home();
     let j = Journal::in_home(&h);
@@ -396,6 +445,7 @@ fn main() {
         Some("index") => index_cmd(&args[1..]),
         Some("lint") => lint_cmd(),
         Some("compteur") => compteur_cmd(),
+        Some("acteurs") => acteurs_cmd(&args[1..]),
         Some("ref") => ref_cmd(&args[1..]),
         Some(cmd) => {
             eprintln!("anima : commande inconnue « {cmd} » (voir anima --help)");

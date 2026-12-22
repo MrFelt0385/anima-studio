@@ -143,6 +143,8 @@ pub struct Fact {
     #[serde(default)]
     pub acteur: String,
     #[serde(default)]
+    pub pour_le_compte_de: String,
+    #[serde(default)]
     pub source: String,
     #[serde(default)]
     pub tags: Vec<String>,
@@ -222,6 +224,11 @@ impl Facts {
                         remplace: p.get("remplace").and_then(Value::as_str).unwrap_or("").to_string(),
                         remplace_par: String::new(),
                         acteur: ev.acteur.clone(),
+                        pour_le_compte_de: p
+                            .get("pour_le_compte_de")
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                            .to_string(),
                         source: p.get("source").and_then(Value::as_str).unwrap_or("").to_string(),
                         tags: str_list(p.get("tags")),
                         vu: p.get("vu").and_then(Value::as_bool).unwrap_or(true),
@@ -340,6 +347,7 @@ pub struct NewFact {
     pub vu: bool,
     pub remplace: String,
     pub acteur: String,
+    pub pour_le_compte_de: String,
 }
 
 impl Default for NewFact {
@@ -357,6 +365,7 @@ impl Default for NewFact {
             vu: true,
             remplace: String::new(),
             acteur: "A-2".to_string(),
+            pour_le_compte_de: String::new(),
         }
     }
 }
@@ -417,6 +426,7 @@ pub fn create(j: &Journal, nf: &NewFact) -> Result<(String, bool), String> {
         "tags": nf.tags,
         "vu": nf.vu,
         "remplace": nf.remplace,
+        "pour_le_compte_de": nf.pour_le_compte_de,
     });
     j.add("fait_cree", &nf.acteur, Some(&id), Some(&sujet), None, payload)
         .map_err(|e| e.to_string())?;
@@ -691,6 +701,20 @@ mod tests {
         ajouter_preuve(&j, &id, Preuve::Demontre, "R-AAAAAAAA", "A-2").unwrap();
         let st = Facts::from_events(&j.read_all().unwrap());
         assert_eq!(st.get(&id).unwrap().preuve, Preuve::Demontre);
+    }
+
+    #[test]
+    fn acteur_and_pour_compte_de_are_stored() {
+        let j = tmp_journal("acteur");
+        let mut n = nf("demo", "Le sous-agent a écrit pour A-2.");
+        n.acteur = "A-3".into();
+        n.pour_le_compte_de = "A-2".into();
+        n.source = "s:test".into();
+        let (id, _) = create(&j, &n).unwrap();
+        let st = Facts::from_events(&j.read_all().unwrap());
+        let f = st.get(&id).unwrap();
+        assert_eq!(f.acteur, "A-3");
+        assert_eq!(f.pour_le_compte_de, "A-2");
     }
 
     #[test]
