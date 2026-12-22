@@ -110,6 +110,26 @@ table.tab tr:hover td{background:rgba(30,28,24,.028)}
 .chrono-ligne .kd{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
 .chrono-ligne .tx{color:var(--encre-2)}
 .vide{color:var(--encre-3);font-style:italic;padding:20px 0}
+.btn{border:1px solid var(--filet-fort);border-radius:3px;padding:5px 10px;font-size:12.5px;color:var(--encre-2);background:rgba(255,255,255,.5);
+  transition:background .15s var(--sortie),border-color .15s var(--sortie),transform .12s var(--sortie)}
+.btn:hover{border-color:var(--encre-3);background:rgba(255,255,255,.85)}
+.btn:active{transform:scale(.98)}
+.btn.prim{background:var(--encre);color:var(--papier);border-color:var(--encre)}
+.btn.prim:hover{background:#322e28}
+.btn[disabled]{opacity:.4;cursor:default}
+.panneau{border:1px solid var(--filet-fort);border-radius:4px;background:rgba(255,255,255,.5);padding:18px 20px 16px;margin-bottom:18px}
+.panneau h2{font-family:var(--serif);font-weight:600;font-size:19px;margin:0 0 12px}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}
+.form label{display:flex;flex-direction:column;gap:4px;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--encre-3)}
+.form .large{grid-column:1/-1}
+textarea.champ{resize:vertical;min-height:54px;font-family:inherit}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:16px}
+.actions .sep{flex:1}
+.champ.petit{flex:0 0 auto;width:auto;min-width:0;padding:5px 8px;font-size:12px}
+.message{margin:0 0 14px;padding:8px 12px;border-radius:3px;font-size:13px;border:1px solid var(--filet)}
+.message.ok{border-color:rgba(63,90,58,.5);color:var(--vert);background:rgba(63,90,58,.06)}
+.message.err{border-color:rgba(138,42,30,.5);color:var(--rouge);background:rgba(138,42,30,.06)}
+.sans-ecriture .actions,.sans-ecriture #btn-nouveau,.sans-ecriture .panneau{display:none}
 @media (max-width:1100px){.app{grid-template-columns:1fr}.rail{position:static;height:auto;border-right:none;border-bottom:1px solid var(--filet);
   flex-direction:row;align-items:center;flex-wrap:wrap;padding:14px 18px;gap:14px}.nav{flex-direction:row;flex-wrap:wrap}
   .pied-rail{margin:0}.main{padding:22px 20px 50px}.reveil-grille,.faits-grille{grid-template-columns:1fr}}
@@ -163,7 +183,36 @@ table.tab tr:hover td{background:rgba(30,28,24,.028)}
         <button class="puce" data-p="demontre" aria-pressed="false">Démontré</button>
         <button class="puce" data-p="rapporte" aria-pressed="false">Rapporté</button>
         <button class="puce" data-p="conteste" aria-pressed="false">Contesté</button>
+        <button class="btn prim" id="btn-nouveau">＋ Nouveau fait</button>
       </div>
+      <div class="panneau" id="panneau-nouveau" hidden>
+        <h2>Nouveau fait</h2>
+        <div class="form">
+          <label>Sujet
+            <input class="champ" id="nf-sujet" list="sujets-liste" placeholder="ex. bf3-app" autocomplete="off">
+            <datalist id="sujets-liste"></datalist>
+          </label>
+          <label>Preuve
+            <select class="champ" id="nf-preuve">
+              <option value="etabli">Établi</option>
+              <option value="demontre">Démontré</option>
+              <option value="rapporte">Rapporté</option>
+              <option value="conteste">Contesté</option>
+            </select>
+          </label>
+          <label class="large">Texte
+            <textarea class="champ" id="nf-texte" rows="2" placeholder="Le fait, en une phrase claire."></textarea>
+          </label>
+          <label class="large">Source (facultatif)
+            <input class="champ" id="nf-source" placeholder="chemin, URL, référence…">
+          </label>
+        </div>
+        <div class="actions">
+          <button class="btn prim" id="nf-valider">Créer le fait</button>
+          <button class="btn" id="nf-annuler">Annuler</button>
+        </div>
+      </div>
+      <div class="message" id="message-action" hidden></div>
       <div class="faits-grille">
         <div class="liste-faits" id="liste-faits"></div>
         <div class="fiche" id="fiche"></div>
@@ -205,6 +254,23 @@ table.tab tr:hover td{background:rgba(30,28,24,.028)}
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let SNAP = null;
+const EN_TAURI = !!(window.__TAURI__ && window.__TAURI__.core);
+
+function messageAction(ok, txt) {
+  const m = $("#message-action");
+  m.hidden = false;
+  m.className = "message " + (ok ? "ok" : "err");
+  m.textContent = txt;
+}
+async function action(cmd, args) {
+  if (!EN_TAURI) { messageAction(false, "Écriture réservée à l'application ANIMA Studio."); return null; }
+  try {
+    const r = await window.__TAURI__.core.invoke(cmd, args);
+    messageAction(!!r.ok, r.message || "");
+    if (r.snapshot) { SNAP = r.snapshot; rafraichir(); }
+    return r;
+  } catch (e) { messageAction(false, "Erreur : " + e); }
+}
 
 async function charger() {
   try {
@@ -288,7 +354,21 @@ function rendreFiche() {
       ${f.vu === false ? '<span class="badge b-dormante">non vu</span>' : ""}
     </div>
     <table class="meta">${lignes.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>
-    ${contest ? `<div style="margin-top:14px"><div class="compte">CONTESTATIONS</div><ul class="mini-liste">${contest}</ul></div>` : ""}`;
+    ${contest ? `<div style="margin-top:14px"><div class="compte">CONTESTATIONS</div><ul class="mini-liste">${contest}</ul></div>` : ""}
+    ${f.statut === "vive" ? `<div class="actions">
+      <button class="btn" data-fact-act="ecarter" title="Écarter ce fait (il reste au journal)">Écarter</button>
+      <input class="champ petit" id="ec-motif" placeholder="motif (facultatif)">
+      <button class="btn" data-fact-act="dormir" title="Mettre en sommeil">Dormir</button>
+      <span class="sep"></span>
+      <select class="champ petit" id="up-preuve" title="Niveau de preuve">
+        <option value="demontre">Démontré</option>
+        <option value="etabli">Établi</option>
+        <option value="rapporte">Rapporté</option>
+        <option value="conteste">Contesté</option>
+      </select>
+      <input class="champ petit" id="up-source" placeholder="ref R-… (facultatif)">
+      <button class="btn" data-fact-act="preuve">Ajouter la preuve</button>
+    </div>` : `<div class="compte" style="margin-top:14px">Fait ${esc(lib(f.statut).toLowerCase())} — plus d'action possible.</div>`}`;
 }
 
 function rendreSujets() {
@@ -361,16 +441,45 @@ function montrer(v) {
     document.querySelectorAll(".puce").forEach(x => x.setAttribute("aria-pressed", x === p ? "true" : "false"));
     rendreFaits();
   }));
-  charger().then(s => {
-    SNAP = s;
-    $("#pt-j").classList.toggle("ko", !s.journal_ok);
-    $("#msg-j").textContent = s.journal_msg || "";
-    $("#pied-today").textContent = s.today || "";
-    $("#pied-ver").textContent = "v" + (s.version || "?") + " · " + (s.faits || []).length + " faits" + (s.gen_ms != null ? " · " + s.gen_ms + " ms" : "");
-    rendreReveil(); rendreFaits(); rendreSujets(); rendreChrono(); rendreActeurs(); rendreEcheances();
-    montrer((location.hash || "#reveil").slice(1));
-  }).catch(e => { $("#msg-j").textContent = "snapshot illusoire : " + e; });
+  if (!EN_TAURI) document.body.classList.add("sans-ecriture");
+  $("#btn-nouveau").addEventListener("click", () => {
+    const p = $("#panneau-nouveau"); p.hidden = !p.hidden;
+    if (!p.hidden) $("#nf-sujet").focus();
+  });
+  $("#nf-annuler").addEventListener("click", () => { $("#panneau-nouveau").hidden = true; });
+  $("#nf-valider").addEventListener("click", async () => {
+    const r = await action("creer_fait", {
+      sujet: $("#nf-sujet").value, texte: $("#nf-texte").value,
+      preuve: $("#nf-preuve").value, source: $("#nf-source").value
+    });
+    if (r && r.ok) {
+      $("#panneau-nouveau").hidden = true;
+      $("#nf-sujet").value = ""; $("#nf-texte").value = ""; $("#nf-source").value = "";
+      const m = (r.message || "").match(/F-[0-9A-Z]{8}/);
+      if (m) { faitSel = m[0]; filtreQ = ""; $("#q-faits").value = ""; rendreFaits(); }
+    }
+  });
+  $("#fiche").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-fact-act]"); if (!b || !faitSel) return;
+    const act = b.dataset.factAct;
+    if (act === "ecarter") await action("ecarter_fait", { id: faitSel, motif: ($("#ec-motif") || {}).value || "" });
+    if (act === "dormir") await action("dormir_fait", { id: faitSel });
+    if (act === "preuve") await action("ajouter_preuve", { id: faitSel, niveau: $("#up-preuve").value, source: ($("#up-source") || {}).value || "" });
+  });
+  charger().then(s => { SNAP = s; rafraichir(); montrer((location.hash || "#reveil").slice(1)); })
+    .catch(e => { $("#msg-j").textContent = "snapshot illusoire : " + e; });
 })();
+
+function rafraichir() {
+  if (!SNAP) return;
+  $("#pt-j").classList.toggle("ko", !SNAP.journal_ok);
+  $("#msg-j").textContent = SNAP.journal_msg || "";
+  $("#pied-today").textContent = SNAP.today || "";
+  $("#pied-ver").textContent = "v" + (SNAP.version || "?") + " · " + (SNAP.faits || []).length + " faits" + (SNAP.gen_ms != null ? " · " + SNAP.gen_ms + " ms" : "");
+  const dl = $("#sujets-liste");
+  if (dl) dl.innerHTML = (SNAP.sujets || []).map(s => `<option value="${esc(s.topic)}">`).join("");
+  rendreReveil(); rendreFaits(); rendreSujets(); rendreChrono(); rendreActeurs(); rendreEcheances();
+}
 </script>
 </body>
 </html>
