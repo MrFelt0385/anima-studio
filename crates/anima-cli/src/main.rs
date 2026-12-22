@@ -26,6 +26,7 @@ fn usage() {
     println!("  anima wake | brief [--budget N] [--vault <vault>] · resume <sujet>");
     println!("  anima sujet <touch|next|echeance|absence> <sujet> <texte|date> [--ref] [--deduit] [--vault <vault>]");
     println!("  anima mini <sujet> [\"<question>\"] [--vault] · rappel [--vault]");
+    println!("  anima hot | tiers | echeances [--horizon N] [--today] · voyant <sujet>  [--vault]");
     println!("  anima last <session_id> [sujet]   (dernier sujet touché, état par session)");
     println!("  anima pull <sujet> · search <mots> · stats · export [--format md|json] [--out fichier]");
     println!("  anima sujets <dossier 2-Chantiers> · sessions <dossier Sessions>");
@@ -552,6 +553,62 @@ fn rappel_cmd(args: &[String]) {
     println!("{}", anima_core::mini::micro_rappel(&sujets, &today, 4));
 }
 
+fn chaleur_cmd(quoi: &str, args: &[String]) {
+    let vault = flag(args, "--vault").or_else(|| std::env::var("ANIMA_VAULT").ok()).unwrap_or_else(|| {
+        eprintln!("anima {quoi} : --vault (ou ANIMA_VAULT) attendu");
+        std::process::exit(2);
+    });
+    let today = flag(args, "--today").unwrap_or_else(anima_core::facts::today);
+    let sujets = anima_core::sujets::charger_sujets(&std::path::Path::new(&vault).join("2-Chantiers"));
+    match quoi {
+        "hot" => {
+            let mut v: Vec<(f64, &anima_core::sujets::Sujet)> = sujets.iter().map(|s| (anima_core::chaleur::chaleur_sujet(s, &today), s)).collect();
+            v.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+            for (h, s) in v.iter().take(12) {
+                let t = anima_core::chaleur::tier_of(&s.last_touch, &today);
+                let age = anima_core::chaleur::age_days(&s.last_touch, &today).unwrap_or(0) as f64;
+                let contacts = anima_core::sujets::lire_note(std::path::Path::new(&s.fichier))
+                    .map(|n| anima_core::mini::lignes_journal(&n.body).len())
+                    .unwrap_or(0);
+                println!(
+                    "{} {}  ({} · {} contacts · chaleur {:.3})",
+                    anima_core::chaleur::tier_icone(t),
+                    s.title,
+                    anima_core::chaleur::age_label(age),
+                    contacts,
+                    h
+                );
+            }
+        }
+        "tiers" => {
+            for tier in ["chaud", "frais", "actif", "dormant", "froid"] {
+                let g: Vec<&anima_core::sujets::Sujet> = sujets.iter().filter(|s| anima_core::chaleur::tier_of(&s.last_touch, &today) == tier).collect();
+                if g.is_empty() {
+                    continue;
+                }
+                println!("{} {}", anima_core::chaleur::tier_icone(tier), tier.to_uppercase());
+                for s in g {
+                    let age = anima_core::chaleur::age_days(&s.last_touch, &today).unwrap_or(0) as f64;
+                    println!("  {}", format!("{} ({})", s.title, anima_core::chaleur::age_label(age)));
+                }
+            }
+        }
+        "echeances" => {
+            let horizon: i64 = flag(args, "--horizon").and_then(|h| h.parse().ok()).unwrap_or(7);
+            for (slug, title, ech, days) in anima_core::chaleur::echeances_dues(&sujets, &today, horizon) {
+                let etat = if days < 0 { format!("dépassée depuis {} j", -days) } else { format!("dans {} j", days) };
+                println!("{} ({}) — {} ({})", title, slug, ech, etat);
+            }
+        }
+        "voyant" => {
+            let topic = args.first().cloned().unwrap_or_default();
+            let (c, r) = anima_core::chaleur::voyant(&sujets, &topic, &today);
+            println!("{topic} : {c} — {r}");
+        }
+        _ => {}
+    }
+}
+
 fn last_cmd(args: &[String]) {
     let h = home::anima_home();
     let sid = match args.first() {
@@ -828,6 +885,10 @@ fn main() {
         Some("last") => last_cmd(&args[1..]),
         Some("mini") => mini_cmd(&args[1..]),
         Some("rappel") => rappel_cmd(&args[1..]),
+        Some("hot") => chaleur_cmd("hot", &args[1..]),
+        Some("tiers") => chaleur_cmd("tiers", &args[1..]),
+        Some("echeances") => chaleur_cmd("echeances", &args[1..]),
+        Some("voyant") => chaleur_cmd("voyant", &args[1..]),
         Some("brief") => brief_cmd(&args[1..]),
         Some("sujets") => sujets_cmd(&args[1..]),
         Some("session") => session_cmd(&args[1..]),

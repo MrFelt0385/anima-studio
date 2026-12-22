@@ -8,19 +8,19 @@ Rappel : le plugin reste branché sur `mem.py` jusqu'à ce que la colonne « ét
 | fonction | côté Rust | état |
 |---|---|---|
 | `mem._facts_mod` | Facts (Rust) | couvert |
-| `mem.age_days` | — | à faire (calcul jours J-N existe dans wake) |
-| `mem.age_label` | — | à faire |
+| `mem.age_days` | chaleur::age_days | couvert |
+| `mem.age_label` | chaleur::age_label | couvert |
 | `mem.cmd_absence` | sujets::absence | couvert |
 | `mem.cmd_brief` | anima brief | partiel — sans agenda d'échéances |
 | `mem.cmd_decide` | anima fait new --type decision | couvert |
 | `mem.cmd_echeance` | sujets::echeance | couvert |
 | `mem.cmd_fait` | anima fait new (arbitre) | couvert |
 | `mem.cmd_find` | anima search | partiel — pas de classement méta |
-| `mem.cmd_hot` | — | à faire (chaleur / paliers) |
+| `mem.cmd_hot` | chaleur::chaleur_sujet + CLI hot | couvert |
 | `mem.cmd_next` | sujets::next | couvert |
 | `mem.cmd_resume` | anima resume <sujet> | couvert (lecture) |
 | `mem.cmd_source` | — | à faire (sources R- absentes) |
-| `mem.cmd_tiers` | — | à faire (paliers S/M/L) |
+| `mem.cmd_tiers` | chaleur::tier_of + CLI tiers | couvert |
 | `mem.cmd_touch` | sujets::touch | couvert |
 | `mem.cmd_verifier` | — | à faire |
 | `mem.cmd_wake` | anima wake / wake::build_sujets | couvert |
@@ -76,7 +76,7 @@ Rappel : le plugin reste branché sur `mem.py` jusqu'à ce que la colonne « ét
 | `topic_mini_packet` | mini::mini_paquet | simplifié (sans saillance/liens) |
 | `topics` | — | hors périmètre v1 |
 | `total` | — | hors périmètre v1 |
-| `voyant` | — | à faire (🟢🟡🔴) |
+| `voyant` | chaleur::voyant (sans cible_etat/sous-cibles) | partiel |
 | `words` | capture::mots | couvert |
 
 ## Prochaines étapes pour basculer
