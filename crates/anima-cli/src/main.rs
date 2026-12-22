@@ -27,6 +27,7 @@ fn usage() {
     println!("  anima sujet <touch|next|echeance|absence> <sujet> <texte|date> [--ref] [--deduit] [--vault <vault>]");
     println!("  anima mini <sujet> [\"<question>\"] [--vault] · rappel [--vault]");
     println!("  anima hot | tiers | echeances [--horizon N] [--today] · voyant <sujet>  [--vault]");
+    println!("  anima source <s:sess/m:id|sujet> [--needle] [--db] · verifier \"<question>\" [--sujet] [--vault]");
     println!("  anima last <session_id> [sujet]   (dernier sujet touché, état par session)");
     println!("  anima pull <sujet> · search <mots> · stats · export [--format md|json] [--out fichier]");
     println!("  anima sujets <dossier 2-Chantiers> · sessions <dossier Sessions>");
@@ -553,6 +554,52 @@ fn rappel_cmd(args: &[String]) {
     println!("{}", anima_core::mini::micro_rappel(&sujets, &today, 4));
 }
 
+fn source_cmd(args: &[String]) {
+    let rref = match args.first() {
+        Some(x) => x.clone(),
+        None => {
+            eprintln!("anima source <ref|sujet> [--needle texte] [--db fichier] [--vault <vault>]");
+            std::process::exit(2);
+        }
+    };
+    let db = anima_core::source::trouver_state_db(&flag(args, "--db").unwrap_or_default()).unwrap_or_else(|| {
+        eprintln!("anima source : state.db introuvable (--db ou HERMES_STATE_DB)");
+        std::process::exit(1);
+    });
+    let vault = flag(args, "--vault").or_else(|| std::env::var("ANIMA_VAULT").ok()).unwrap_or_default();
+    let dir = std::path::Path::new(&vault).join("2-Chantiers");
+    match anima_core::source::cmd_source(&db, &dir, &rref, &flag(args, "--needle").unwrap_or_default()) {
+        Ok(s) => println!("{s}"),
+        Err(e) => {
+            eprintln!("anima source : {e}");
+            std::process::exit(1);
+        }
+    }
+}
+
+fn verifier_cmd(args: &[String]) {
+    let question = match args.first() {
+        Some(x) => x.clone(),
+        None => {
+            eprintln!("anima verifier \"<question>\" [--sujet X] [--vault <vault>] [--date AAAA-MM-JJ]");
+            std::process::exit(2);
+        }
+    };
+    let vault = flag(&args[1..], "--vault").or_else(|| std::env::var("ANIMA_VAULT").ok()).unwrap_or_else(|| {
+        eprintln!("anima verifier : --vault (ou ANIMA_VAULT) attendu");
+        std::process::exit(2);
+    });
+    let dir = std::path::Path::new(&vault).join("2-Chantiers");
+    let date = flag(&args[1..], "--date").unwrap_or_else(anima_core::facts::today);
+    match anima_core::source::verifier(&dir, &question, &flag(&args[1..], "--sujet").unwrap_or_default(), &date) {
+        Ok(s) => println!("{s}"),
+        Err(e) => {
+            eprintln!("anima verifier : {e}");
+            std::process::exit(1);
+        }
+    }
+}
+
 fn chaleur_cmd(quoi: &str, args: &[String]) {
     let vault = flag(args, "--vault").or_else(|| std::env::var("ANIMA_VAULT").ok()).unwrap_or_else(|| {
         eprintln!("anima {quoi} : --vault (ou ANIMA_VAULT) attendu");
@@ -889,6 +936,8 @@ fn main() {
         Some("tiers") => chaleur_cmd("tiers", &args[1..]),
         Some("echeances") => chaleur_cmd("echeances", &args[1..]),
         Some("voyant") => chaleur_cmd("voyant", &args[1..]),
+        Some("source") => source_cmd(&args[1..]),
+        Some("verifier") => verifier_cmd(&args[1..]),
         Some("brief") => brief_cmd(&args[1..]),
         Some("sujets") => sujets_cmd(&args[1..]),
         Some("session") => session_cmd(&args[1..]),

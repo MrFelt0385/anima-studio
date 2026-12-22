@@ -19,10 +19,10 @@ Rappel : le plugin reste branché sur `mem.py` jusqu'à ce que la colonne « ét
 | `mem.cmd_hot` | chaleur::chaleur_sujet + CLI hot | couvert |
 | `mem.cmd_next` | sujets::next | couvert |
 | `mem.cmd_resume` | anima resume <sujet> | couvert (lecture) |
-| `mem.cmd_source` | — | à faire (sources R- absentes) |
+| `mem.cmd_source` | source::cmd_source (state.db, lecture seule) | couvert |
 | `mem.cmd_tiers` | chaleur::tier_of + CLI tiers | couvert |
 | `mem.cmd_touch` | sujets::touch | couvert |
-| `mem.cmd_verifier` | — | à faire |
+| `mem.cmd_verifier` | source::verifier | couvert |
 | `mem.cmd_wake` | anima wake / wake::build_sujets | couvert |
 | `mem.find_topic` | sujets::get | couvert |
 | `mem.load_all` | sujets::charger_sujets | couvert (lecture frontmatter) |

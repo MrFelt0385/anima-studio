@@ -16,6 +16,7 @@ pub mod journal;
 pub mod mini;
 pub mod projection;
 pub mod refs;
+pub mod source;
 pub mod sujets;
 pub mod session;
 pub mod sessions;
