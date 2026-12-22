@@ -7,6 +7,7 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub mod acteurs;
 pub mod arbitre;
+pub mod capture;
 pub mod facts;
 pub mod home;
 pub mod index;

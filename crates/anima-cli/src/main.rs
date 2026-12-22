@@ -26,6 +26,7 @@ fn usage() {
     println!("  anima pull <sujet> · search <mots> · stats · export [--format md|json] [--out fichier]");
     println!("  anima sujets <dossier 2-Chantiers> · sessions <dossier Sessions>");
     println!("  anima session note <etat.json> <dossier Sessions> [--vault <vault>]");
+    println!("  anima capturer \"<texte>\" [--vault <vault>]");
     println!("  anima projeter <dossier>   (Markdown : Faits/, Sujets/, MOC — n'écrit que dans ce dossier)");
     println!("  anima ref <REF>");
     println!("  anima --version");
@@ -396,6 +397,36 @@ fn acteurs_cmd(args: &[String]) {
     }
 }
 
+fn capturer_cmd(args: &[String]) {
+    let texte = match args.first() {
+        Some(x) => x.clone(),
+        None => {
+            eprintln!("anima capturer : texte attendu");
+            std::process::exit(2);
+        }
+    };
+    let vault = flag(&args[1..], "--vault").or_else(|| std::env::var("ANIMA_VAULT").ok());
+    let sujets = vault
+        .map(|v| anima_core::sujets::charger_sujets(&std::path::Path::new(&v).join("2-Chantiers")))
+        .unwrap_or_default();
+    let (topic, methode) = anima_core::capture::route_capture(&sujets, &texte, 2.0);
+    if topic.is_empty() {
+        println!("sujet : (aucun)");
+    } else {
+        println!("sujet : {topic} ({methode})");
+    }
+    let assertions = anima_core::capture::extract_assertions(&texte, 2);
+    if assertions.is_empty() {
+        println!("assertions : (aucune)");
+    }
+    for a in assertions {
+        println!("- [{} p{}] {}", a.genre, a.priorite, a.texte);
+    }
+    if anima_core::capture::a_secret(&texte) {
+        println!("⚠ secret détecté — rien à capturer");
+    }
+}
+
 fn session_cmd(args: &[String]) {
     if args.first().map(String::as_str) != Some("note") {
         eprintln!("anima session note <etat.json> <dossier Sessions> [--vault <vault>]");
@@ -648,6 +679,7 @@ fn main() {
         Some("pull") => pull_cmd(&args[1..]),
         Some("sujets") => sujets_cmd(&args[1..]),
         Some("session") => session_cmd(&args[1..]),
+        Some("capturer") => capturer_cmd(&args[1..]),
         Some("sessions") => sessions_cmd(&args[1..]),
         Some("search") => search_cmd(&args[1..]),
         Some("stats") => stats_cmd(),
