@@ -5,17 +5,21 @@
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
+pub mod home;
+pub mod journal;
+pub mod refs;
+
 /// Types de références immuables (alphabet Crockford, 8 caractères tirés au hasard).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RefKind {
-    Fait,      // F-
-    Decision,  // D-
+    Fait,        // F-
+    Decision,    // D-
     Observation, // O-
-    Session,   // S-
-    Entite,    // N-
-    Source,    // R-
-    Evenement, // E-
-    Acteur,    // A-
+    Session,     // S-
+    Entite,      // N-
+    Source,      // R-
+    Evenement,   // E-
+    Acteur,      // A-
 }
 
 impl RefKind {

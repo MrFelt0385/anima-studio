@@ -11,3 +11,4 @@ path = "src/main.rs"
 
 [dependencies]
 anima-core = { path = "../anima-core" }
+serde_json = "1"
