@@ -18,6 +18,8 @@ pub struct Sujet {
     pub intention: String,
     pub echeance: String,
     pub chaud: String,
+    #[serde(default)]
+    pub sous_cibles: Vec<String>,
     pub fichier: String,
 }
 
@@ -82,6 +84,15 @@ pub fn charger_sujets(dir: &Path) -> Vec<Sujet> {
             intention: champ(&fm, "intention"),
             echeance: champ(&fm, "echeance"),
             chaud: champ(&fm, "chaud"),
+            sous_cibles: {
+                let brut = champ(&fm, "sous_cibles");
+                brut.trim_start_matches('[')
+                    .trim_end_matches(']')
+                    .split(',')
+                    .map(|s| s.trim().trim_matches(|c| c == '"' || c == '\'').to_string())
+                    .filter(|s| !s.is_empty())
+                    .collect()
+            },
             fichier: p.to_string_lossy().to_string(),
         });
     }

@@ -160,6 +160,17 @@ fn fait_cmd(args: &[String]) {
     let _ = home::ensure_home(&h);
     let (j, st) = etat(&h);
     match args.first().map(String::as_str) {
+        Some("similaire") => {
+            let pos = positionals(&args[1..], &[]);
+            if pos.len() < 2 {
+                eprintln!("anima fait similaire : <sujet> <texte> attendus");
+                std::process::exit(2);
+            }
+            let res = anima_core::facts::similaires(&st, &pos[0], &pos[1]);
+            if let Some((_, id)) = res.first() {
+                println!("{id}");
+            }
+        }
         Some("new") => {
             let pos = positionals(
                 &args[1..],
@@ -488,6 +499,33 @@ fn session_cmd(args: &[String]) {
     }
 }
 
+fn faits_cmd(args: &[String]) {
+    let h = home::anima_home();
+    let (_, st) = etat(&h);
+    let sujet = flag(args, "--sujet");
+    let tous = has_flag(args, "--tous");
+    let rows: Vec<serde_json::Value> = st
+        .facts
+        .iter()
+        .filter(|f| sujet.as_deref().map(|s| f.sujet == s).unwrap_or(true))
+        .filter(|f| tous || f.statut == anima_core::facts::Statut::Vive)
+        .map(|f| {
+            serde_json::json!({
+                "id": f.id,
+                "sujet": f.sujet,
+                "text": f.texte,
+                "texte": f.texte,
+                "status": f.statut.as_str(),
+                "preuve": f.preuve.as_str(),
+                "valide_du": f.valide_du,
+                "remplace": f.remplace,
+                "remplace_par": f.remplace_par,
+            })
+        })
+        .collect();
+    println!("{}", serde_json::to_string(&rows).unwrap_or_else(|_| "[]".to_string()));
+}
+
 fn sujets_cmd(args: &[String]) {
     let dir = match args.first() {
         Some(d) => d.clone(),
@@ -497,6 +535,31 @@ fn sujets_cmd(args: &[String]) {
         }
     };
     let sujets = anima_core::sujets::charger_sujets(std::path::Path::new(&dir));
+    if has_flag(args, "--json") {
+        let arr: Vec<serde_json::Value> = sujets
+            .iter()
+            .map(|s| {
+                serde_json::json!({
+                    "slug": s.topic,
+                    "topic": s.topic,
+                    "title": s.title,
+                    "status": s.status,
+                    "last_touch": s.last_touch,
+                    "prochain_pas": s.prochain_pas,
+                    "nxt": s.prochain_pas,
+                    "cible": s.cible,
+                    "intention": s.intention,
+                    "echeance": s.echeance,
+                    "sous_cibles": s.sous_cibles,
+                    "body": "",
+                    "meta": {},
+                    "full": format!("{} {} {} {}", s.title, s.cible, s.intention, s.prochain_pas),
+                })
+            })
+            .collect();
+        println!("{}", serde_json::to_string(&arr).unwrap_or_else(|_| "[]".to_string()));
+        return;
+    }
     for s in &sujets {
         println!("{} · {} · {} — cible : {} · prochain pas : {}", s.topic, s.title, s.status, s.cible, s.prochain_pas);
     }
@@ -940,6 +1003,7 @@ fn main() {
         Some("verifier") => verifier_cmd(&args[1..]),
         Some("brief") => brief_cmd(&args[1..]),
         Some("sujets") => sujets_cmd(&args[1..]),
+        Some("faits") => faits_cmd(&args[1..]),
         Some("session") => session_cmd(&args[1..]),
         Some("capturer") => capturer_cmd(&args[1..]),
         Some("sessions") => sessions_cmd(&args[1..]),

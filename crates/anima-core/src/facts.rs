@@ -369,6 +369,28 @@ pub fn fiche_sujet(st: &Facts, sujet: &str) -> Option<String> {
     Some(out)
 }
 
+/// Faits vivants du même sujet proches par les mots de contenu (score ≥ 2), triés.
+pub fn similaires(st: &Facts, sujet: &str, texte: &str) -> Vec<(usize, String)> {
+    fn contenu(s: &str) -> std::collections::HashSet<String> {
+        s.to_lowercase()
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|w| w.chars().count() >= 3)
+            .map(String::from)
+            .collect()
+    }
+    let nw = contenu(texte);
+    let mut out: Vec<(usize, String)> = Vec::new();
+    for f in st.facts.iter().filter(|f| f.sujet == sujet && f.statut == Statut::Vive) {
+        let fw = contenu(&f.texte);
+        let sc = nw.intersection(&fw).count();
+        if sc >= 2 {
+            out.push((sc, f.id.clone()));
+        }
+    }
+    out.sort_by(|a, b| b.0.cmp(&a.0));
+    out
+}
+
 /// Champs d'un fait à créer.
 #[derive(Clone, Debug)]
 pub struct NewFact {
