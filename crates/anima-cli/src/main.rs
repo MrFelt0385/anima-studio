@@ -25,6 +25,7 @@ fn usage() {
     println!("  anima lint | compteur | acteurs [init | modele A-2 <modele>]");
     println!("  anima wake | brief [--budget N] [--vault <vault>] · resume <sujet>");
     println!("  anima sujet <touch|next|echeance|absence> <sujet> <texte|date> [--ref] [--deduit] [--vault <vault>]");
+    println!("  anima mini <sujet> [\"<question>\"] [--vault] · rappel [--vault]");
     println!("  anima last <session_id> [sujet]   (dernier sujet touché, état par session)");
     println!("  anima pull <sujet> · search <mots> · stats · export [--format md|json] [--out fichier]");
     println!("  anima sujets <dossier 2-Chantiers> · sessions <dossier Sessions>");
@@ -515,6 +516,42 @@ fn sessions_cmd(args: &[String]) {
     eprintln!("— {} session(s)", sessions.len());
 }
 
+fn mini_cmd(args: &[String]) {
+    let topic = match args.first() {
+        Some(x) => x.clone(),
+        None => {
+            eprintln!("anima mini <sujet> [\"<question>\"] [--vault <vault>] [--budget N]");
+            std::process::exit(2);
+        }
+    };
+    let query = args.get(1).filter(|s| !s.starts_with("--")).cloned().unwrap_or_default();
+    let h = home::anima_home();
+    let (_, st) = etat(&h);
+    let vault = flag(&args[1..], "--vault").or_else(|| std::env::var("ANIMA_VAULT").ok()).unwrap_or_else(|| {
+        eprintln!("anima mini : --vault (ou ANIMA_VAULT) attendu");
+        std::process::exit(2);
+    });
+    let sujets = anima_core::sujets::charger_sujets(&std::path::Path::new(&vault).join("2-Chantiers"));
+    let budget: usize = flag(&args[1..], "--budget").and_then(|b| b.parse().ok()).unwrap_or(160);
+    match anima_core::mini::mini_paquet(&sujets, &st, &topic, &query, budget) {
+        Some(p) => println!("{p}"),
+        None => {
+            eprintln!("anima mini : sujet inconnu « {topic} »");
+            std::process::exit(1);
+        }
+    }
+}
+
+fn rappel_cmd(args: &[String]) {
+    let vault = flag(args, "--vault").or_else(|| std::env::var("ANIMA_VAULT").ok()).unwrap_or_else(|| {
+        eprintln!("anima rappel : --vault (ou ANIMA_VAULT) attendu");
+        std::process::exit(2);
+    });
+    let today = flag(args, "--today").unwrap_or_else(anima_core::facts::today);
+    let sujets = anima_core::sujets::charger_sujets(&std::path::Path::new(&vault).join("2-Chantiers"));
+    println!("{}", anima_core::mini::micro_rappel(&sujets, &today, 4));
+}
+
 fn last_cmd(args: &[String]) {
     let h = home::anima_home();
     let sid = match args.first() {
@@ -789,6 +826,8 @@ fn main() {
         Some("resume") => resume_cmd(&args[1..]),
         Some("sujet") => sujet_cmd(&args[1..]),
         Some("last") => last_cmd(&args[1..]),
+        Some("mini") => mini_cmd(&args[1..]),
+        Some("rappel") => rappel_cmd(&args[1..]),
         Some("brief") => brief_cmd(&args[1..]),
         Some("sujets") => sujets_cmd(&args[1..]),
         Some("session") => session_cmd(&args[1..]),

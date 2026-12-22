@@ -61,9 +61,9 @@ Rappel : le plugin reste branché sur `mem.py` jusqu'à ce que la colonne « ét
 | `levier` | — | hors périmètre v1 |
 | `liens_inter_sujets` | — | à faire |
 | `list_sessions` | sessions::charger_sessions | couvert |
-| `match_topics` | wake::build_sujets (THEME) | partiel |
-| `match_topics_gated` | — | à faire (mini-paquet) |
-| `micro_rappel` | — | à faire |
+| `match_topics` | mini::match_topics | couvert (IDF) |
+| `match_topics_gated` | mini::match_topics_gated | couvert (seuil) |
+| `micro_rappel` | mini::micro_rappel | couvert |
 | `obs_format` | — | à faire |
 | `observation_session` | session::observation_session | couvert |
 | `observations_bloc` | session.rs (bloc Observations) | couvert |
@@ -73,7 +73,7 @@ Rappel : le plugin reste branché sur `mem.py` jusqu'à ce que la colonne « ét
 | `sessions_dir` | sessions::charger_sessions | couvert |
 | `set_last_topic` | session::set_last_topic | couvert |
 | `supersede_target` | arbitre (contradiction_recente) | partiel |
-| `topic_mini_packet` | — | à faire (mini-paquet du tour) |
+| `topic_mini_packet` | mini::mini_paquet | simplifié (sans saillance/liens) |
 | `topics` | — | hors périmètre v1 |
 | `total` | — | hors périmètre v1 |
 | `voyant` | — | à faire (🟢🟡🔴) |

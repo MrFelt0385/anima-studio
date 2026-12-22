@@ -12,6 +12,7 @@ pub mod facts;
 pub mod home;
 pub mod index;
 pub mod journal;
+pub mod mini;
 pub mod projection;
 pub mod refs;
 pub mod sujets;
