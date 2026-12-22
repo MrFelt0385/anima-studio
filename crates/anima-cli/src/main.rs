@@ -25,6 +25,7 @@ fn usage() {
     println!("  anima lint | compteur | acteurs [init | modele A-2 <modele>]");
     println!("  anima pull <sujet> · search <mots> · stats · export [--format md|json] [--out fichier]");
     println!("  anima sujets <dossier 2-Chantiers> · sessions <dossier Sessions>");
+    println!("  anima session note <etat.json> <dossier Sessions> [--vault <vault>]");
     println!("  anima projeter <dossier>   (Markdown : Faits/, Sujets/, MOC — n'écrit que dans ce dossier)");
     println!("  anima ref <REF>");
     println!("  anima --version");
@@ -395,6 +396,61 @@ fn acteurs_cmd(args: &[String]) {
     }
 }
 
+fn session_cmd(args: &[String]) {
+    if args.first().map(String::as_str) != Some("note") {
+        eprintln!("anima session note <etat.json> <dossier Sessions> [--vault <vault>]");
+        std::process::exit(2);
+    }
+    let etat_p = match args.get(1) {
+        Some(p) => p.clone(),
+        None => {
+            eprintln!("anima session note : fichier d'état attendu");
+            std::process::exit(2);
+        }
+    };
+    let dir = match args.get(2) {
+        Some(d) => d.clone(),
+        None => {
+            eprintln!("anima session note : dossier Sessions attendu");
+            std::process::exit(2);
+        }
+    };
+    let brut = match std::fs::read_to_string(&etat_p) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("anima session note : {e}");
+            std::process::exit(1);
+        }
+    };
+    let etat_s: anima_core::session::SessionState = match serde_json::from_str(&brut) {
+        Ok(e) => e,
+        Err(e) => {
+            eprintln!("anima session note : état illisible — {e}");
+            std::process::exit(1);
+        }
+    };
+    let h = home::anima_home();
+    let (_, st) = etat(&h);
+    let vault = flag(&args[2..], "--vault").or_else(|| std::env::var("ANIMA_VAULT").ok());
+    let sujets = vault
+        .map(|v| anima_core::sujets::charger_sujets(&std::path::Path::new(&v).join("2-Chantiers")))
+        .unwrap_or_default();
+    match anima_core::session::observation_session(&st, &sujets, &etat_s, std::path::Path::new(&dir)) {
+        Ok(n) => println!(
+            "{}{} — {} ligne(s), {} car. → {}",
+            if n.wrote { "note écrite" } else { "note inchangée" },
+            "",
+            n.lignes,
+            n.chars,
+            n.path
+        ),
+        Err(e) => {
+            eprintln!("anima session note : {e}");
+            std::process::exit(1);
+        }
+    }
+}
+
 fn sujets_cmd(args: &[String]) {
     let dir = match args.first() {
         Some(d) => d.clone(),
@@ -591,6 +647,7 @@ fn main() {
         Some("acteurs") => acteurs_cmd(&args[1..]),
         Some("pull") => pull_cmd(&args[1..]),
         Some("sujets") => sujets_cmd(&args[1..]),
+        Some("session") => session_cmd(&args[1..]),
         Some("sessions") => sessions_cmd(&args[1..]),
         Some("search") => search_cmd(&args[1..]),
         Some("stats") => stats_cmd(),

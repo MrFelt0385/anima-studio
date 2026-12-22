@@ -14,6 +14,7 @@ pub mod journal;
 pub mod projection;
 pub mod refs;
 pub mod sujets;
+pub mod session;
 pub mod sessions;
 pub mod wake;
 
