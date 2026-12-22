@@ -1,0 +1,88 @@
+# Parité du plugin anima-memory — inventaire (22/12/2026)
+
+Généré depuis `__init__.py` + `memory_logic.py` du plugin (profil anima-test).
+Rappel : le plugin reste branché sur `mem.py` jusqu'à ce que la colonne « état » ne contienne plus de « à faire ».
+
+## Fonctions de `mem` appelées par le plugin (22)
+
+| fonction | côté Rust | état |
+|---|---|---|
+| `mem._facts_mod` | Facts (Rust) | couvert |
+| `mem.age_days` | — | à faire (calcul jours J-N existe dans wake) |
+| `mem.age_label` | — | à faire |
+| `mem.cmd_absence` | — | à faire |
+| `mem.cmd_brief` | anima brief | partiel — sans agenda d'échéances |
+| `mem.cmd_decide` | anima fait new --type decision | couvert |
+| `mem.cmd_echeance` | — | à faire (écriture note sujet) |
+| `mem.cmd_fait` | anima fait new (arbitre) | couvert |
+| `mem.cmd_find` | anima search | partiel — pas de classement méta |
+| `mem.cmd_hot` | — | à faire (chaleur / paliers) |
+| `mem.cmd_next` | — | à faire (écriture note sujet) |
+| `mem.cmd_resume` | anima resume <sujet> | couvert (lecture) |
+| `mem.cmd_source` | — | à faire (sources R- absentes) |
+| `mem.cmd_tiers` | — | à faire (paliers S/M/L) |
+| `mem.cmd_touch` | — | à faire (écriture note sujet) |
+| `mem.cmd_verifier` | — | à faire |
+| `mem.cmd_wake` | anima wake / wake::build_sujets | couvert |
+| `mem.find_topic` | sujets::get | couvert |
+| `mem.load_all` | sujets::charger_sujets | couvert (lecture frontmatter) |
+| `mem.py` | — | n/a |
+| `mem.record_recall` | — | à faire (rappel/dormance) |
+| `mem.topics` | sujets::charger_sujets | couvert |
+
+## Fonctions de `memory_logic` (44)
+
+| fonction | côté Rust | état |
+|---|---|---|
+| `_capitalise` | — | hors périmètre v1 |
+| `_clause_pert` | — | hors périmètre v1 |
+| `_content_words` | — | hors périmètre v1 |
+| `_coupe_phrase` | — | hors périmètre v1 |
+| `_journal_relevance` | — | hors périmètre v1 |
+| `_ligne_condensee` | — | hors périmètre v1 |
+| `_norm_sentence` | — | hors périmètre v1 |
+| `_obs_cut` | — | hors périmètre v1 |
+| `_topic_index` | — | hors périmètre v1 |
+| `_topic_name_words` | — | hors périmètre v1 |
+| `_voisins_liens` | — | hors périmètre v1 |
+| `add` | — | hors périmètre v1 |
+| `affinite` | — | hors périmètre v1 |
+| `affinites` | — | à faire |
+| `build` | — | hors périmètre v1 |
+| `constellation` | — | à faire (liens inter-sujets) |
+| `decision_lines` | — | à faire |
+| `ecarte` | — | hors périmètre v1 |
+| `echeances_dues` | — | à faire |
+| `emotion_label` | — | à faire |
+| `etat_extrait` | — | à faire |
+| `extract_assertions` | capture::extract_assertions | couvert |
+| `get_last_topic` | — | à faire (état par session) |
+| `has_secret` | capture::a_secret | couvert |
+| `levier` | — | hors périmètre v1 |
+| `liens_inter_sujets` | — | à faire |
+| `list_sessions` | sessions::charger_sessions | couvert |
+| `match_topics` | wake::build_sujets (THEME) | partiel |
+| `match_topics_gated` | — | à faire (mini-paquet) |
+| `micro_rappel` | — | à faire |
+| `obs_format` | — | à faire |
+| `observation_session` | session::observation_session | couvert |
+| `observations_bloc` | session.rs (bloc Observations) | couvert |
+| `response_uses_topic` | — | à faire |
+| `route_capture` | capture::route_capture | couvert |
+| `session_note_block` | session.rs | couvert |
+| `sessions_dir` | sessions::charger_sessions | couvert |
+| `set_last_topic` | — | à faire |
+| `supersede_target` | arbitre (contradiction_recente) | partiel |
+| `topic_mini_packet` | — | à faire (mini-paquet du tour) |
+| `topics` | — | hors périmètre v1 |
+| `total` | — | hors périmètre v1 |
+| `voyant` | — | à faire (🟢🟡🔴) |
+| `words` | capture::mots | couvert |
+
+## Prochaines étapes pour basculer
+
+1. Écritures des notes de sujet (lecture seule aujourd'hui) : `touch`, `next`, `echeance`, `absence` — modifier le frontmatter sans toucher au corps humain.
+2. État par session : `get_last_topic` / `set_last_topic`, mini-paquet du tour (`topic_mini_packet`, `micro_rappel`).
+3. Source `[]` (références `R-`) pour `cmd_source` / `cmd_verifier`.
+4. Paliers/chaleur : `cmd_hot`, `cmd_tiers`, `age_days`, `age_label`, `voyant`.
+5. Alors seulement : shim `anima` à la place de `mem` (même API) + rejouer la porte 1 (3 sessions neuves).

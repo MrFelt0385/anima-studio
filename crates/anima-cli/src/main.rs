@@ -23,6 +23,7 @@ fn usage() {
     println!("  anima fait appris-le <date>");
     println!("  anima index rebuild | search <mots…>");
     println!("  anima lint | compteur | acteurs [init | modele A-2 <modele>]");
+    println!("  anima wake | brief [--budget N] [--vault <vault>] · resume <sujet>");
     println!("  anima pull <sujet> · search <mots> · stats · export [--format md|json] [--out fichier]");
     println!("  anima sujets <dossier 2-Chantiers> · sessions <dossier Sessions>");
     println!("  anima session note <etat.json> <dossier Sessions> [--vault <vault>]");
@@ -512,6 +513,61 @@ fn sessions_cmd(args: &[String]) {
     eprintln!("— {} session(s)", sessions.len());
 }
 
+fn resume_cmd(args: &[String]) {
+    let topic = match args.first() {
+        Some(x) => x.clone(),
+        None => {
+            eprintln!("anima resume : sujet attendu");
+            std::process::exit(2);
+        }
+    };
+    let h = home::anima_home();
+    let (_, st) = etat(&h);
+    let vault = flag(args, "--vault").or_else(|| std::env::var("ANIMA_VAULT").ok());
+    let sujets = vault
+        .map(|v| anima_core::sujets::charger_sujets(&std::path::Path::new(&v).join("2-Chantiers")))
+        .unwrap_or_default();
+    if let Some(s) = anima_core::sujets::get(&sujets, &topic) {
+        println!("{} — {} · {}", s.topic, s.title, s.status);
+        if !s.cible.is_empty() {
+            println!("cible : {}", s.cible);
+        }
+        if !s.intention.is_empty() {
+            println!("intention : {}", s.intention);
+        }
+        if !s.prochain_pas.is_empty() {
+            println!("prochain pas : {}", s.prochain_pas);
+        }
+        if !s.echeance.is_empty() {
+            println!("échéance : {}", s.echeance);
+        }
+        if !s.last_touch.is_empty() {
+            println!("dernier contact : {}", s.last_touch);
+        }
+    }
+    if let Some(f) = facts::fiche_sujet(&st, &topic) {
+        print!("{f}");
+    } else if anima_core::sujets::get(&sujets, &topic).is_none() {
+        eprintln!("anima resume : sujet inconnu « {topic} »");
+        std::process::exit(1);
+    }
+}
+
+fn brief_cmd(args: &[String]) {
+    let h = home::anima_home();
+    let (_, st) = etat(&h);
+    let budget: usize = flag(args, "--budget").and_then(|b| b.parse().ok()).unwrap_or(1400);
+    let identite = std::fs::read_to_string(h.join("identity.md")).ok();
+    let today = flag(args, "--today").unwrap_or_else(anima_core::facts::today);
+    let vault = flag(args, "--vault").or_else(|| std::env::var("ANIMA_VAULT").ok());
+    let sujets = vault
+        .map(|v| anima_core::sujets::charger_sujets(&std::path::Path::new(&v).join("2-Chantiers")))
+        .unwrap_or_default();
+    let w = anima_core::wake::build_sujets(&st, &sujets, &today, budget, identite.as_deref());
+    println!("{}", w.text);
+    eprintln!("— {} tokens (budget {budget}), {} fait(s) référencé(s)", w.tokens, w.refs.len());
+}
+
 fn pull_cmd(args: &[String]) {
     let sujet = match args.first() {
         Some(s) => s,
@@ -677,6 +733,8 @@ fn main() {
         Some("compteur") => compteur_cmd(),
         Some("acteurs") => acteurs_cmd(&args[1..]),
         Some("pull") => pull_cmd(&args[1..]),
+        Some("resume") => resume_cmd(&args[1..]),
+        Some("brief") => brief_cmd(&args[1..]),
         Some("sujets") => sujets_cmd(&args[1..]),
         Some("session") => session_cmd(&args[1..]),
         Some("capturer") => capturer_cmd(&args[1..]),
