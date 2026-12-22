@@ -23,6 +23,7 @@ fn usage() {
     println!("  anima fait appris-le <date>");
     println!("  anima index rebuild | search <mots…>");
     println!("  anima lint | compteur | acteurs [init | modele A-2 <modele>]");
+    println!("  anima pull <sujet> · search <mots> · stats · export [--format md|json] [--out fichier]");
     println!("  anima ref <REF>");
     println!("  anima --version");
 }
@@ -388,6 +389,93 @@ fn acteurs_cmd(args: &[String]) {
     }
 }
 
+fn pull_cmd(args: &[String]) {
+    let sujet = match args.first() {
+        Some(s) => s,
+        None => {
+            eprintln!("anima pull : sujet attendu");
+            std::process::exit(2);
+        }
+    };
+    let h = home::anima_home();
+    let (_, st) = etat(&h);
+    match facts::fiche_sujet(&st, sujet) {
+        Some(f) => print!("{f}"),
+        None => {
+            eprintln!("anima pull : sujet inconnu « {sujet} »");
+            std::process::exit(1);
+        }
+    }
+}
+
+fn search_cmd(args: &[String]) {
+    let h = home::anima_home();
+    let q = args.join(" ");
+    match index::search(&h, &q, 10) {
+        Ok(rows) => {
+            for (id, sujet, preuve, texte) in rows {
+                println!("- {id} [{preuve}] {sujet} — {}", texte.chars().take(140).collect::<String>());
+            }
+        }
+        Err(e) => {
+            eprintln!("anima search : {e}");
+            std::process::exit(1);
+        }
+    }
+}
+
+fn stats_cmd() {
+    let h = home::anima_home();
+    let (_, st) = etat(&h);
+    let mut sujets: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
+    for f in &st.facts {
+        sujets.insert(f.sujet.as_str());
+    }
+    let n = |p: fn(&anima_core::facts::Fact) -> bool| st.facts.iter().filter(|f| p(f)).count();
+    use anima_core::facts::Statut::*;
+    println!(
+        "stats — {} faits · {} vivants · {} supplantés · {} écartés · {} dormants · {} sujets",
+        st.facts.len(),
+        n(|f| f.statut == Vive),
+        n(|f| f.statut == Supplantee),
+        n(|f| f.statut == Ecartee),
+        n(|f| f.statut == Dormante),
+        sujets.len()
+    );
+}
+
+fn export_cmd(args: &[String]) {
+    let h = home::anima_home();
+    let (_, st) = etat(&h);
+    let format = flag(args, "--format").unwrap_or_else(|| "md".to_string());
+    let contenu = match format.as_str() {
+        "json" => serde_json::to_string_pretty(&st.facts).unwrap_or_default(),
+        _ => {
+            let mut sujets: Vec<String> = st.facts.iter().map(|f| f.sujet.clone()).collect();
+            sujets.sort();
+            sujets.dedup();
+            let mut out = String::new();
+            for s in sujets {
+                if let Some(f) = facts::fiche_sujet(&st, &s) {
+                    out.push_str(&f);
+                    out.push('\n');
+                }
+            }
+            out
+        }
+    };
+    match flag(args, "--out") {
+        Some(path) => {
+            if let Err(e) = std::fs::write(&path, &contenu) {
+                eprintln!("anima export : {e}");
+                std::process::exit(1);
+            }
+            println!("export → {path} ({} faits, format {format})", st.facts.len());
+        }
+        None => print!("{contenu}"),
+    }
+}
+
 fn compteur_cmd() {
     let h = home::anima_home();
     let j = Journal::in_home(&h);
@@ -446,6 +534,10 @@ fn main() {
         Some("lint") => lint_cmd(),
         Some("compteur") => compteur_cmd(),
         Some("acteurs") => acteurs_cmd(&args[1..]),
+        Some("pull") => pull_cmd(&args[1..]),
+        Some("search") => search_cmd(&args[1..]),
+        Some("stats") => stats_cmd(),
+        Some("export") => export_cmd(&args[1..]),
         Some("ref") => ref_cmd(&args[1..]),
         Some(cmd) => {
             eprintln!("anima : commande inconnue « {cmd} » (voir anima --help)");

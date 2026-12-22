@@ -332,6 +332,43 @@ fn str_list(v: Option<&Value>) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// Fiche d'un sujet : faits vivants (du plus récent au plus ancien), puis l'historique.
+pub fn fiche_sujet(st: &Facts, sujet: &str) -> Option<String> {
+    let mut fs: Vec<&Fact> = st.facts.iter().filter(|f| f.sujet == sujet).collect();
+    if fs.is_empty() {
+        return None;
+    }
+    fs.sort_by(|a, b| (b.valide_du.as_str(), b.id.as_str()).cmp(&(a.valide_du.as_str(), a.id.as_str())));
+    let vivants = fs.iter().filter(|f| f.statut == Statut::Vive).count();
+    let mut out = format!("{sujet} — {vivants} fait(s) vivant(s) sur {}\n", fs.len());
+    out.push_str("## Faits vivants\n");
+    for f in fs.iter().filter(|f| f.statut == Statut::Vive) {
+        out.push_str(&format!(
+            "- [{}] {} {} [{}]{}\n",
+            f.valide_du,
+            f.preuve.libelle(),
+            f.texte,
+            f.id,
+            if f.remplace.is_empty() { String::new() } else { format!(" (remplace {})", f.remplace) }
+        ));
+    }
+    let hist: Vec<&&Fact> = fs.iter().filter(|f| f.statut != Statut::Vive).collect();
+    if !hist.is_empty() {
+        out.push_str("## Historique\n");
+        for f in hist {
+            out.push_str(&format!(
+                "- [{}] [{}] {} [{}]{}\n",
+                f.valide_du,
+                f.statut.as_str(),
+                f.texte,
+                f.id,
+                if f.remplace_par.is_empty() { String::new() } else { format!(" → {}", f.remplace_par) }
+            ));
+        }
+    }
+    Some(out)
+}
+
 /// Champs d'un fait à créer.
 #[derive(Clone, Debug)]
 pub struct NewFact {
@@ -701,6 +738,22 @@ mod tests {
         ajouter_preuve(&j, &id, Preuve::Demontre, "R-AAAAAAAA", "A-2").unwrap();
         let st = Facts::from_events(&j.read_all().unwrap());
         assert_eq!(st.get(&id).unwrap().preuve, Preuve::Demontre);
+    }
+
+    #[test]
+    fn fiche_sujet_lists_living_and_history() {
+        let j = tmp_journal("fiche_sujet");
+        let (old, _) = create(&j, &nf("demo", "Le déploiement est fixé au 15 janvier.")).unwrap();
+        let mut n = nf("demo", "Le déploiement est reporté au 22 janvier.");
+        n.remplace = old.clone();
+        let (new, _) = create(&j, &n).unwrap();
+        create(&j, &nf("autre", "Ailleurs.")).unwrap();
+        let st = Facts::from_events(&j.read_all().unwrap());
+        let f = fiche_sujet(&st, "demo").unwrap();
+        assert!(f.contains("1 fait(s) vivant(s) sur 2"));
+        assert!(f.contains(&new) && f.contains("reporté"));
+        assert!(f.contains("## Historique") && f.contains(&old));
+        assert!(fiche_sujet(&st, "inconnu").is_none());
     }
 
     #[test]
