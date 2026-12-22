@@ -1,0 +1,256 @@
+//! Paquet de réveil LIGHT = THEME + LEVIER + VOIX (ablation du 22/12/2026).
+//! Budget ≤ 450 tokens (chars/4), chaque fait servi porte sa référence, jamais de fait supplanté.
+
+use crate::facts::{Facts, Statut};
+use std::collections::BTreeMap;
+
+pub const CHARS_PAR_TOKEN: usize = 4;
+
+pub fn est_tokens(s: &str) -> usize {
+    std::cmp::max(1, s.chars().count() / CHARS_PAR_TOKEN)
+}
+
+/// Paliers de plafond (F13).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Palier {
+    S,
+    M,
+    L,
+}
+
+/// Juge déterministe v2 (Q13) : usage réel + complexité-fragilité, jamais le volume.
+pub fn juge(usage_reel: u8, complexite_fragilite: u8) -> Palier {
+    let score = usage_reel.saturating_add(complexite_fragilite);
+    if score >= 4 {
+        Palier::L
+    } else if score >= 2 {
+        Palier::M
+    } else {
+        Palier::S
+    }
+}
+
+/// Budget de wake du palier : S 450 · M 550 · L 700 tokens.
+pub fn budget_de(p: Palier) -> usize {
+    match p {
+        Palier::S => 450,
+        Palier::M => 550,
+        Palier::L => 700,
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Wake {
+    pub text: String,
+    pub tokens: usize,
+    pub refs: Vec<String>,
+}
+
+fn jour_j(today: &str, date: &str) -> String {
+    let d = |s: &str| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok();
+    match (d(today), d(date)) {
+        (Some(t), Some(x)) => format!("J-{}", (t - x).num_days()),
+        _ => "J-?".to_string(),
+    }
+}
+
+fn coupe(s: &str, max: usize) -> String {
+    let n = s.chars().count();
+    if n <= max {
+        return s.trim().to_string();
+    }
+    let t: String = s.chars().take(max.saturating_sub(1)).collect();
+    format!("{}…", t.trim_end())
+}
+
+/// Compose le wake depuis les faits vivants.
+pub fn build(st: &Facts, today: &str, budget: usize, identite: Option<&str>) -> Wake {
+    // Sujets : uniquement les faits vivants, groupés, triés par date la plus récente.
+    let mut par_sujet: BTreeMap<String, Vec<&crate::facts::Fact>> = BTreeMap::new();
+    for f in st.facts.iter().filter(|f| f.statut == Statut::Vive) {
+        par_sujet.entry(f.sujet.clone()).or_default().push(f);
+    }
+    let mut sujets: Vec<(String, Vec<&crate::facts::Fact>)> = par_sujet.into_iter().collect();
+    for (_, fs) in sujets.iter_mut() {
+        fs.sort_by(|a, b| (b.valide_du.as_str(), b.id.as_str()).cmp(&(a.valide_du.as_str(), a.id.as_str())));
+    }
+    sujets.sort_by(|a, b| {
+        let da = a.1.first().map(|f| f.valide_du.clone()).unwrap_or_default();
+        let db = b.1.first().map(|f| f.valide_du.clone()).unwrap_or_default();
+        (db, b.1.len()).cmp(&(da, a.1.len()))
+    });
+
+    // Les faits les plus récents, tous sujets confondus (VOIX FINE).
+    let mut recents: Vec<&crate::facts::Fact> = st.facts.iter().filter(|f| f.statut == Statut::Vive).collect();
+    recents.sort_by(|a, b| (b.valide_du.as_str(), b.id.as_str()).cmp(&(a.valide_du.as_str(), a.id.as_str())));
+
+    let mut cap: usize = 150; // coupe par ligne de sujet
+    let mut voix_n: usize = 4;
+    let mut sujet_n: usize = sujets.len();
+    loop {
+        let mut lines: Vec<String> = Vec::new();
+        if let Some(id) = identite {
+            if !id.trim().is_empty() {
+                lines.push(id.trim().to_string());
+                lines.push(String::new());
+            }
+        }
+        lines.push(format!("Aujourd'hui : {today} (les [J-N] comptent en jours avant aujourd'hui)."));
+        lines.push("## THEME — SUJETS ACTIFS".to_string());
+        if sujets.is_empty() {
+            lines.push("- (aucun fait vivant)".to_string());
+        }
+        for (nom, fs) in sujets.iter().take(sujet_n) {
+            let f = fs[0];
+            lines.push(format!(
+                "- {nom} : {} · {} faits · {} [{}]",
+                jour_j(today, &f.valide_du),
+                fs.len(),
+                coupe(&f.texte, cap),
+                f.id
+            ));
+        }
+        lines.push("## LE LEVIER — REPÈRES DE TEMPS".to_string());
+        for (nom, fs) in sujets.iter().take(sujet_n) {
+            let dernier = &fs[0];
+            let premier = fs[fs.len() - 1];
+            lines.push(format!(
+                "- {nom} : dernier {} ({}) · premier {} · {} faits",
+                dernier.valide_du,
+                jour_j(today, &dernier.valide_du),
+                premier.valide_du,
+                fs.len()
+            ));
+        }
+        lines.push("## VOIX FINE — DERNIERS FAITS".to_string());
+        for f in recents.iter().take(voix_n) {
+            let niv = if f.preuve == crate::facts::Preuve::Etabli { String::new() } else { format!(" ({})", f.preuve.libelle()) };
+            lines.push(format!("- [{}] {} [{}]{}", f.valide_du, coupe(&f.texte, cap.max(120)), f.id, niv));
+        }
+        let text = lines.join("\n");
+        let tokens = est_tokens(&text);
+        if tokens <= budget {
+            let refs = st
+                .facts
+                .iter()
+                .filter(|f| f.statut == Statut::Vive && text.contains(&f.id))
+                .map(|f| f.id.clone())
+                .collect();
+            return Wake { text, tokens, refs };
+        }
+        // Rétreint : d'abord la VOIX, puis la coupe, puis le nombre de sujets.
+        if voix_n > 1 {
+            voix_n -= 1;
+        } else if cap > 60 {
+            cap -= 30;
+        } else if sujet_n > 2 {
+            sujet_n -= 1;
+        } else {
+            // dernier recours : coupe nette au budget, la dernière ligne tronquée porte déjà sa réf.
+            let max_chars = budget * CHARS_PAR_TOKEN;
+            let t: String = text.chars().take(max_chars.saturating_sub(1)).collect();
+            let text2 = format!("{}…", t.trim_end());
+            let tokens2 = est_tokens(&text2);
+            let refs = st
+                .facts
+                .iter()
+                .filter(|f| f.statut == Statut::Vive && text2.contains(&f.id))
+                .map(|f| f.id.clone())
+                .collect();
+            return Wake { text: text2, tokens: tokens2, refs };
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::facts::{create, Facts, NewFact};
+    use crate::journal::Journal;
+
+    fn tmp_journal(tag: &str) -> Journal {
+        let dir = std::env::temp_dir().join(format!(
+            "anima-wake-{}-{}-{}",
+            std::process::id(),
+            tag,
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        Journal::in_home(&dir)
+    }
+
+    fn add(j: &Journal, sujet: &str, texte: &str, date: &str) -> String {
+        let mut n = NewFact::default();
+        n.sujet = sujet.into();
+        n.texte = texte.into();
+        n.valide_du = date.into();
+        create(j, &n).unwrap().0
+    }
+
+    #[test]
+    fn juge_v2_matches_real_classes() {
+        assert_eq!(juge(0, 0), Palier::S); // ChronoLex
+        assert_eq!(juge(2, 2), Palier::L); // Bf3 Inves'Tools
+        assert_eq!(juge(1, 2), Palier::M); // Généalogie
+        assert_eq!(budget_de(Palier::S), 450);
+        assert_eq!(budget_de(Palier::M), 550);
+        assert_eq!(budget_de(Palier::L), 700);
+    }
+
+    #[test]
+    fn wake_contains_three_sections_and_refs() {
+        let j = tmp_journal("sections");
+        let a = add(&j, "anima", "Le wake est composé de THEME, LEVIER et VOIX.", "2026-12-22");
+        let b = add(&j, "bf3", "Les widgets Bf3 sont sans animation.", "2026-12-21");
+        let st = Facts::from_events(&j.read_all().unwrap());
+        let w = build(&st, "2026-12-22", 450, Some("ANIMA — identité"));
+        assert!(w.text.contains("## THEME — SUJETS ACTIFS"));
+        assert!(w.text.contains("## LE LEVIER — REPÈRES DE TEMPS"));
+        assert!(w.text.contains("## VOIX FINE — DERNIERS FAITS"));
+        assert!(w.text.contains(&a) && w.text.contains(&b));
+        assert!(w.tokens <= 450, "tokens={}", w.tokens);
+        assert_eq!(w.refs.len(), 2);
+    }
+
+    #[test]
+    fn wake_never_serves_supplanted() {
+        let j = tmp_journal("suppl");
+        let old = add(&j, "demo", "Le déploiement est le 15 janvier.", "2026-12-01");
+        let mut n = NewFact::default();
+        n.sujet = "demo".into();
+        n.texte = "Le déploiement est reporté au 22 janvier.".into();
+        n.valide_du = "2026-12-22".into();
+        n.remplace = old.clone();
+        let (new, _) = create(&j, &n).unwrap();
+        let st = Facts::from_events(&j.read_all().unwrap());
+        let w = build(&st, "2026-12-22", 450, None);
+        assert!(w.text.contains(&new));
+        assert!(!w.text.contains(&old));
+    }
+
+    #[test]
+    fn wake_respects_budget_with_many_facts() {
+        let j = tmp_journal("budget");
+        for i in 0..30 {
+            add(
+                &j,
+                &format!("sujet-{}", i % 6),
+                &format!("Un fait assez long numéro {i} qui raconte quelque chose d'important sur le sujet concerné avec des détails."),
+                "2026-12-22",
+            );
+        }
+        let st = Facts::from_events(&j.read_all().unwrap());
+        let w = build(&st, "2026-12-22", 450, None);
+        assert!(w.tokens <= 450, "tokens={} ", w.tokens);
+        assert!(!w.refs.is_empty());
+        for r in &w.refs {
+            assert!(w.text.contains(r));
+        }
+    }
+
+    #[test]
+    fn days_counter_works() {
+        assert_eq!(jour_j("2026-12-22", "2026-12-22"), "J-0");
+        assert_eq!(jour_j("2026-12-22", "2026-12-19"), "J-3");
+    }
+}

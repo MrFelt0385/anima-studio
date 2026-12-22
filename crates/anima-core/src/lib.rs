@@ -10,6 +10,7 @@ pub mod home;
 pub mod index;
 pub mod journal;
 pub mod refs;
+pub mod wake;
 
 /// Types de références immuables (alphabet Crockford, 8 caractères tirés au hasard).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

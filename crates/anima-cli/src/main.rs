@@ -314,6 +314,26 @@ fn lint_cmd() {
     }
 }
 
+fn wake_cmd(args: &[String]) {
+    let h = home::anima_home();
+    let (_, st) = etat(&h);
+    let palier = flag(args, "--palier")
+        .and_then(|s| match s.trim().to_uppercase().as_str() {
+            "S" => Some(anima_core::wake::Palier::S),
+            "M" => Some(anima_core::wake::Palier::M),
+            "L" => Some(anima_core::wake::Palier::L),
+            _ => None,
+        })
+        .unwrap_or(anima_core::wake::Palier::S);
+    let budget = flag(args, "--budget").and_then(|s| s.parse().ok()).unwrap_or_else(|| anima_core::wake::budget_de(palier));
+    let identite_path = h.join("identity.md");
+    let identite = std::fs::read_to_string(&identite_path).ok();
+    let today = flag(args, "--today").unwrap_or_else(anima_core::facts::today);
+    let w = anima_core::wake::build(&st, &today, budget, identite.as_deref());
+    println!("{}", w.text);
+    eprintln!("— {} tokens (budget {}), {} fait(s) référencé(s)", w.tokens, budget, w.refs.len());
+}
+
 fn ref_cmd(args: &[String]) {
     let target = match args.first() {
         Some(t) => t,
@@ -344,6 +364,7 @@ fn main() {
     match args.first().map(String::as_str) {
         Some("--version") | Some("-V") => println!("anima {}", anima_core::VERSION),
         Some("--help") | Some("-h") | None => usage(),
+        Some("wake") => wake_cmd(&args[1..]),
         Some("journal") => journal_cmd(&args[1..]),
         Some("fait") => fait_cmd(&args[1..]),
         Some("index") => index_cmd(&args[1..]),
