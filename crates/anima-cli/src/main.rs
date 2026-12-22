@@ -24,6 +24,7 @@ fn usage() {
     println!("  anima index rebuild | search <mots…>");
     println!("  anima lint | compteur | acteurs [init | modele A-2 <modele>]");
     println!("  anima pull <sujet> · search <mots> · stats · export [--format md|json] [--out fichier]");
+    println!("  anima projeter <dossier>   (Markdown : Faits/, Sujets/, MOC — n'écrit que dans ce dossier)");
     println!("  anima ref <REF>");
     println!("  anima --version");
 }
@@ -476,6 +477,25 @@ fn export_cmd(args: &[String]) {
     }
 }
 
+fn projeter_cmd(args: &[String]) {
+    let dest = match args.first() {
+        Some(d) => d.clone(),
+        None => {
+            eprintln!("anima projeter : dossier de destination attendu");
+            std::process::exit(2);
+        }
+    };
+    let h = home::anima_home();
+    let (_, st) = etat(&h);
+    match anima_core::projection::projeter(&st, std::path::Path::new(&dest)) {
+        Ok(n) => println!("projection écrite — {n} fichier(s) → {dest}"),
+        Err(e) => {
+            eprintln!("anima projeter : {e}");
+            std::process::exit(1);
+        }
+    }
+}
+
 fn compteur_cmd() {
     let h = home::anima_home();
     let j = Journal::in_home(&h);
@@ -538,6 +558,7 @@ fn main() {
         Some("search") => search_cmd(&args[1..]),
         Some("stats") => stats_cmd(),
         Some("export") => export_cmd(&args[1..]),
+        Some("projeter") => projeter_cmd(&args[1..]),
         Some("ref") => ref_cmd(&args[1..]),
         Some(cmd) => {
             eprintln!("anima : commande inconnue « {cmd} » (voir anima --help)");
