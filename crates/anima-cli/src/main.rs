@@ -536,10 +536,14 @@ fn sujets_cmd(args: &[String]) {
     };
     let sujets = anima_core::sujets::charger_sujets(std::path::Path::new(&dir));
     if has_flag(args, "--json") {
+        let today = flag(args, "--today").unwrap_or_else(anima_core::facts::today);
         let arr: Vec<serde_json::Value> = sujets
             .iter()
             .map(|s| {
                 serde_json::json!({
+                    "tier": anima_core::chaleur::tier_of(&s.last_touch, &today),
+                    "heat": anima_core::chaleur::chaleur_sujet(s, &today),
+                    "age": anima_core::chaleur::age_days(&s.last_touch, &today).unwrap_or(0),
                     "slug": s.topic,
                     "topic": s.topic,
                     "title": s.title,
