@@ -95,6 +95,62 @@ pub fn charger_sujets(dir: &Path) -> Vec<Sujet> {
 // sections générées, jamais le reste du corps humain.
 // ---------------------------------------------------------------------------
 
+
+/// Lignes de la section « Absences » (souvenir des « vérifié, aucune trace »).
+pub fn extract_absences(body: &str) -> Vec<String> {
+    let lignes: Vec<&str> = body.lines().collect();
+    let Some((deb, fin)) = bornes_section(&lignes, "Absences").or_else(|| bornes_section(&lignes, "Absence")) else {
+        return Vec::new();
+    };
+    lignes[deb + 1..fin]
+        .iter()
+        .map(|l| l.trim())
+        .filter(|l| l.starts_with("- "))
+        .map(|l| l[2..].trim().to_string())
+        .collect()
+}
+
+fn ajouter_absence(body: &str, line: &str) -> String {
+    let lignes: Vec<&str> = body.lines().collect();
+    if let Some((deb, fin)) = bornes_section(&lignes, "Absences").or_else(|| bornes_section(&lignes, "Absence")) {
+        let mut out: Vec<String> = lignes[..fin].iter().map(|s| s.to_string()).collect();
+        // retirer les lignes vides finales du bloc, ajouter la nouvelle ligne
+        while out.len() > deb + 1 && out.last().map(|l| l.trim().is_empty()).unwrap_or(false) {
+            out.pop();
+        }
+        out.push(line.to_string());
+        if fin < lignes.len() {
+            out.push(String::new());
+            out.extend(lignes[fin..].iter().map(|s| s.to_string()));
+        }
+        out.join("\n") + "\n"
+    } else {
+        format!("{}\n\n## Absences\n{line}\n", body.trim_end())
+    }
+}
+
+/// absence : inscrit « vérifié, aucune trace » datée dans la section Absences.
+pub fn absence(dir: &Path, q: &str, question: &str, date: &str) -> Result<String, String> {
+    let path = trouver_fichier(dir, q).ok_or_else(|| format!("sujet introuvable : « {q} »"))?;
+    let mut n = lire_note(&path)?;
+    let question: String = question.trim().chars().take(160).collect();
+    if question.is_empty() {
+        return Err("absence : question vide".to_string());
+    }
+    let ql = question.to_lowercase();
+    for a in extract_absences(&n.body) {
+        if a.to_lowercase().contains(&ql) {
+            let d: String = a.chars().take(10).collect();
+            return Ok(format!("✓ absence déjà inscrite ({d})"));
+        }
+    }
+    let line = format!("- {date} — vérifié, aucune trace : {question}");
+    n.body = ajouter_absence(&n.body, &line);
+    set_meta(&mut n.meta, "last_touch", date);
+    ecrire_note(&path, &n)?;
+    Ok(format!("✓ absence datée enregistrée ({date})"))
+}
+
 pub fn yaml_value(v: &str) -> String {
     let s = v;
     if s.is_empty() || s.starts_with('[') || s.starts_with('{') || s.starts_with('"') || s.starts_with('\'') {
@@ -338,6 +394,28 @@ mod tests {
         let n2 = lire_note(&d.join("demo.md")).unwrap();
         assert!(!n2.body.contains("banc v2"));
         assert!(n2.body.contains("- [ ] Faire le banc v3"));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn absence_added_once_then_deduplicated() {
+        let d = dossier_test("abs");
+        absence(&d, "demo", "Le portail est-il ouvert ?", "2026-12-22").unwrap();
+        let n = lire_note(&d.join("demo.md")).unwrap();
+        assert!(n.body.contains("## Absences"));
+        assert!(n.body.contains("- 2026-12-22 — vérifié, aucune trace : Le portail est-il ouvert ?"));
+        assert_eq!(champ(&n.meta, "last_touch"), "2026-12-22");
+        assert_eq!(extract_absences(&n.body).len(), 1);
+        let r = absence(&d, "demo", "le portail est-il ouvert ?", "2026-12-23").unwrap();
+        assert!(r.contains("déjà inscrite"), "{r}");
+        let n2 = lire_note(&d.join("demo.md")).unwrap();
+        assert_eq!(extract_absences(&n2.body).len(), 1);
+        // l'absence s'ajoute après celles déjà là sans écraser le reste
+        absence(&d, "demo", "Une autre question", "2026-12-23").unwrap();
+        let n3 = lire_note(&d.join("demo.md")).unwrap();
+        assert_eq!(extract_absences(&n3.body).len(), 2);
+        assert!(n3.body.contains("## État actuel\n\nUn état."));
+        assert!(absence(&d, "demo", "   ", "2026-12-22").is_err());
         let _ = std::fs::remove_dir_all(&d);
     }
 

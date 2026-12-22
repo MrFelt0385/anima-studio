@@ -195,6 +195,52 @@ pub fn observation_session(
     })
 }
 
+/// État léger par session (fichier `session_state.json` dans `~/.anima`).
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct EtatsSession {
+    #[serde(default)]
+    pub sessions: BTreeMap<String, SessionMemo>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct SessionMemo {
+    #[serde(default)]
+    pub last: String,
+    #[serde(default)]
+    pub touched: BTreeMap<String, i64>,
+}
+
+fn chemin_etats(home: &Path) -> std::path::PathBuf {
+    home.join("session_state.json")
+}
+
+pub fn charger_etats(home: &Path) -> EtatsSession {
+    std::fs::read_to_string(chemin_etats(home))
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
+}
+
+pub fn ecrire_etats(home: &Path, etats: &EtatsSession) -> Result<(), String> {
+    std::fs::create_dir_all(home).map_err(|e| e.to_string())?;
+    let s = serde_json::to_string_pretty(etats).map_err(|e| e.to_string())?;
+    let tmp = chemin_etats(home).with_extension("json.tmp");
+    std::fs::write(&tmp, s).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, chemin_etats(home)).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+pub fn set_last_topic(home: &Path, session_id: &str, slug: &str) -> Result<(), String> {
+    let mut e = charger_etats(home);
+    let s = e.sessions.entry(session_id.to_string()).or_default();
+    s.last = slug.to_string();
+    ecrire_etats(home, &e)
+}
+
+pub fn get_last_topic(home: &Path, session_id: &str) -> String {
+    charger_etats(home).sessions.get(session_id).map(|s| s.last.clone()).unwrap_or_default()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -250,6 +296,18 @@ mod tests {
         let n2 = observation_session(&st, &sujets, &etat, &d.join("Sessions")).unwrap();
         assert!(!n2.wrote);
         assert_eq!(n1.texte, n2.texte);
+    }
+
+    #[test]
+    fn last_topic_per_session_persists() {
+        let d = tmp_dir("last");
+        assert_eq!(get_last_topic(&d, "sess-a"), "");
+        set_last_topic(&d, "sess-a", "bf3-app").unwrap();
+        set_last_topic(&d, "sess-b", "chronolex").unwrap();
+        assert_eq!(get_last_topic(&d, "sess-a"), "bf3-app");
+        assert_eq!(get_last_topic(&d, "sess-b"), "chronolex");
+        set_last_topic(&d, "sess-a", "anima-memoire").unwrap();
+        assert_eq!(get_last_topic(&d, "sess-a"), "anima-memoire");
     }
 
     #[test]

@@ -24,7 +24,8 @@ fn usage() {
     println!("  anima index rebuild | search <mots…>");
     println!("  anima lint | compteur | acteurs [init | modele A-2 <modele>]");
     println!("  anima wake | brief [--budget N] [--vault <vault>] · resume <sujet>");
-    println!("  anima sujet <touch|next|echeance> <sujet> <texte|date> [--ref] [--deduit] [--vault <vault>]");
+    println!("  anima sujet <touch|next|echeance|absence> <sujet> <texte|date> [--ref] [--deduit] [--vault <vault>]");
+    println!("  anima last <session_id> [sujet]   (dernier sujet touché, état par session)");
     println!("  anima pull <sujet> · search <mots> · stats · export [--format md|json] [--out fichier]");
     println!("  anima sujets <dossier 2-Chantiers> · sessions <dossier Sessions>");
     println!("  anima session note <etat.json> <dossier Sessions> [--vault <vault>]");
@@ -514,6 +515,27 @@ fn sessions_cmd(args: &[String]) {
     eprintln!("— {} session(s)", sessions.len());
 }
 
+fn last_cmd(args: &[String]) {
+    let h = home::anima_home();
+    let sid = match args.first() {
+        Some(x) => x.clone(),
+        None => {
+            eprintln!("anima last <session_id> [sujet]");
+            std::process::exit(2);
+        }
+    };
+    match args.get(1) {
+        Some(slug) => match anima_core::session::set_last_topic(&h, &sid, slug) {
+            Ok(()) => println!("✓ dernier sujet de {sid} : {slug}"),
+            Err(e) => {
+                eprintln!("anima last : {e}");
+                std::process::exit(1);
+            }
+        },
+        None => println!("{}", anima_core::session::get_last_topic(&h, &sid)),
+    }
+}
+
 fn sujet_cmd(args: &[String]) {
     let sous = args.first().cloned().unwrap_or_default();
     let topic = args.get(1).cloned().unwrap_or_default();
@@ -532,6 +554,7 @@ fn sujet_cmd(args: &[String]) {
         "touch" => anima_core::sujets::touch(&dir, &topic, &texte, &flag(&args[3..], "--ref").unwrap_or_default(), has_flag(&args[3..], "--deduit"), &date),
         "next" => anima_core::sujets::next(&dir, &topic, &texte, &date),
         "echeance" => anima_core::sujets::echeance(&dir, &topic, &texte),
+        "absence" => anima_core::sujets::absence(&dir, &topic, &texte, &date),
         _ => Err(format!("sous-commande inconnue : {sous}")),
     };
     match r {
@@ -765,6 +788,7 @@ fn main() {
         Some("pull") => pull_cmd(&args[1..]),
         Some("resume") => resume_cmd(&args[1..]),
         Some("sujet") => sujet_cmd(&args[1..]),
+        Some("last") => last_cmd(&args[1..]),
         Some("brief") => brief_cmd(&args[1..]),
         Some("sujets") => sujets_cmd(&args[1..]),
         Some("session") => session_cmd(&args[1..]),

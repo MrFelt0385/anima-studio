@@ -10,7 +10,7 @@ Rappel : le plugin reste branché sur `mem.py` jusqu'à ce que la colonne « ét
 | `mem._facts_mod` | Facts (Rust) | couvert |
 | `mem.age_days` | — | à faire (calcul jours J-N existe dans wake) |
 | `mem.age_label` | — | à faire |
-| `mem.cmd_absence` | — | à faire |
+| `mem.cmd_absence` | sujets::absence | couvert |
 | `mem.cmd_brief` | anima brief | partiel — sans agenda d'échéances |
 | `mem.cmd_decide` | anima fait new --type decision | couvert |
 | `mem.cmd_echeance` | sujets::echeance | couvert |
@@ -56,7 +56,7 @@ Rappel : le plugin reste branché sur `mem.py` jusqu'à ce que la colonne « ét
 | `emotion_label` | — | à faire |
 | `etat_extrait` | — | à faire |
 | `extract_assertions` | capture::extract_assertions | couvert |
-| `get_last_topic` | — | à faire (état par session) |
+| `get_last_topic` | session::get_last_topic | couvert |
 | `has_secret` | capture::a_secret | couvert |
 | `levier` | — | hors périmètre v1 |
 | `liens_inter_sujets` | — | à faire |
@@ -71,7 +71,7 @@ Rappel : le plugin reste branché sur `mem.py` jusqu'à ce que la colonne « ét
 | `route_capture` | capture::route_capture | couvert |
 | `session_note_block` | session.rs | couvert |
 | `sessions_dir` | sessions::charger_sessions | couvert |
-| `set_last_topic` | — | à faire |
+| `set_last_topic` | session::set_last_topic | couvert |
 | `supersede_target` | arbitre (contradiction_recente) | partiel |
 | `topic_mini_packet` | — | à faire (mini-paquet du tour) |
 | `topics` | — | hors périmètre v1 |
