@@ -22,7 +22,7 @@ fn usage() {
     println!("  anima fait vrai-au <date> [sujet]");
     println!("  anima fait appris-le <date>");
     println!("  anima index rebuild | search <mots…>");
-    println!("  anima lint");
+    println!("  anima lint | compteur");
     println!("  anima ref <REF>");
     println!("  anima --version");
 }
@@ -172,12 +172,16 @@ fn fait_cmd(args: &[String]) {
             nf.vu = !has_flag(args, "--deduit");
             nf.remplace = flag(args, "--remplace").unwrap_or_default();
             nf.acteur = flag(args, "--acteur").unwrap_or_else(|| "A-2".to_string());
-            match facts::create(&j, &nf) {
-                Ok((id, true)) => println!(
+            match anima_core::arbitre::soumettre(&j, &nf) {
+                Ok(anima_core::arbitre::Issue::Cree(id)) => println!(
                     "fait {id} créé{}",
                     if nf.remplace.is_empty() { String::new() } else { format!(" (supplante {})", nf.remplace) }
                 ),
-                Ok((id, false)) => println!("déjà présent : {id}"),
+                Ok(anima_core::arbitre::Issue::DejaPresent(id)) => println!("déjà présent : {id}"),
+                Ok(anima_core::arbitre::Issue::Refuse(msg)) => {
+                    eprintln!("REFUSÉ — {msg}");
+                    std::process::exit(1);
+                }
                 Err(e) => {
                     eprintln!("anima fait new : {e}");
                     std::process::exit(1);
@@ -302,7 +306,8 @@ fn index_cmd(args: &[String]) {
 fn lint_cmd() {
     let h = home::anima_home();
     let (_, st) = etat(&h);
-    let probs = facts::lint(&st);
+    let mut probs = facts::lint(&st);
+    probs.extend(anima_core::arbitre::refs_mortes(&st));
     if probs.is_empty() {
         println!("lint ok — {} fait(s), 0 anomalie", st.facts.len());
     } else {
@@ -332,6 +337,27 @@ fn wake_cmd(args: &[String]) {
     let w = anima_core::wake::build(&st, &today, budget, identite.as_deref());
     println!("{}", w.text);
     eprintln!("— {} tokens (budget {}), {} fait(s) référencé(s)", w.tokens, budget, w.refs.len());
+}
+
+fn compteur_cmd() {
+    let h = home::anima_home();
+    let j = Journal::in_home(&h);
+    match j.read_all() {
+        Ok(evs) => {
+            let c = anima_core::arbitre::compteur(&evs);
+            println!(
+                "compteur — candidats {} · écrits {} · refusés {} · écart {}",
+                c.candidats, c.ecrits, c.refuses, c.ecarts
+            );
+            if c.ecarts > 0 {
+                std::process::exit(1);
+            }
+        }
+        Err(e) => {
+            eprintln!("anima compteur : {e}");
+            std::process::exit(1);
+        }
+    }
 }
 
 fn ref_cmd(args: &[String]) {
@@ -369,6 +395,7 @@ fn main() {
         Some("fait") => fait_cmd(&args[1..]),
         Some("index") => index_cmd(&args[1..]),
         Some("lint") => lint_cmd(),
+        Some("compteur") => compteur_cmd(),
         Some("ref") => ref_cmd(&args[1..]),
         Some(cmd) => {
             eprintln!("anima : commande inconnue « {cmd} » (voir anima --help)");
