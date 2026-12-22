@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>ANIMA Studio</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  --papier:#f3eee4; --papier-2:#ebe4d6; --encre:#1e1c18; --encre-2:#4a443b; --encre-3:#6a6255;
+  --filet:rgba(30,28,24,.14); --filet-fort:rgba(30,28,24,.3); --accent:#6f3a1c; --vert:#3f5a3a;
+  --rouge:#8a2a1e; --jaune:#8a6a1e; --ardoise:#4c5560;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,monospace;
+  --sortie:cubic-bezier(.22,.61,.36,1);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--papier);color:var(--encre);font-family:var(--sans);font-size:15px;line-height:1.5;
+  background-image:radial-gradient(1200px 600px at 10% -10%,rgba(255,255,255,.55),transparent 60%);}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:none;padding:0}
+/* ---------- structure ---------- */
+.app{display:grid;grid-template-columns:238px 1fr;min-height:100vh}
+.rail{border-right:1px solid var(--filet);padding:28px 20px 20px;display:flex;flex-direction:column;gap:26px;
+  position:sticky;top:0;height:100vh}
+.marque{display:flex;flex-direction:column;gap:2px}
+.marque b{font-family:var(--serif);font-weight:600;font-size:27px;letter-spacing:.06em}
+.marque span{font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:var(--encre-3)}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav button{display:flex;align-items:baseline;gap:10px;text-align:left;padding:7px 8px;border-radius:3px;
+  font-size:14px;color:var(--encre-2);transition:background .18s var(--sortie),color .18s var(--sortie),transform .12s var(--sortie)}
+.nav button i{font-style:normal;font-family:var(--mono);font-size:10px;color:var(--encre-3);width:16px}
+.nav button:hover{background:rgba(30,28,24,.045)}
+.nav button:active{transform:scale(.985)}
+.nav button[aria-current="true"]{background:rgba(111,58,28,.09);color:var(--accent);font-weight:600}
+.nav button[aria-current="true"] i{color:var(--accent)}
+.pied-rail{margin-top:auto;display:flex;flex-direction:column;gap:6px;font-size:11.5px;color:var(--encre-3)}
+.jstat{display:flex;align-items:center;gap:7px}
+.point{width:7px;height:7px;border-radius:50%;background:var(--vert)}
+.point.ko{background:var(--rouge)}
+.main{padding:34px 40px 60px;min-width:0}
+/* ---------- têtes ---------- */
+.vue{display:none;animation:entree .24s var(--sortie)}
+.vue.active{display:block}
+@keyframes entree{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+h1{font-family:var(--serif);font-weight:600;font-size:31px;margin:0 0 2px;letter-spacing:.01em}
+.sous{color:var(--encre-3);font-size:13px;margin-bottom:26px}
+.compte{font-family:var(--mono);font-size:11px;color:var(--encre-3);letter-spacing:.04em}
+/* ---------- réveil ---------- */
+.reveil-grille{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:34px;align-items:start}
+.paquet{background:rgba(255,255,255,.42);border:1px solid var(--filet);border-radius:4px;padding:26px 30px;
+  font-family:var(--serif);font-size:16px;line-height:1.62;white-space:pre-wrap;max-height:70vh;overflow:auto}
+.jauge-box{border:1px solid var(--filet);border-radius:4px;padding:18px 18px 20px;background:rgba(255,255,255,.35)}
+.jauge-t{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--encre-3);margin-bottom:12px}
+.jauge-n{font-family:var(--serif);font-size:42px;line-height:1}
+.jauge-n small{font-size:13px;color:var(--encre-3);font-family:var(--sans);letter-spacing:0}
+.jauge{height:6px;background:rgba(30,28,24,.08);border-radius:3px;margin:14px 0 8px;overflow:hidden}
+.jauge div{height:100%;background:var(--accent);border-radius:3px}
+.mini-liste{margin:18px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.mini-liste li{font-family:var(--mono);font-size:11px;color:var(--encre-2)}
+/* ---------- faits ---------- */
+.barre{display:flex;gap:8px;align-items:center;margin-bottom:18px;flex-wrap:wrap}
+.champ{flex:1;min-width:220px;border:1px solid var(--filet-fort);border-radius:3px;padding:8px 12px;background:rgba(255,255,255,.5);
+  font:inherit;font-size:14px;color:var(--encre)}
+.champ:focus{outline:none;border-color:var(--accent)}
+.puce{padding:5px 11px;border:1px solid var(--filet);border-radius:20px;font-size:12px;color:var(--encre-2);
+  transition:all .16s var(--sortie)}
+.puce:hover{border-color:var(--filet-fort)}
+.puce[aria-pressed="true"]{background:var(--encre);color:var(--papier);border-color:var(--encre)}
+.faits-grille{display:grid;grid-template-columns:minmax(320px,1fr) minmax(360px,1.15fr);gap:26px;align-items:start}
+.liste-faits{border-top:1px solid var(--filet-fort);max-height:72vh;overflow:auto}
+.ligne-fait{display:grid;grid-template-columns:92px 1fr;gap:10px;padding:11px 8px;border-bottom:1px solid var(--filet);
+  align-items:baseline;text-align:left;width:100%;transition:background .15s var(--sortie);animation:fade .2s var(--sortie)}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.ligne-fait:hover{background:rgba(30,28,24,.035)}
+.ligne-fait[aria-current="true"]{background:rgba(111,58,28,.08)}
+.ligne-fait .id{font-family:var(--mono);font-size:11px;color:var(--encre-3)}
+.ligne-fait .txt{font-size:14px;line-height:1.4}
+.ligne-fait .suj{font-size:11px;color:var(--encre-3);display:block;margin-top:2px}
+.fiche{border:1px solid var(--filet);border-radius:4px;background:rgba(255,255,255,.42);padding:22px 24px;position:sticky;top:24px}
+.fiche h2{font-family:var(--serif);font-weight:600;font-size:21px;margin:0 0 4px;line-height:1.3}
+.fiche .id-ligne{font-family:var(--mono);font-size:11px;color:var(--encre-3);margin-bottom:16px}
+.badges{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.badge{font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:2px;border:1px solid currentColor}
+.b-etabli{color:var(--vert)} .b-demontre{color:var(--vert)} .b-rapporte{color:var(--jaune)} .b-conteste{color:var(--rouge)}
+.b-vive{color:var(--accent)} .b-supplantee,.b-ecartee,.b-dormante{color:var(--encre-3)}
+table.meta{width:100%;border-collapse:collapse;font-size:13px}
+table.meta td{padding:6px 0;border-top:1px solid var(--filet);vertical-align:top}
+table.meta td:first-child{width:130px;color:var(--encre-3);font-size:12px}
+table.meta td:last-child{word-break:break-word}
+/* ---------- sujets / acteurs / échéances ---------- */
+.grille-cartes{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px}
+.carte{border:1px solid var(--filet);border-radius:4px;background:rgba(255,255,255,.4);padding:18px 20px;
+  transition:border-color .18s var(--sortie),transform .12s var(--sortie)}
+.carte:hover{border-color:var(--filet-fort)}
+.carte:active{transform:scale(.995)}
+.carte h3{font-family:var(--serif);font-size:18px;font-weight:600;margin:0 0 3px}
+.carte .st{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--encre-3);margin-bottom:12px}
+.carte p{margin:0 0 8px;font-size:13.5px;color:var(--encre-2)}
+.carte p b{color:var(--encre-3);font-weight:500;font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;display:block;margin-bottom:1px}
+table.tab{width:100%;border-collapse:collapse;font-size:13.5px}
+table.tab th{text-align:left;font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.1em;
+  color:var(--encre-3);padding:8px 10px;border-bottom:1px solid var(--filet-fort)}
+table.tab td{padding:10px;border-bottom:1px solid var(--filet);vertical-align:top}
+table.tab tr:hover td{background:rgba(30,28,24,.028)}
+.chrono-ligne{display:grid;grid-template-columns:44px 128px 110px 1fr;gap:12px;padding:10px 6px;border-bottom:1px solid var(--filet);
+  font-size:13.5px;align-items:baseline}
+.chrono-ligne .sq{font-family:var(--mono);font-size:11px;color:var(--encre-3)}
+.chrono-ligne .ts{font-family:var(--mono);font-size:11.5px;color:var(--encre-2)}
+.chrono-ligne .kd{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.chrono-ligne .tx{color:var(--encre-2)}
+.vide{color:var(--encre-3);font-style:italic;padding:20px 0}
+@media (max-width:1100px){.app{grid-template-columns:1fr}.rail{position:static;height:auto;border-right:none;border-bottom:1px solid var(--filet);
+  flex-direction:row;align-items:center;flex-wrap:wrap;padding:14px 18px;gap:14px}.nav{flex-direction:row;flex-wrap:wrap}
+  .pied-rail{margin:0}.main{padding:22px 20px 50px}.reveil-grille,.faits-grille{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="rail">
+    <div class="marque"><b>ANIMA</b><span>Studio</span></div>
+    <nav class="nav" id="nav">
+      <button data-v="reveil"><i>01</i>Réveil</button>
+      <button data-v="faits"><i>02</i>Faits</button>
+      <button data-v="sujets"><i>03</i>Sujets</button>
+      <button data-v="chrono"><i>04</i>Chronologie</button>
+      <button data-v="acteurs"><i>05</i>Acteurs</button>
+      <button data-v="echeances"><i>06</i>Échéances</button>
+    </nav>
+    <div class="pied-rail">
+      <div class="jstat"><span class="point" id="pt-j"></span><span id="msg-j">journal…</span></div>
+      <div id="pied-today"></div>
+      <div id="pied-ver"></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <!-- RÉVEIL -->
+    <section class="vue" id="v-reveil">
+      <h1>Réveil</h1>
+      <div class="sous">Le paquet servi à l'agent au premier tour — tel quel.</div>
+      <div class="reveil-grille">
+        <pre class="paquet" id="paquet"></pre>
+        <div>
+          <div class="jauge-box">
+            <div class="jauge-t">Budget du paquet</div>
+            <div class="jauge-n"><span id="tok-n">—</span> <small>tokens / 700</small></div>
+            <div class="jauge"><div id="jauge-bar" style="width:0"></div></div>
+            <ul class="mini-liste" id="refs-liste"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAITS -->
+    <section class="vue" id="v-faits">
+      <h1>Faits</h1>
+      <div class="sous"><span id="nb-faits"></span> — la vérité datée, avec sa preuve.</div>
+      <div class="barre">
+        <input class="champ" id="q-faits" placeholder="Filtrer : mots, sujet, F-…">
+        <button class="puce" data-p="" aria-pressed="true">Tous</button>
+        <button class="puce" data-p="etabli" aria-pressed="false">Établi</button>
+        <button class="puce" data-p="demontre" aria-pressed="false">Démontré</button>
+        <button class="puce" data-p="rapporte" aria-pressed="false">Rapporté</button>
+        <button class="puce" data-p="conteste" aria-pressed="false">Contesté</button>
+      </div>
+      <div class="faits-grille">
+        <div class="liste-faits" id="liste-faits"></div>
+        <div class="fiche" id="fiche"></div>
+      </div>
+    </section>
+
+    <!-- SUJETS -->
+    <section class="vue" id="v-sujets">
+      <h1>Sujets</h1>
+      <div class="sous">Les notes humaines du vault — lues, jamais réécrites.</div>
+      <div class="grille-cartes" id="grille-sujets"></div>
+    </section>
+
+    <!-- CHRONOLOGIE -->
+    <section class="vue" id="v-chrono">
+      <h1>Chronologie</h1>
+      <div class="sous">Le journal, du plus récent au plus ancien.</div>
+      <div id="chrono"></div>
+    </section>
+
+    <!-- ACTEURS -->
+    <section class="vue" id="v-acteurs">
+      <h1>Acteurs</h1>
+      <div class="sous">Qui parle, qui écrit, qui décide.</div>
+      <table class="tab" id="tab-acteurs"></table>
+    </section>
+
+    <!-- ÉCHÉANCES -->
+    <section class="vue" id="v-echeances">
+      <h1>Échéances</h1>
+      <div class="sous">Les dates des sujets, du plus proche au plus lointain.</div>
+      <table class="tab" id="tab-echeances"></table>
+    </section>
+  </main>
+</div>
+
+<script src="snapshot.js"></script>
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let SNAP = null;
+
+async function charger() {
+  try {
+    if (window.__TAURI__ && window.__TAURI__.core) {
+      return await window.__TAURI__.core.invoke("snapshot");
+    }
+  } catch (e) { console.warn("invoke ko", e); }
+  try {
+    const r = await fetch("snapshot.json");
+    if (r.ok) return await r.json();
+  } catch (e) {}
+  if (window.__SNAP__) return window.__SNAP__;
+  throw new Error("ni Tauri ni snapshot");
+}
+
+function jours(dateStr) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr || "")) return null;
+  const a = new Date(SNAP.today + "T00:00:00"), b = new Date(dateStr + "T00:00:00");
+  if (isNaN(a) || isNaN(b)) return null;
+  return Math.round((b - a) / 86400000);
+}
+function jlabel(dateStr) {
+  const d = jours(dateStr);
+  if (d === null) return "";
+  if (d === 0) return "aujourd'hui";
+  return d > 0 ? "J+" + d : "J" + d;
+}
+const LIB = {etabli:"Établi", demontre:"Démontré", rapporte:"Rapporté", conteste:"Contesté",
+  vive:"Vive", supplantee:"Suppl.ée", ecartee:"Écartée", dormante:"Dormante", fait:"Fait", recit:"Récit"};
+const lib = (k) => LIB[k] || k;
+function txtPayload(p) {
+  if (!p) return "";
+  return p.texte || p.raison || p.motif || p.note || p.type || "";
+}
+
+/* ---------- rendus ---------- */
+function rendreReveil() {
+  const w = SNAP.wake || {};
+  $("#paquet").textContent = w.text || "(paquet vide)";
+  $("#tok-n").textContent = w.tokens ?? "—";
+  $("#jauge-bar").style.width = Math.min(100, Math.round(((w.tokens || 0) / 700) * 100)) + "%";
+  $("#refs-liste").innerHTML = (w.refs || []).map(r => `<li>${esc(r)}</li>`).join("");
+}
+
+let faitSel = null, filtrePreuve = "", filtreQ = "";
+function rendreFaits() {
+  const faits = (SNAP.faits || []).filter(f => {
+    if (filtrePreuve && f.preuve !== filtrePreuve) return false;
+    if (filtreQ) {
+      const q = filtreQ.toLowerCase();
+      const hay = [f.id, f.sujet, f.texte, f.source, f.acteur].join(" ").toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  $("#nb-faits").textContent = `${(SNAP.faits || []).length} faits au journal — ${faits.length} affichés`;
+  $("#liste-faits").innerHTML = faits.length ? faits.map(f => `
+    <button class="ligne-fait" data-id="${esc(f.id)}" ${f.id === faitSel ? 'aria-current="true"' : ""}>
+      <span class="id">${esc(f.id)}</span>
+      <span class="txt">${esc(f.texte)}<span class="suj">${esc(f.sujet)} · ${esc(lib(f.preuve))}${f.statut !== "vive" ? " · " + esc(lib(f.statut)) : ""}</span></span>
+    </button>`).join("") : `<div class="vide">Aucun fait ne correspond.</div>`;
+  rendreFiche();
+}
+function rendreFiche() {
+  const f = (SNAP.faits || []).find(x => x.id === faitSel) || (SNAP.faits || [])[0];
+  if (!f) { $("#fiche").innerHTML = `<div class="vide">Aucun fait.</div>`; return; }
+  faitSel = f.id;
+  const lignes = [
+    ["Sujet", f.sujet], ["Statut", f.statut], ["Validité", [f.valide_du, f.valide_jusqu_a].filter(Boolean).join(" → ")],
+    ["Source", f.source], ["Acteur", f.acteur + (f.pour_le_compte_de ? " (pour " + f.pour_le_compte_de + ")" : "")],
+    ["Remplace", f.remplace], ["Remplacé par", f.remplace_par],
+    ["Réserves", (f.reserves || []).join(" · ")], ["Origines", (f.origines || []).join(" · ")],
+  ].filter(([, v]) => v);
+  const contest = (f.contestations || []).map(c => `<li>${esc(c.par || "?")} : ${esc(c.texte)}${c.date ? " (" + esc(c.date) + ")" : ""}</li>`).join("");
+  $("#fiche").innerHTML = `
+    <h2>${esc(f.texte)}</h2>
+    <div class="id-ligne">${esc(f.id)} · ${esc(lib(f.type || "fait"))}</div>
+    <div class="badges">
+      <span class="badge b-${esc(f.preuve)}">${esc(lib(f.preuve))}</span>
+      <span class="badge b-${esc(f.statut)}">${esc(lib(f.statut))}</span>
+      ${f.vu === false ? '<span class="badge b-dormante">non vu</span>' : ""}
+    </div>
+    <table class="meta">${lignes.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>
+    ${contest ? `<div style="margin-top:14px"><div class="compte">CONTESTATIONS</div><ul class="mini-liste">${contest}</ul></div>` : ""}`;
+}
+
+function rendreSujets() {
+  const ss = SNAP.sujets || [];
+  $("#grille-sujets").innerHTML = ss.map(s => `
+    <div class="carte">
+      <h3>${esc(s.title || s.topic)}</h3>
+      <div class="st">${esc(s.topic)} · ${esc(s.status || "—")}${s.last_touch ? " · " + esc(s.last_touch) : ""}</div>
+      ${s.cible ? `<p><b>Cible</b>${esc(s.cible)}</p>` : ""}
+      ${s.intention ? `<p><b>Intention</b>${esc(s.intention)}</p>` : ""}
+      ${s.prochain_pas ? `<p><b>Prochain pas</b>${esc(s.prochain_pas)}</p>` : ""}
+      ${s.echeance ? `<p><b>Échéance</b>${esc(s.echeance)} ${esc(jlabel(s.echeance))}</p>` : ""}
+    </div>`).join("");
+}
+
+function rendreChrono() {
+  const evs = [...(SNAP.evenements || [])].reverse();
+  $("#chrono").innerHTML = evs.map(e => `
+    <div class="chrono-ligne">
+      <span class="sq">${esc(e.seq)}</span>
+      <span class="ts">${esc((e.ts || "").replace("T", " ").slice(0, 16))}</span>
+      <span class="kd">${esc(e.kind)}</span>
+      <span class="tx"><b>${esc(e.sujet || "")}</b> ${esc(txtPayload(e.payload))}</span>
+    </div>`).join("");
+}
+
+function rendreActeurs() {
+  const a = SNAP.acteurs || [];
+  $("#tab-acteurs").innerHTML = `<thead><tr><th>Réf.</th><th>Nom</th><th>Rôle</th><th>Modèle</th><th>Portée</th><th>Autorité</th></tr></thead>
+    <tbody>${a.map(x => `<tr>
+      <td><code>${esc(x.ref)}</code></td><td>${esc(x.nom)}</td><td>${esc(x.role)}</td>
+      <td>${esc(x.modele || "—")}${x.modele_depuis ? " <span class='compte'>(" + esc(x.modele_depuis) + ")</span>" : ""}</td>
+      <td>${esc((x.portee || []).join(", "))}</td><td>${esc((x.autorite || []).join(", "))}</td></tr>`).join("")}</tbody>`;
+}
+
+function rendreEcheances() {
+  const avec = (SNAP.sujets || []).filter(s => s.echeance).map(s => ({...s, d: jours(s.echeance)}))
+    .sort((a, b) => (a.d ?? 9999) - (b.d ?? 9999));
+  $("#tab-echeances").innerHTML = avec.length ? `<thead><tr><th>Date</th><th>Jour</th><th>Sujet</th><th>Prochain pas</th></tr></thead>
+    <tbody>${avec.map(s => `<tr><td><code>${esc(s.echeance)}</code></td><td>${esc(jlabel(s.echeance))}</td>
+      <td>${esc(s.title || s.topic)}</td><td>${esc(s.prochain_pas)}</td></tr>`).join("")}</tbody>`
+    : `<div class="vide">Aucune échéance dans les sujets.</div>`;
+}
+
+/* ---------- navigation ---------- */
+function montrer(v) {
+  document.querySelectorAll(".vue").forEach(x => x.classList.toggle("active", x.id === "v-" + v));
+  document.querySelectorAll("#nav button").forEach(b => b.setAttribute("aria-current", b.dataset.v === v ? "true" : "false"));
+  history.replaceState(null, "", "#" + v);
+}
+
+(function init() {
+  $("#nav").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-v]"); if (b) montrer(b.dataset.v);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const tabs = [...document.querySelectorAll("#nav button")];
+    const i = tabs.findIndex(t => t.getAttribute("aria-current") === "true");
+    const n = (i + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+    montrer(tabs[n].dataset.v); tabs[n].focus();
+  });
+  $("#liste-faits").addEventListener("click", (e) => {
+    const b = e.target.closest(".ligne-fait"); if (!b) return;
+    faitSel = b.dataset.id; rendreFaits();
+  });
+  $("#q-faits").addEventListener("input", (e) => { filtreQ = e.target.value.trim(); rendreFaits(); });
+  document.querySelectorAll(".puce").forEach(p => p.addEventListener("click", () => {
+    filtrePreuve = p.dataset.p;
+    document.querySelectorAll(".puce").forEach(x => x.setAttribute("aria-pressed", x === p ? "true" : "false"));
+    rendreFaits();
+  }));
+  charger().then(s => {
+    SNAP = s;
+    $("#pt-j").classList.toggle("ko", !s.journal_ok);
+    $("#msg-j").textContent = s.journal_msg || "";
+    $("#pied-today").textContent = s.today || "";
+    $("#pied-ver").textContent = "v" + (s.version || "?") + " · " + (s.faits || []).length + " faits";
+    rendreReveil(); rendreFaits(); rendreSujets(); rendreChrono(); rendreActeurs(); rendreEcheances();
+    montrer((location.hash || "#reveil").slice(1));
+  }).catch(e => { $("#msg-j").textContent = "snapshot illusoire : " + e; });
+})();
+</script>
+</body>
+</html>

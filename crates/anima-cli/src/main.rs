@@ -375,6 +375,40 @@ fn wake_cmd(args: &[String]) {
     eprintln!("— {} tokens (budget {}), {} fait(s) référencé(s)", w.tokens, budget, w.refs.len());
 }
 
+
+/// Photographie JSON complète (lecture seule) — sert à l'app Studio et aux essais visuels.
+fn snapshot_cmd(args: &[String]) {
+    let h = home::anima_home();
+    let (_, st) = etat(&h);
+    let j = Journal::in_home(&h);
+    let evs = j.read_all().unwrap_or_default();
+    let today = flag(args, "--today").unwrap_or_else(anima_core::facts::today);
+    let vault = flag(args, "--vault").or_else(|| std::env::var("ANIMA_VAULT").ok());
+    let sujets = vault
+        .as_ref()
+        .map(|v| anima_core::sujets::charger_sujets(&std::path::Path::new(v).join("2-Chantiers")))
+        .unwrap_or_default();
+    let identite = std::fs::read_to_string(h.join("identity.md")).ok();
+    let w = anima_core::wake::build_sujets(&st, &sujets, &today, 700, identite.as_deref());
+    let reg = anima_core::acteurs::charger(&h);
+    let verif = j.verify();
+    let out = json!({
+        "version": anima_core::VERSION,
+        "today": today,
+        "home": h.to_string_lossy(),
+        "vault": vault.unwrap_or_default(),
+        "wake": {"text": w.text, "tokens": w.tokens, "refs": w.refs},
+        "faits": st.facts,
+        "sujets": sujets,
+        "acteurs": reg.acteurs,
+        "evenements": evs,
+        "lint": anima_core::facts::lint(&st),
+        "journal_ok": verif.is_ok(),
+        "journal_msg": match verif { Ok(n) => format!("{n} événement(s), chaîne valide"), Err(e) => e },
+    });
+    println!("{}", serde_json::to_string(&out).unwrap_or_else(|_| "{}".to_string()));
+}
+
 fn acteurs_cmd(args: &[String]) {
     let h = home::anima_home();
     let _ = home::ensure_home(&h);
@@ -1010,6 +1044,7 @@ fn main() {
         Some("lint") => lint_cmd(),
         Some("compteur") => compteur_cmd(),
         Some("acteurs") => acteurs_cmd(&args[1..]),
+        Some("snapshot") => snapshot_cmd(&args[1..]),
         Some("pull") => pull_cmd(&args[1..]),
         Some("resume") => resume_cmd(&args[1..]),
         Some("sujet") => sujet_cmd(&args[1..]),
