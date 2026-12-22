@@ -1,0 +1,129 @@
+//! Index jetable : SQLite + FTS5, reconstruit depuis le journal à tout moment.
+//! Aucune écriture ici ne touche le journal : `rebuild` refait tout depuis les faits.
+
+use crate::facts::Facts;
+use rusqlite::{params, Connection};
+use std::path::{Path, PathBuf};
+
+pub fn index_path(home: &Path) -> PathBuf {
+    home.join("index.sqlite")
+}
+
+/// Reconstruit l'index (le supprime puis le recrée).
+pub fn rebuild(home: &Path, facts: &Facts) -> Result<usize, String> {
+    let path = index_path(home);
+    for suffix in ["", "-wal", "-shm"] {
+        let _ = std::fs::remove_file(format!("{}{}", path.display(), suffix));
+    }
+    let conn = Connection::open(&path).map_err(|e| e.to_string())?;
+    conn.execute_batch(
+        "CREATE TABLE faits (
+            id TEXT PRIMARY KEY, sujet TEXT NOT NULL, texte TEXT NOT NULL,
+            statut TEXT, preuve TEXT, type TEXT, valide_du TEXT, valide_jusqu_a TEXT, origines TEXT);
+         CREATE VIRTUAL TABLE faits_fts USING fts5(
+            id UNINDEXED, sujet, texte, tokenize='unicode61 remove_diacritics 2');",
+    )
+    .map_err(|e| e.to_string())?;
+    let mut n = 0usize;
+    for f in &facts.facts {
+        conn.execute(
+            "INSERT INTO faits (id, sujet, texte, statut, preuve, type, valide_du, valide_jusqu_a, origines)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            params![
+                f.id, f.sujet, f.texte, f.statut.as_str(), f.preuve.as_str(), f.r#type.as_str(),
+                f.valide_du, f.valide_jusqu_a, f.origines.join(",")
+            ],
+        )
+        .map_err(|e| e.to_string())?;
+        conn.execute(
+            "INSERT INTO faits_fts (id, sujet, texte) VALUES (?1, ?2, ?3)",
+            params![f.id, f.sujet, f.texte],
+        )
+        .map_err(|e| e.to_string())?;
+        n += 1;
+    }
+    Ok(n)
+}
+
+/// Expression FTS5 à partir d'une requête libre : mots (≥ 2 lettres), joints par OR.
+pub fn requete_fts(q: &str) -> String {
+    let terms: Vec<String> = q
+        .split_whitespace()
+        .map(|w| w.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase())
+        .filter(|w| w.chars().count() >= 2)
+        .collect();
+    terms.iter().map(|t| format!("\"{t}\"")).collect::<Vec<_>>().join(" OR ")
+}
+
+/// Recherche plein texte : (id, sujet, preuve, texte) triés par pertinence BM25.
+pub fn search(home: &Path, q: &str, limit: usize) -> Result<Vec<(String, String, String, String)>, String> {
+    let path = index_path(home);
+    if !path.exists() {
+        return Err("index absent — lancer `anima index rebuild`".into());
+    }
+    let expr = requete_fts(q);
+    if expr.is_empty() {
+        return Ok(Vec::new());
+    }
+    let conn = Connection::open(&path).map_err(|e| e.to_string())?;
+    let mut stmt = conn
+        .prepare(
+            "SELECT f.id, f.sujet, f.preuve, f.texte
+             FROM faits_fts JOIN faits f ON f.id = faits_fts.id
+             WHERE faits_fts MATCH ?1
+             ORDER BY bm25(faits_fts)
+             LIMIT ?2",
+        )
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map(params![expr, limit as i64], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?))
+        })
+        .map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    for r in rows {
+        out.push(r.map_err(|e| e.to_string())?);
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::facts::{create, Facts, NewFact};
+    use crate::journal::Journal;
+
+    fn tmp_home(tag: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "anima-index-{}-{}-{}",
+            std::process::id(),
+            tag,
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn rebuild_and_search() {
+        let home = tmp_home("search");
+        let j = Journal::in_home(&home);
+        let mut a = NewFact::default();
+        a.sujet = "demo".into();
+        a.texte = "Le déploiement est fixé au 15 janvier 2027.".into();
+        create(&j, &a).unwrap();
+        let mut b = NewFact::default();
+        b.sujet = "demo".into();
+        b.texte = "Le certificat matelot de pont se passe à Bastia.".into();
+        create(&j, &b).unwrap();
+        let st = Facts::from_events(&j.read_all().unwrap());
+        assert_eq!(rebuild(&home, &st).unwrap(), 2);
+        let r = search(&home, "deploiement", 5).unwrap();
+        assert_eq!(r.len(), 1);
+        assert!(r[0].3.contains("15 janvier"));
+        let r2 = search(&home, "bastia certificat", 5).unwrap();
+        assert_eq!(r2.len(), 1);
+        assert!(r2[0].3.contains("Bastia"));
+        assert!(search(&home, "zzzzzz", 5).unwrap().is_empty());
+    }
+}

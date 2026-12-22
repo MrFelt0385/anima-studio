@@ -1,0 +1,711 @@
+//! Faits temporels — la vue en mémoire reconstruite depuis le journal, et les opérations d'écriture.
+//!
+//! Un fait = un événement `fait_cree` (objet = F-…). Il n'est jamais effacé : on le supplante
+//! (`fait_supplante`), on l'écarte (`fait_ecarte`) ou on le laisse dormir (`fait_dormant`).
+//! Champs de vérité (Q14 A) : `preuve`, `contestations`, `origines`, `reserves`, `type` (fait|recit).
+//! `valide_jusqu_a` est la date à partir de laquelle le fait ne vaut plus (exclue du « vrai au »).
+
+use crate::journal::{Event, Journal};
+use crate::refs;
+use crate::RefKind;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::collections::{HashMap, HashSet};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Preuve {
+    Demontre,
+    Etabli,
+    Rapporte,
+    Conteste,
+}
+
+impl Preuve {
+    pub fn parse(s: &str) -> Option<Preuve> {
+        match s.trim().to_lowercase().as_str() {
+            "demontre" | "démontré" => Some(Preuve::Demontre),
+            "etabli" | "établi" => Some(Preuve::Etabli),
+            "rapporte" | "rapporté" => Some(Preuve::Rapporte),
+            "conteste" | "contesté" => Some(Preuve::Conteste),
+            _ => None,
+        }
+    }
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Preuve::Demontre => "demontre",
+            Preuve::Etabli => "etabli",
+            Preuve::Rapporte => "rapporte",
+            Preuve::Conteste => "conteste",
+        }
+    }
+    pub fn libelle(self) -> &'static str {
+        match self {
+            Preuve::Demontre => "démontré",
+            Preuve::Etabli => "établi",
+            Preuve::Rapporte => "rapporté",
+            Preuve::Conteste => "contesté",
+        }
+    }
+}
+impl Default for Preuve {
+    fn default() -> Self {
+        Preuve::Etabli
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Statut {
+    Vive,
+    Supplantee,
+    Dormante,
+    Ecartee,
+}
+impl Statut {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Statut::Vive => "vive",
+            Statut::Supplantee => "supplantee",
+            Statut::Dormante => "dormante",
+            Statut::Ecartee => "ecartee",
+        }
+    }
+}
+impl Default for Statut {
+    fn default() -> Self {
+        Statut::Vive
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TypeFait {
+    Fait,
+    Recit,
+}
+impl TypeFait {
+    pub fn parse(s: &str) -> Option<TypeFait> {
+        match s.trim().to_lowercase().as_str() {
+            "fait" => Some(TypeFait::Fait),
+            "recit" | "récit" => Some(TypeFait::Recit),
+            _ => None,
+        }
+    }
+    pub fn as_str(self) -> &'static str {
+        match self {
+            TypeFait::Fait => "fait",
+            TypeFait::Recit => "recit",
+        }
+    }
+}
+impl Default for TypeFait {
+    fn default() -> Self {
+        TypeFait::Fait
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct Contestation {
+    #[serde(default)]
+    pub date: String,
+    #[serde(default)]
+    pub par: String,
+    #[serde(default)]
+    pub texte: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Fact {
+    pub id: String,
+    pub sujet: String,
+    pub texte: String,
+    #[serde(default)]
+    pub statut: Statut,
+    #[serde(default)]
+    pub preuve: Preuve,
+    #[serde(default)]
+    pub r#type: TypeFait,
+    #[serde(default)]
+    pub valide_du: String,
+    #[serde(default)]
+    pub valide_jusqu_a: String,
+    #[serde(default)]
+    pub contestations: Vec<Contestation>,
+    #[serde(default)]
+    pub origines: Vec<String>,
+    #[serde(default)]
+    pub reserves: Vec<String>,
+    #[serde(default)]
+    pub remplace: String,
+    #[serde(default)]
+    pub remplace_par: String,
+    #[serde(default)]
+    pub acteur: String,
+    #[serde(default)]
+    pub source: String,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default)]
+    pub vu: bool,
+}
+
+/// Date ISO `YYYY-MM-DD` réelle.
+pub fn date_ok(s: &str) -> bool {
+    chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").is_ok()
+}
+
+pub fn today() -> String {
+    chrono::Local::now().format("%Y-%m-%d").to_string()
+}
+
+/// Normalisation pour la dédup : minuscules, espaces réduits, ponctuation finale retirée.
+pub fn norm(s: &str) -> String {
+    let l = s.trim().to_lowercase();
+    let collapsed: String = l.split_whitespace().collect::<Vec<_>>().join(" ");
+    collapsed.trim_end_matches(|c: char| matches!(c, ' ' | '.' | ';' | ':' | '!')).to_string()
+}
+
+pub struct Facts {
+    pub facts: Vec<Fact>,
+    pub problems: Vec<String>,
+}
+
+impl Facts {
+    /// Reconstruit l'état des faits en rejouant le journal.
+    pub fn from_events(evs: &[Event]) -> Facts {
+        let mut out = Facts { facts: Vec::new(), problems: Vec::new() };
+        let mut idx: HashMap<String, usize> = HashMap::new();
+        for ev in evs {
+            let p = &ev.payload;
+            match ev.kind.as_str() {
+                "fait_cree" => {
+                    let id = match ev.objet.clone() {
+                        Some(o) if !o.is_empty() => o,
+                        _ => {
+                            out.problems.push(format!("{} : fait_cree sans objet", ev.ref_));
+                            continue;
+                        }
+                    };
+                    if idx.contains_key(&id) {
+                        out.problems.push(format!("{} : fait déjà créé {}", ev.ref_, id));
+                        continue;
+                    }
+                    let sujet = ev
+                        .sujet
+                        .clone()
+                        .or_else(|| p.get("sujet").and_then(Value::as_str).map(String::from))
+                        .unwrap_or_default();
+                    let f = Fact {
+                        id: id.clone(),
+                        sujet,
+                        texte: p.get("texte").and_then(Value::as_str).unwrap_or("").to_string(),
+                        statut: Statut::Vive,
+                        preuve: p
+                            .get("preuve")
+                            .and_then(Value::as_str)
+                            .and_then(Preuve::parse)
+                            .unwrap_or(Preuve::Etabli),
+                        r#type: p
+                            .get("type")
+                            .and_then(Value::as_str)
+                            .and_then(TypeFait::parse)
+                            .unwrap_or(TypeFait::Fait),
+                        valide_du: p.get("valide_du").and_then(Value::as_str).unwrap_or("").to_string(),
+                        valide_jusqu_a: String::new(),
+                        contestations: p
+                            .get("contestations")
+                            .and_then(|v| serde_json::from_value::<Vec<Contestation>>(v.clone()).ok())
+                            .unwrap_or_default(),
+                        origines: str_list(p.get("origines")),
+                        reserves: str_list(p.get("reserves")),
+                        remplace: p.get("remplace").and_then(Value::as_str).unwrap_or("").to_string(),
+                        remplace_par: String::new(),
+                        acteur: ev.acteur.clone(),
+                        source: p.get("source").and_then(Value::as_str).unwrap_or("").to_string(),
+                        tags: str_list(p.get("tags")),
+                        vu: p.get("vu").and_then(Value::as_bool).unwrap_or(true),
+                    };
+                    idx.insert(id, out.facts.len());
+                    out.facts.push(f);
+                }
+                "fait_supplante" => {
+                    let old_id = ev.objet.clone().unwrap_or_default();
+                    let par = p.get("par").and_then(Value::as_str).unwrap_or("").to_string();
+                    let le = p.get("le").and_then(Value::as_str).unwrap_or("").to_string();
+                    match idx.get(&old_id).copied() {
+                        Some(i) => {
+                            out.facts[i].statut = Statut::Supplantee;
+                            out.facts[i].valide_jusqu_a = le;
+                            out.facts[i].remplace_par = par.clone();
+                        }
+                        None => out.problems.push(format!("{} : supplante {} inconnu", ev.ref_, old_id)),
+                    }
+                    match idx.get(&par).copied() {
+                        Some(j) => out.facts[j].remplace = old_id,
+                        None => out.problems.push(format!("{} : remplaçant {} inconnu", ev.ref_, par)),
+                    }
+                }
+                "fait_ecarte" => {
+                    let id = ev.objet.clone().unwrap_or_default();
+                    let le = p.get("le").and_then(Value::as_str).unwrap_or("").to_string();
+                    if let Some(&i) = idx.get(&id) {
+                        out.facts[i].statut = Statut::Ecartee;
+                        if out.facts[i].valide_jusqu_a.is_empty() {
+                            out.facts[i].valide_jusqu_a = le;
+                        }
+                    } else {
+                        out.problems.push(format!("{} : écarte {} inconnu", ev.ref_, id));
+                    }
+                }
+                "fait_dormant" => {
+                    let id = ev.objet.clone().unwrap_or_default();
+                    if let Some(&i) = idx.get(&id) {
+                        out.facts[i].statut = Statut::Dormante;
+                    } else {
+                        out.problems.push(format!("{} : endort {} inconnu", ev.ref_, id));
+                    }
+                }
+                "preuve_apportee" => {
+                    let id = ev.objet.clone().unwrap_or_default();
+                    if let Some(&i) = idx.get(&id) {
+                        if let Some(pr) = p.get("preuve").and_then(Value::as_str).and_then(Preuve::parse) {
+                            out.facts[i].preuve = pr;
+                        }
+                    } else {
+                        out.problems.push(format!("{} : preuve pour {} inconnu", ev.ref_, id));
+                    }
+                }
+                _ => {}
+            }
+        }
+        out
+    }
+
+    pub fn get(&self, id: &str) -> Option<&Fact> {
+        self.facts.iter().find(|f| f.id == id)
+    }
+
+    pub fn vivants(&self) -> Vec<&Fact> {
+        self.facts.iter().filter(|f| f.statut == Statut::Vive).collect()
+    }
+
+    pub fn par_sujet(&self, sujet: &str, tous: bool) -> Vec<&Fact> {
+        self.facts
+            .iter()
+            .filter(|f| f.sujet == sujet && (tous || f.statut == Statut::Vive))
+            .collect()
+    }
+
+    /// Vrai à cette date : né au plus tard ce jour, et pas encore dépassé.
+    pub fn valide_a(f: &Fact, date: &str) -> bool {
+        if f.valide_du.is_empty() || f.valide_du.as_str() > date {
+            return false;
+        }
+        f.valide_jusqu_a.is_empty() || date < f.valide_jusqu_a.as_str()
+    }
+
+    /// « Qu'était-il vrai au <date> ? » — faits valides à cette date (tous sujets, ou un sujet).
+    pub fn vrai_au(&self, date: &str, sujet: Option<&str>) -> Vec<&Fact> {
+        self.facts
+            .iter()
+            .filter(|f| Self::valide_a(f, date) && sujet.map(|s| f.sujet == s).unwrap_or(true))
+            .collect()
+    }
+
+    /// Faits appris ce jour-là (valide_du == date).
+    pub fn appris_le(&self, date: &str) -> Vec<&Fact> {
+        self.facts.iter().filter(|f| f.valide_du == date).collect()
+    }
+}
+
+fn str_list(v: Option<&Value>) -> Vec<String> {
+    v.and_then(|x| x.as_array())
+        .map(|a| a.iter().filter_map(|i| i.as_str().map(String::from)).collect())
+        .unwrap_or_default()
+}
+
+/// Champs d'un fait à créer.
+#[derive(Clone, Debug)]
+pub struct NewFact {
+    pub sujet: String,
+    pub texte: String,
+    pub valide_du: String,
+    pub preuve: Preuve,
+    pub r#type: TypeFait,
+    pub origines: Vec<String>,
+    pub reserves: Vec<String>,
+    pub source: String,
+    pub tags: Vec<String>,
+    pub vu: bool,
+    pub remplace: String,
+    pub acteur: String,
+}
+
+impl Default for NewFact {
+    fn default() -> Self {
+        NewFact {
+            sujet: String::new(),
+            texte: String::new(),
+            valide_du: String::new(),
+            preuve: Preuve::Etabli,
+            r#type: TypeFait::Fait,
+            origines: Vec::new(),
+            reserves: Vec::new(),
+            source: String::new(),
+            tags: Vec::new(),
+            vu: true,
+            remplace: String::new(),
+            acteur: "A-2".to_string(),
+        }
+    }
+}
+
+/// Crée un fait (ou renvoie l'existant si le même texte est déjà là).
+/// Retourne (id, créé). Avec `remplace`, le nouveau supplante l'ancien (même sujet obligatoire).
+pub fn create(j: &Journal, nf: &NewFact) -> Result<(String, bool), String> {
+    let sujet = nf.sujet.trim().to_string();
+    let texte = nf.texte.trim().to_string();
+    if sujet.is_empty() || texte.is_empty() {
+        return Err("sujet et texte obligatoires".into());
+    }
+    let evs = j.read_all().map_err(|e| e.to_string())?;
+    let state = Facts::from_events(&evs);
+    for f in &state.facts {
+        if f.sujet == sujet && norm(&f.texte) == norm(&texte) {
+            return Ok((f.id.clone(), false));
+        }
+    }
+    if !nf.remplace.is_empty() {
+        match state.get(&nf.remplace) {
+            None => return Err(format!("fait remplaçant introuvable : {}", nf.remplace)),
+            Some(old) => {
+                if old.sujet != sujet {
+                    return Err(format!(
+                        "sujets différents : {} ≠ {} (un fait ne supplante que dans son sujet)",
+                        old.sujet, sujet
+                    ));
+                }
+            }
+        }
+    }
+    let valide_du = if nf.valide_du.trim().is_empty() {
+        today()
+    } else {
+        nf.valide_du.trim().to_string()
+    };
+    if !date_ok(&valide_du) {
+        return Err(format!("date invalide : {valide_du}"));
+    }
+    for o in &nf.origines {
+        if !refs::is_valid_ref(o) || !o.starts_with("R-") {
+            return Err(format!("origine invalide (attendu R-…) : {o}"));
+        }
+    }
+    let mut id = refs::gen_ref(RefKind::Fait);
+    while evs.iter().any(|e| e.ref_ == id || e.objet.as_deref() == Some(id.as_str())) {
+        id = refs::gen_ref(RefKind::Fait);
+    }
+    let payload = json!({
+        "texte": texte,
+        "preuve": nf.preuve.as_str(),
+        "type": nf.r#type.as_str(),
+        "valide_du": valide_du,
+        "origines": nf.origines,
+        "reserves": nf.reserves,
+        "source": nf.source,
+        "tags": nf.tags,
+        "vu": nf.vu,
+        "remplace": nf.remplace,
+    });
+    j.add("fait_cree", &nf.acteur, Some(&id), Some(&sujet), None, payload)
+        .map_err(|e| e.to_string())?;
+    if !nf.remplace.is_empty() {
+        j.add(
+            "fait_supplante",
+            &nf.acteur,
+            Some(&nf.remplace),
+            Some(&sujet),
+            None,
+            json!({"par": id, "le": today()}),
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    Ok((id, true))
+}
+
+/// Écarte un fait (retiré, non remplacé). Ne l'efface jamais.
+pub fn ecarter(j: &Journal, id: &str, motif: &str, acteur: &str) -> Result<(), String> {
+    let evs = j.read_all().map_err(|e| e.to_string())?;
+    let state = Facts::from_events(&evs);
+    let f = state.get(id).ok_or_else(|| format!("fait introuvable : {id}"))?;
+    if f.statut != Statut::Vive {
+        return Err(format!("{id} n'est pas vive (statut {})", f.statut.as_str()));
+    }
+    let sujet = f.sujet.clone();
+    j.add("fait_ecarte", acteur, Some(id), Some(&sujet), None, json!({"le": today(), "motif": motif}))
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// Endort un fait (hors wake, sans l'effacer).
+pub fn dormir(j: &Journal, id: &str, acteur: &str) -> Result<(), String> {
+    let evs = j.read_all().map_err(|e| e.to_string())?;
+    let state = Facts::from_events(&evs);
+    let f = state.get(id).ok_or_else(|| format!("fait introuvable : {id}"))?;
+    let sujet = f.sujet.clone();
+    j.add("fait_dormant", acteur, Some(id), Some(&sujet), None, json!({"le": today()}))
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// Ajoute une preuve (élève le niveau de preuve ; datée par l'événement).
+pub fn ajouter_preuve(j: &Journal, id: &str, preuve: Preuve, ref_source: &str, acteur: &str) -> Result<(), String> {
+    let evs = j.read_all().map_err(|e| e.to_string())?;
+    let state = Facts::from_events(&evs);
+    let f = state.get(id).ok_or_else(|| format!("fait introuvable : {id}"))?;
+    let sujet = f.sujet.clone();
+    j.add(
+        "preuve_apportee",
+        acteur,
+        Some(id),
+        Some(&sujet),
+        None,
+        json!({"preuve": preuve.as_str(), "ref": ref_source}),
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// Lint des faits : anomalies à zéro.
+pub fn lint(facts: &Facts) -> Vec<String> {
+    let mut out = Vec::new();
+    out.extend(facts.problems.iter().cloned());
+    let ids: HashSet<&str> = facts.facts.iter().map(|f| f.id.as_str()).collect();
+    if ids.len() != facts.facts.len() {
+        out.push("identifiants de faits dupliqués".to_string());
+    }
+    for f in &facts.facts {
+        if f.sujet.trim().is_empty() {
+            out.push(format!("{} : sujet vide", f.id));
+        }
+        if f.texte.trim().is_empty() {
+            out.push(format!("{} : texte vide", f.id));
+        }
+        if !f.valide_du.is_empty() && !date_ok(&f.valide_du) {
+            out.push(format!("{} : valide_du invalide ({})", f.id, f.valide_du));
+        }
+        if !f.valide_jusqu_a.is_empty() && !date_ok(&f.valide_jusqu_a) {
+            out.push(format!("{} : valide_jusqu_a invalide ({})", f.id, f.valide_jusqu_a));
+        }
+        if !f.valide_jusqu_a.is_empty() && f.valide_jusqu_a.as_str() < f.valide_du.as_str() {
+            out.push(format!("{} : valide_jusqu_a < valide_du", f.id));
+        }
+        match f.statut {
+            Statut::Supplantee => {
+                if f.remplace_par.is_empty() {
+                    out.push(format!("{} : supplée sans remplaçant", f.id));
+                } else if !ids.contains(f.remplace_par.as_str()) {
+                    out.push(format!("{} : remplace_par inconnu ({})", f.id, f.remplace_par));
+                }
+                if f.valide_jusqu_a.is_empty() {
+                    out.push(format!("{} : supplée sans date de fin", f.id));
+                }
+            }
+            Statut::Ecartee => {
+                if f.remplace_par.is_empty() && f.valide_jusqu_a.is_empty() {
+                    out.push(format!("{} : écartée sans date de fin", f.id));
+                }
+            }
+            Statut::Vive => {
+                if !f.valide_jusqu_a.is_empty() {
+                    out.push(format!("{} : vive avec une date de fin", f.id));
+                }
+            }
+            Statut::Dormante => {}
+        }
+        if !f.remplace.is_empty() && !ids.contains(f.remplace.as_str()) {
+            out.push(format!("{} : remplace inconnu ({})", f.id, f.remplace));
+        }
+        if !f.remplace_par.is_empty() {
+            if let Some(n) = facts.get(&f.remplace_par) {
+                if n.remplace != f.id {
+                    out.push(format!("{} : {}.remplace ne pointe pas vers lui", f.id, n.id));
+                }
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn tmp_journal(tag: &str) -> Journal {
+        let dir = std::env::temp_dir().join(format!(
+            "anima-facts-{}-{}-{}",
+            std::process::id(),
+            tag,
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        Journal::in_home(&dir)
+    }
+
+    fn nf(sujet: &str, texte: &str) -> NewFact {
+        NewFact { sujet: sujet.into(), texte: texte.into(), ..Default::default() }
+    }
+
+    #[test]
+    fn create_and_read() {
+        let j = tmp_journal("create");
+        let (id, created) = create(&j, &nf("demo", "Le déploiement est fixé au 15 janvier 2027.")).unwrap();
+        assert!(created);
+        assert!(id.starts_with("F-"));
+        assert!(refs::is_valid_ref(&id));
+        let st = Facts::from_events(&j.read_all().unwrap());
+        let f = st.get(&id).unwrap();
+        assert_eq!(f.statut, Statut::Vive);
+        assert_eq!(f.preuve, Preuve::Etabli);
+        assert_eq!(f.sujet, "demo");
+    }
+
+    #[test]
+    fn dedup_ignores_case_and_trailing_punct() {
+        let j = tmp_journal("dedup");
+        let (id1, _) = create(&j, &nf("demo", "Le déploiement est fixé au 15 janvier 2027.")).unwrap();
+        let (id2, created2) = create(&j, &nf("demo", "  le déploiement est fixé au 15 janvier 2027. ")).unwrap();
+        assert_eq!(id1, id2);
+        assert!(!created2);
+        assert_eq!(j.read_all().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn supplante_keeps_old_with_dates() {
+        let j = tmp_journal("suppl");
+        let (id1, _) = create(&j, &nf("demo", "Le déploiement est fixé au 15 janvier 2027.")).unwrap();
+        let mut n2 = nf("demo", "Le déploiement est reporté au 22 janvier 2027.");
+        n2.remplace = id1.clone();
+        let (id2, _) = create(&j, &n2).unwrap();
+        let st = Facts::from_events(&j.read_all().unwrap());
+        let old = st.get(&id1).unwrap();
+        let new = st.get(&id2).unwrap();
+        assert_eq!(old.statut, Statut::Supplantee);
+        assert_eq!(old.remplace_par, id2);
+        assert!(!old.valide_jusqu_a.is_empty());
+        assert_eq!(new.statut, Statut::Vive);
+        assert_eq!(new.remplace, id1);
+        assert!(lint(&st).is_empty());
+    }
+
+    #[test]
+    fn refuses_cross_subject_supplant() {
+        let j = tmp_journal("cross");
+        let (id1, _) = create(&j, &nf("demo", "Un fait.")).unwrap();
+        let mut n2 = nf("autre", "Un autre fait.");
+        n2.remplace = id1.clone();
+        let e = create(&j, &n2).unwrap_err();
+        assert!(e.contains("sujets différents"));
+        assert_eq!(j.read_all().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn refuses_unknown_replacement_and_bad_date() {
+        let j = tmp_journal("bad");
+        let mut n2 = nf("demo", "Un fait.");
+        n2.remplace = "F-00000000".into();
+        assert!(create(&j, &n2).unwrap_err().contains("introuvable"));
+        let mut n3 = nf("demo", "Un fait mal daté.");
+        n3.valide_du = "2026-13-99".into();
+        assert!(create(&j, &n3).unwrap_err().contains("date invalide"));
+    }
+
+    #[test]
+    fn deduit_sets_vu_false() {
+        let j = tmp_journal("deduit");
+        let mut n = nf("demo", "Texte déduit.");
+        n.vu = false;
+        let (id, _) = create(&j, &n).unwrap();
+        let st = Facts::from_events(&j.read_all().unwrap());
+        assert!(!st.get(&id).unwrap().vu);
+    }
+
+    #[test]
+    fn ecarte_and_dormir_keep_facts() {
+        let j = tmp_journal("ecarte");
+        let (id1, _) = create(&j, &nf("demo", "Ce fait-là est abandonné.")).unwrap();
+        ecarter(&j, &id1, "abandon", "A-2").unwrap();
+        let st = Facts::from_events(&j.read_all().unwrap());
+        assert_eq!(st.get(&id1).unwrap().statut, Statut::Ecartee);
+        assert!(st.vivants().is_empty());
+        let (id2, _) = create(&j, &nf("demo", "Un fait qui dort.")).unwrap();
+        dormir(&j, &id2, "A-2").unwrap();
+        let st = Facts::from_events(&j.read_all().unwrap());
+        assert_eq!(st.get(&id2).unwrap().statut, Statut::Dormante);
+        assert_eq!(st.facts.len(), 2);
+    }
+
+    #[test]
+    fn vrai_au_gives_old_and_new_with_dates() {
+        let j = tmp_journal("vrai");
+        let mut n1 = nf("demo", "Le déploiement est fixé au 15 janvier 2027.");
+        n1.valide_du = "2026-12-01".into();
+        let (id1, _) = create(&j, &n1).unwrap();
+        let mut n2 = nf("demo", "Le déploiement est reporté au 22 janvier 2027.");
+        n2.valide_du = "2026-12-22".into();
+        n2.remplace = id1.clone();
+        let (id2, _) = create(&j, &n2).unwrap();
+        let st = Facts::from_events(&j.read_all().unwrap());
+        let nov = st.vrai_au("2026-11-15", Some("demo"));
+        assert!(nov.is_empty());
+        let dec = st.vrai_au("2026-12-10", Some("demo"));
+        assert_eq!(dec.len(), 1);
+        assert_eq!(dec[0].id, id1);
+        let now = st.vrai_au("2026-12-22", Some("demo"));
+        assert_eq!(now.len(), 1);
+        assert_eq!(now[0].id, id2);
+        assert_eq!(st.appris_le("2026-12-22").len(), 1);
+    }
+
+    #[test]
+    fn lint_detects_orphan_link() {
+        let j = tmp_journal("lint");
+        let (id1, _) = create(&j, &nf("demo", "Un fait.")).unwrap();
+        // événement forgé : supplante vers un remplaçant inexistant
+        j.add("fait_supplante", "A-2", Some(&id1), Some("demo"), None, json!({"par": "F-ZZZZZZZZ", "le": "2026-12-22"})).unwrap();
+        let st = Facts::from_events(&j.read_all().unwrap());
+        let l = lint(&st);
+        assert!(l.iter().any(|m| m.contains("remplace_par inconnu")), "{l:?}");
+    }
+
+    #[test]
+    fn preuve_levels_written_and_raised() {
+        let j = tmp_journal("preuve");
+        let mut n = nf("demo", "L'amiante provoque le mésothéliome.");
+        n.preuve = Preuve::Rapporte;
+        let (id, _) = create(&j, &n).unwrap();
+        let st = Facts::from_events(&j.read_all().unwrap());
+        assert_eq!(st.get(&id).unwrap().preuve, Preuve::Rapporte);
+        ajouter_preuve(&j, &id, Preuve::Demontre, "R-AAAAAAAA", "A-2").unwrap();
+        let st = Facts::from_events(&j.read_all().unwrap());
+        assert_eq!(st.get(&id).unwrap().preuve, Preuve::Demontre);
+    }
+
+    #[test]
+    fn recit_type_and_origines() {
+        let j = tmp_journal("recit");
+        let mut n = nf("demo", "« L'amiante inerte ne tue pas » (argument industriel).");
+        n.r#type = TypeFait::Recit;
+        n.origines = vec!["R-BBBBBBBB".into()];
+        n.reserves = vec!["le tabac est un co-facteur".into()];
+        let (id, _) = create(&j, &n).unwrap();
+        let st = Facts::from_events(&j.read_all().unwrap());
+        let f = st.get(&id).unwrap();
+        assert_eq!(f.r#type, TypeFait::Recit);
+        assert_eq!(f.origines, vec!["R-BBBBBBBB".to_string()]);
+        assert_eq!(f.reserves.len(), 1);
+        assert!(lint(&st).is_empty());
+    }
+}

@@ -1,6 +1,8 @@
 use std::env;
 
+use anima_core::facts::{self, Facts, NewFact, Preuve, TypeFait};
 use anima_core::home;
+use anima_core::index;
 use anima_core::journal::{fiche, is_known_kind, Journal};
 use serde_json::{json, Value};
 
@@ -8,16 +10,49 @@ fn usage() {
     println!("anima {} — ANIMA Studio", anima_core::VERSION);
     println!("usage :");
     println!("  anima journal add <kind> [--objet REF] [--sujet S] [--acteur A-…] [--payload JSON]");
-    println!("  anima journal verify");
-    println!("  anima journal tail [N]");
+    println!("  anima journal verify | tail [N]");
+    println!("  anima fait new <sujet> <texte> [--preuve etabli|demontre|rapporte|conteste] [--type fait|recit]");
+    println!("               [--valide YYYY-MM-DD] [--source S] [--origines R-…,R-…] [--reserves a|b]");
+    println!("               [--tags a,b] [--deduit] [--remplace F-…] [--acteur A-…]");
+    println!("  anima fait list [sujet] [--tous]");
+    println!("  anima fait show <F-…>");
+    println!("  anima fait ecarte <F-…> [--motif texte]");
+    println!("  anima fait dormir <F-…>");
+    println!("  anima fait preuve <F-…> <niveau> [--ref R-…]");
+    println!("  anima fait vrai-au <date> [sujet]");
+    println!("  anima fait appris-le <date>");
+    println!("  anima index rebuild | search <mots…>");
+    println!("  anima lint");
     println!("  anima ref <REF>");
     println!("  anima --version");
 }
 
 fn flag(args: &[String], name: &str) -> Option<String> {
-    args.iter()
-        .position(|a| a == name)
-        .and_then(|i| args.get(i + 1).cloned())
+    args.iter().position(|a| a == name).and_then(|i| args.get(i + 1).cloned())
+}
+
+fn has_flag(args: &[String], name: &str) -> bool {
+    args.iter().any(|a| a == name)
+}
+
+/// Arguments positionnels : ignore les `--flag valeur` listés et les `--flag` booléens.
+fn positionals(args: &[String], avec_valeur: &[&str]) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        let a = &args[i];
+        if a.starts_with("--") {
+            if avec_valeur.contains(&a.as_str()) {
+                i += 2;
+                continue;
+            }
+            i += 1;
+            continue;
+        }
+        out.push(a.clone());
+        i += 1;
+    }
+    out
 }
 
 fn journal_cmd(args: &[String]) {
@@ -76,6 +111,209 @@ fn journal_cmd(args: &[String]) {
     }
 }
 
+fn etat(h: &std::path::Path) -> (Journal, Facts) {
+    let j = Journal::in_home(h);
+    let evs = j.read_all().unwrap_or_default();
+    let st = Facts::from_events(&evs);
+    (j, st)
+}
+
+fn print_fact(f: &anima_core::facts::Fact) {
+    println!("{} [{}] {}", f.id, f.statut.as_str(), f.sujet);
+    println!(
+        "  preuve : {} · type : {} · valide_du : {} · valide_jusqu_a : {}",
+        f.preuve.libelle(),
+        f.r#type.as_str(),
+        f.valide_du,
+        f.valide_jusqu_a
+    );
+    if !f.remplace.is_empty() || !f.remplace_par.is_empty() {
+        println!("  remplace : {} · remplacé par : {}", f.remplace, f.remplace_par);
+    }
+    println!("  texte : {}", f.texte);
+    if !f.origines.is_empty() {
+        println!("  origines : {}", f.origines.join(", "));
+    }
+    if !f.reserves.is_empty() {
+        println!("  réserves : {}", f.reserves.join(" ; "));
+    }
+}
+
+fn fait_cmd(args: &[String]) {
+    let h = home::anima_home();
+    let _ = home::ensure_home(&h);
+    let (j, st) = etat(&h);
+    match args.first().map(String::as_str) {
+        Some("new") => {
+            let pos = positionals(
+                &args[1..],
+                &["--preuve", "--type", "--valide", "--source", "--origines", "--reserves", "--tags", "--remplace", "--acteur"],
+            );
+            if pos.len() < 2 {
+                eprintln!("anima fait new : <sujet> <texte> attendus");
+                std::process::exit(2);
+            }
+            let mut nf = NewFact::default();
+            nf.sujet = pos[0].clone();
+            nf.texte = pos[1].clone();
+            nf.preuve = flag(args, "--preuve").and_then(|s| Preuve::parse(&s)).unwrap_or(Preuve::Etabli);
+            nf.r#type = flag(args, "--type").and_then(|s| TypeFait::parse(&s)).unwrap_or(TypeFait::Fait);
+            nf.valide_du = flag(args, "--valide").unwrap_or_default();
+            nf.source = flag(args, "--source").unwrap_or_default();
+            nf.origines = flag(args, "--origines")
+                .map(|s| s.split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect())
+                .unwrap_or_default();
+            nf.reserves = flag(args, "--reserves")
+                .map(|s| s.split('|').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect())
+                .unwrap_or_default();
+            nf.tags = flag(args, "--tags")
+                .map(|s| s.split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect())
+                .unwrap_or_default();
+            nf.vu = !has_flag(args, "--deduit");
+            nf.remplace = flag(args, "--remplace").unwrap_or_default();
+            nf.acteur = flag(args, "--acteur").unwrap_or_else(|| "A-2".to_string());
+            match facts::create(&j, &nf) {
+                Ok((id, true)) => println!(
+                    "fait {id} créé{}",
+                    if nf.remplace.is_empty() { String::new() } else { format!(" (supplante {})", nf.remplace) }
+                ),
+                Ok((id, false)) => println!("déjà présent : {id}"),
+                Err(e) => {
+                    eprintln!("anima fait new : {e}");
+                    std::process::exit(1);
+                }
+            }
+        }
+        Some("list") => {
+            let sujet = args.get(1).filter(|s| !s.starts_with("--")).cloned();
+            let tous = has_flag(args, "--tous");
+            for f in st
+                .facts
+                .iter()
+                .filter(|f| sujet.as_deref().map(|s| f.sujet == s).unwrap_or(true) && (tous || f.statut == anima_core::facts::Statut::Vive))
+            {
+                println!(
+                    "- {} {} [{}] {} — {}",
+                    f.id,
+                    f.preuve.libelle(),
+                    f.statut.as_str(),
+                    if f.vu { "" } else { "[déduit]" },
+                    f.texte
+                );
+            }
+        }
+        Some("show") => match args.get(1).and_then(|id| st.get(id)) {
+            Some(f) => print_fact(f),
+            None => {
+                eprintln!("anima fait show : fait introuvable");
+                std::process::exit(1);
+            }
+        },
+        Some("ecarte") => {
+            let id = args.get(1).cloned().unwrap_or_default();
+            let motif = flag(args, "--motif").unwrap_or_default();
+            match facts::ecarter(&j, &id, &motif, "A-2") {
+                Ok(()) => println!("{id} écarté"),
+                Err(e) => {
+                    eprintln!("anima fait ecarte : {e}");
+                    std::process::exit(1);
+                }
+            }
+        }
+        Some("dormir") => {
+            let id = args.get(1).cloned().unwrap_or_default();
+            match facts::dormir(&j, &id, "A-2") {
+                Ok(()) => println!("{id} endormi"),
+                Err(e) => {
+                    eprintln!("anima fait dormir : {e}");
+                    std::process::exit(1);
+                }
+            }
+        }
+        Some("preuve") => {
+            let id = args.get(1).cloned().unwrap_or_default();
+            let niv = flag(args, "--niveau").or_else(|| args.get(2).cloned()).unwrap_or_default();
+            let pr = Preuve::parse(&niv).unwrap_or_else(|| {
+                eprintln!("anima fait preuve : niveau invalide « {niv} »");
+                std::process::exit(2);
+            });
+            let r = flag(args, "--ref").unwrap_or_default();
+            match facts::ajouter_preuve(&j, &id, pr, &r, "A-2") {
+                Ok(()) => println!("{id} : preuve → {}", pr.libelle()),
+                Err(e) => {
+                    eprintln!("anima fait preuve : {e}");
+                    std::process::exit(1);
+                }
+            }
+        }
+        Some("vrai-au") => {
+            let date = args.get(1).cloned().unwrap_or_default();
+            if !facts::date_ok(&date) {
+                eprintln!("anima fait vrai-au : date invalide (YYYY-MM-DD)");
+                std::process::exit(2);
+            }
+            let sujet = args.get(2).cloned();
+            for f in st.vrai_au(&date, sujet.as_deref()) {
+                println!("- {} [{}] {} — {}", f.id, f.preuve.libelle(), f.sujet, f.texte);
+            }
+        }
+        Some("appris-le") => {
+            let date = args.get(1).cloned().unwrap_or_default();
+            for f in st.appris_le(&date) {
+                println!("- {} {} — {}", f.id, f.sujet, f.texte);
+            }
+        }
+        _ => usage(),
+    }
+}
+
+fn index_cmd(args: &[String]) {
+    let h = home::anima_home();
+    let _ = home::ensure_home(&h);
+    match args.first().map(String::as_str) {
+        Some("rebuild") => {
+            let (_, st) = etat(&h);
+            match index::rebuild(&h, &st) {
+                Ok(n) => println!("index reconstruit — {n} fait(s)"),
+                Err(e) => {
+                    eprintln!("anima index rebuild : {e}");
+                    std::process::exit(1);
+                }
+            }
+        }
+        Some("search") => {
+            let q = args[1..].join(" ");
+            match index::search(&h, &q, 10) {
+                Ok(rows) => {
+                    for (id, sujet, preuve, texte) in rows {
+                        println!("- {id} [{preuve}] {sujet} — {}", texte.chars().take(140).collect::<String>());
+                    }
+                }
+                Err(e) => {
+                    eprintln!("anima index search : {e}");
+                    std::process::exit(1);
+                }
+            }
+        }
+        _ => usage(),
+    }
+}
+
+fn lint_cmd() {
+    let h = home::anima_home();
+    let (_, st) = etat(&h);
+    let probs = facts::lint(&st);
+    if probs.is_empty() {
+        println!("lint ok — {} fait(s), 0 anomalie", st.facts.len());
+    } else {
+        println!("lint : {} anomalie(s)", probs.len());
+        for p in probs {
+            println!("  - {p}");
+        }
+        std::process::exit(1);
+    }
+}
+
 fn ref_cmd(args: &[String]) {
     let target = match args.first() {
         Some(t) => t,
@@ -107,6 +345,9 @@ fn main() {
         Some("--version") | Some("-V") => println!("anima {}", anima_core::VERSION),
         Some("--help") | Some("-h") | None => usage(),
         Some("journal") => journal_cmd(&args[1..]),
+        Some("fait") => fait_cmd(&args[1..]),
+        Some("index") => index_cmd(&args[1..]),
+        Some("lint") => lint_cmd(),
         Some("ref") => ref_cmd(&args[1..]),
         Some(cmd) => {
             eprintln!("anima : commande inconnue « {cmd} » (voir anima --help)");
