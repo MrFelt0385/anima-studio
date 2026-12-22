@@ -89,6 +89,198 @@ pub fn charger_sujets(dir: &Path) -> Vec<Sujet> {
     out
 }
 
+
+// ---------------------------------------------------------------------------
+// Écriture des notes de sujet (touch, next, echeance) — le frontmatter + les
+// sections générées, jamais le reste du corps humain.
+// ---------------------------------------------------------------------------
+
+pub fn yaml_value(v: &str) -> String {
+    let s = v;
+    if s.is_empty() || s.starts_with('[') || s.starts_with('{') || s.starts_with('"') || s.starts_with('\'') {
+        return s.to_string();
+    }
+    let first = s.chars().next().unwrap_or(' ');
+    if "-?:,[]{}#&*!|>'%@`".contains(first) || s.contains(": ") || s.contains(" #") {
+        return format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""));
+    }
+    s.to_string()
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Note {
+    pub meta: Vec<(String, String)>,
+    pub body: String,
+}
+
+pub fn lire_note(f: &Path) -> Result<Note, String> {
+    let txt = std::fs::read_to_string(f).map_err(|e| e.to_string())?;
+    let mut lignes: Vec<&str> = txt.lines().collect();
+    let mut n = Note::default();
+    if lignes.first().map(|l| l.trim()) != Some("---") {
+        n.body = txt;
+        return Ok(n);
+    }
+    let mut fin = None;
+    for (i, l) in lignes.iter().enumerate().skip(1) {
+        if l.trim() == "---" {
+            fin = Some(i);
+            break;
+        }
+    }
+    let Some(fin) = fin else {
+        n.body = txt;
+        return Ok(n);
+    };
+    for l in &lignes[1..fin] {
+        if let Some((k, v)) = l.split_once(':') {
+            if !k.trim().is_empty() && !k.trim().starts_with('#') {
+                n.meta.push((k.trim().to_string(), nettoie(v)));
+            }
+        }
+    }
+    n.body = lignes.drain(fin + 1..).collect::<Vec<_>>().join("\n").trim_start_matches('\n').to_string();
+    if !n.body.ends_with('\n') && !n.body.is_empty() {
+        n.body.push('\n');
+    }
+    Ok(n)
+}
+
+pub fn ecrire_note(f: &Path, n: &Note) -> Result<(), String> {
+    let mut out = String::from("---\n");
+    for (k, v) in &n.meta {
+        out.push_str(&format!("{k}: {}\n", yaml_value(v)));
+    }
+    out.push_str("---\n\n");
+    out.push_str(n.body.trim_start_matches('\n'));
+    if !out.ends_with('\n') {
+        out.push('\n');
+    }
+    let tmp = f.with_extension("md.tmp");
+    std::fs::write(&tmp, &out).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, f).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+fn set_meta(meta: &mut Vec<(String, String)>, k: &str, v: &str) {
+    if let Some(e) = meta.iter_mut().find(|(a, _)| a == k) {
+        e.1 = v.to_string();
+    } else {
+        meta.push((k.to_string(), v.to_string()));
+    }
+}
+
+/// Le fichier d'un sujet (topic exact, sinon titre/slug qui contient q).
+pub fn trouver_fichier(dir: &Path, q: &str) -> Option<std::path::PathBuf> {
+    let sujets = charger_sujets(dir);
+    let qn = q.trim().to_lowercase();
+    if let Some(s) = sujets.iter().find(|s| s.topic.to_lowercase() == qn || s.title.to_lowercase() == qn) {
+        return Some(std::path::PathBuf::from(&s.fichier));
+    }
+    sujets
+        .iter()
+        .find(|s| s.topic.to_lowercase().contains(&qn) || s.title.to_lowercase().contains(&qn))
+        .map(|s| std::path::PathBuf::from(&s.fichier))
+}
+
+fn est_titre(l: &str, nom: &str) -> bool {
+    let t = l.trim();
+    if !t.starts_with('#') {
+        return false;
+    }
+    let sans = t.trim_start_matches('#').trim();
+    sans.eq_ignore_ascii_case(nom)
+}
+
+fn bornes_section(lignes: &[&str], nom: &str) -> Option<(usize, usize)> {
+    let mut deb = None;
+    for (i, l) in lignes.iter().enumerate() {
+        if est_titre(l, nom) {
+            deb = Some(i);
+            break;
+        }
+    }
+    let deb = deb?;
+    let mut fin = lignes.len();
+    for (i, l) in lignes.iter().enumerate().skip(deb + 1) {
+        if l.trim_start().starts_with('#') {
+            fin = i;
+            break;
+        }
+    }
+    Some((deb, fin))
+}
+
+/// touch : enregistre un contact (last_touch + ligne au Journal).
+pub fn touch(dir: &Path, q: &str, note: &str, rref: &str, deduit: bool, date: &str) -> Result<String, String> {
+    let path = trouver_fichier(dir, q).ok_or_else(|| format!("sujet introuvable : « {q} »"))?;
+    let mut n = lire_note(&path)?;
+    set_meta(&mut n.meta, "last_touch", date);
+    if !n.body.contains("## Journal") {
+        n.body = format!("{}\n\n## Journal\n", n.body.trim_end());
+    }
+    let mut texte = note.trim().to_string();
+    if deduit && !texte.to_lowercase().starts_with('[') {
+        texte = format!("[déduit] {texte}");
+    }
+    let suffixe = if rref.trim().is_empty() { String::new() } else { format!(" [{}]", rref.trim()) };
+    n.body = format!("{}\n- {date} — {texte}{suffixe}\n", n.body.trim_end());
+    ecrire_note(&path, &n)?;
+    Ok(format!("✓ contact enregistré ({date})"))
+}
+
+/// next : remplace le prochain pas (section « Prochain pas » + frontmatter).
+pub fn next(dir: &Path, q: &str, action: &str, date: &str) -> Result<String, String> {
+    let path = trouver_fichier(dir, q).ok_or_else(|| format!("sujet introuvable : « {q} »"))?;
+    let mut n = lire_note(&path)?;
+    let action = action.trim();
+    let sec = format!("## Prochain pas\n\n- [ ] {action}\n");
+    let lignes: Vec<&str> = n.body.lines().collect();
+    if let Some((deb, fin)) = bornes_section(&lignes, "Prochain pas") {
+        let mut out: Vec<String> = lignes[..deb].iter().map(|s| s.to_string()).collect();
+        out.push(sec.trim_end().to_string());
+        if fin < lignes.len() {
+            out.push(String::new());
+            out.extend(lignes[fin..].iter().map(|s| s.to_string()));
+        }
+        n.body = out.join("\n") + "\n";
+    } else if let Some((_, fin)) = bornes_section(&lignes, "État actuel") {
+        let mut out: Vec<String> = lignes[..fin].iter().map(|s| s.to_string()).collect();
+        if out.last().map(|l| !l.trim().is_empty()).unwrap_or(false) {
+            out.push(String::new());
+        }
+        out.push(sec.trim_end().to_string());
+        out.push(String::new());
+        out.extend(lignes[fin..].iter().map(|s| s.to_string()));
+        n.body = out.join("\n") + "\n";
+    } else {
+        n.body = format!("{sec}\n{}", n.body);
+    }
+    set_meta(&mut n.meta, "last_touch", date);
+    set_meta(&mut n.meta, "prochain_pas", action);
+    ecrire_note(&path, &n)?;
+    Ok(format!("✓ prochain pas = {}", action.chars().take(90).collect::<String>()))
+}
+
+/// echeance : fixe une date AAAA-MM-JJ, ou la retire avec « - ».
+pub fn echeance(dir: &Path, q: &str, date: &str) -> Result<String, String> {
+    let path = trouver_fichier(dir, q).ok_or_else(|| format!("sujet introuvable : « {q} »"))?;
+    let mut n = lire_note(&path)?;
+    let d = date.trim();
+    if d.is_empty() || d == "-" || d.eq_ignore_ascii_case("aucune") || d.eq_ignore_ascii_case("none") {
+        n.meta.retain(|(k, _)| k != "echeance");
+        ecrire_note(&path, &n)?;
+        return Ok("échéance retirée".to_string());
+    }
+    let court: String = d.chars().take(10).collect();
+    if chrono::NaiveDate::parse_from_str(&court, "%Y-%m-%d").is_err() {
+        return Err("date attendue AAAA-MM-JJ (ou « - » pour retirer)".to_string());
+    }
+    set_meta(&mut n.meta, "echeance", &court);
+    ecrire_note(&path, &n)?;
+    Ok(format!("✓ échéance = {court}"))
+}
+
 pub fn get<'a>(sujets: &'a [Sujet], topic: &str) -> Option<&'a Sujet> {
     sujets.iter().find(|s| s.topic == topic)
 }
@@ -105,6 +297,70 @@ mod tests {
         assert_eq!(champ(&fm, "title"), "Un sujet");
         assert_eq!(champ(&fm, "cible"), "Une cible : précise");
         assert_eq!(champ(&fm, "prochain_pas"), "Faire ceci");
+    }
+
+    fn dossier_test(tag: &str) -> std::path::PathBuf {
+        let d = std::env::temp_dir().join(format!(
+            "anima-suj-{}-{}-{}",
+            std::process::id(),
+            tag,
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("demo.md"), "---\ntopic: demo\ntitle: Démo\nstatus: actif\nlast_touch: 2026-12-20\nprochain_pas: Ancien pas\n---\n\n## État actuel\n\nUn état.\n\n## Journal\n\n- 2026-12-20 — ancien contact\n").unwrap();
+        d
+    }
+
+    #[test]
+    fn touch_appends_journal_and_updates_last_touch() {
+        let d = dossier_test("touch");
+        touch(&d, "demo", "Nouveau contact sur le banc", "s:sess-1", false, "2026-12-22").unwrap();
+        let n = lire_note(&d.join("demo.md")).unwrap();
+        assert_eq!(champ(&n.meta, "last_touch"), "2026-12-22");
+        assert!(n.body.contains("- 2026-12-22 — Nouveau contact sur le banc [s:sess-1]"));
+        assert!(n.body.contains("## État actuel\n\nUn état.")); // corps humain intact
+        touch(&d, "demo", "Déduit par l'agent", "", true, "2026-12-22").unwrap();
+        let n = lire_note(&d.join("demo.md")).unwrap();
+        assert!(n.body.contains("[déduit] Déduit par l'agent"));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn next_replaces_prochain_pas_section() {
+        let d = dossier_test("next");
+        next(&d, "demo", "Faire le banc v2", "2026-12-22").unwrap();
+        let n = lire_note(&d.join("demo.md")).unwrap();
+        assert_eq!(champ(&n.meta, "prochain_pas"), "Faire le banc v2");
+        assert_eq!(champ(&n.meta, "last_touch"), "2026-12-22");
+        assert!(n.body.contains("## Prochain pas\n\n- [ ] Faire le banc v2"));
+        assert!(n.body.contains("## État actuel\n\nUn état."));
+        next(&d, "demo", "Faire le banc v3", "2026-12-22").unwrap();
+        let n2 = lire_note(&d.join("demo.md")).unwrap();
+        assert!(!n2.body.contains("banc v2"));
+        assert!(n2.body.contains("- [ ] Faire le banc v3"));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn echeance_set_and_remove() {
+        let d = dossier_test("ech");
+        echeance(&d, "demo", "2027-03-01").unwrap();
+        let n = lire_note(&d.join("demo.md")).unwrap();
+        assert_eq!(champ(&n.meta, "echeance"), "2027-03-01");
+        assert!(echeance(&d, "demo", "01/03/2027").unwrap_err().contains("AAAA-MM-JJ"));
+        echeance(&d, "demo", "-").unwrap();
+        let n = lire_note(&d.join("demo.md")).unwrap();
+        assert!(n.meta.iter().all(|(k, _)| k != "echeance"));
+        assert!(echeance(&d, "inconnu", "2027-03-01").unwrap_err().contains("introuvable"));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn yaml_value_quotes_when_needed() {
+        assert_eq!(yaml_value("simple"), "simple");
+        assert_eq!(yaml_value("Une cible : précise"), "\"Une cible : précise\"");
+        assert_eq!(yaml_value("- début"), "\"- début\"");
+        assert_eq!(yaml_value("[a, b]"), "[a, b]");
     }
 
     #[test]

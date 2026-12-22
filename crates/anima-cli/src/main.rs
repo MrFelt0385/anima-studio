@@ -24,6 +24,7 @@ fn usage() {
     println!("  anima index rebuild | search <mots…>");
     println!("  anima lint | compteur | acteurs [init | modele A-2 <modele>]");
     println!("  anima wake | brief [--budget N] [--vault <vault>] · resume <sujet>");
+    println!("  anima sujet <touch|next|echeance> <sujet> <texte|date> [--ref] [--deduit] [--vault <vault>]");
     println!("  anima pull <sujet> · search <mots> · stats · export [--format md|json] [--out fichier]");
     println!("  anima sujets <dossier 2-Chantiers> · sessions <dossier Sessions>");
     println!("  anima session note <etat.json> <dossier Sessions> [--vault <vault>]");
@@ -513,6 +514,35 @@ fn sessions_cmd(args: &[String]) {
     eprintln!("— {} session(s)", sessions.len());
 }
 
+fn sujet_cmd(args: &[String]) {
+    let sous = args.first().cloned().unwrap_or_default();
+    let topic = args.get(1).cloned().unwrap_or_default();
+    let texte = args.get(2).cloned().unwrap_or_default();
+    if sous.is_empty() || topic.is_empty() || texte.is_empty() {
+        eprintln!("anima sujet <touch|next|echeance> <sujet> <texte|date> [--ref s:…] [--deduit] [--vault <vault>] [--date AAAA-MM-JJ]");
+        std::process::exit(2);
+    }
+    let vault = flag(&args[3..], "--vault").or_else(|| std::env::var("ANIMA_VAULT").ok()).unwrap_or_else(|| {
+        eprintln!("anima sujet : --vault (ou ANIMA_VAULT) attendu");
+        std::process::exit(2);
+    });
+    let dir = std::path::Path::new(&vault).join("2-Chantiers");
+    let date = flag(&args[3..], "--date").unwrap_or_else(anima_core::facts::today);
+    let r = match sous.as_str() {
+        "touch" => anima_core::sujets::touch(&dir, &topic, &texte, &flag(&args[3..], "--ref").unwrap_or_default(), has_flag(&args[3..], "--deduit"), &date),
+        "next" => anima_core::sujets::next(&dir, &topic, &texte, &date),
+        "echeance" => anima_core::sujets::echeance(&dir, &topic, &texte),
+        _ => Err(format!("sous-commande inconnue : {sous}")),
+    };
+    match r {
+        Ok(m) => println!("{m}"),
+        Err(e) => {
+            eprintln!("anima sujet : {e}");
+            std::process::exit(1);
+        }
+    }
+}
+
 fn resume_cmd(args: &[String]) {
     let topic = match args.first() {
         Some(x) => x.clone(),
@@ -734,6 +764,7 @@ fn main() {
         Some("acteurs") => acteurs_cmd(&args[1..]),
         Some("pull") => pull_cmd(&args[1..]),
         Some("resume") => resume_cmd(&args[1..]),
+        Some("sujet") => sujet_cmd(&args[1..]),
         Some("brief") => brief_cmd(&args[1..]),
         Some("sujets") => sujets_cmd(&args[1..]),
         Some("session") => session_cmd(&args[1..]),

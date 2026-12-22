@@ -13,15 +13,15 @@ Rappel : le plugin reste branché sur `mem.py` jusqu'à ce que la colonne « ét
 | `mem.cmd_absence` | — | à faire |
 | `mem.cmd_brief` | anima brief | partiel — sans agenda d'échéances |
 | `mem.cmd_decide` | anima fait new --type decision | couvert |
-| `mem.cmd_echeance` | — | à faire (écriture note sujet) |
+| `mem.cmd_echeance` | sujets::echeance | couvert |
 | `mem.cmd_fait` | anima fait new (arbitre) | couvert |
 | `mem.cmd_find` | anima search | partiel — pas de classement méta |
 | `mem.cmd_hot` | — | à faire (chaleur / paliers) |
-| `mem.cmd_next` | — | à faire (écriture note sujet) |
+| `mem.cmd_next` | sujets::next | couvert |
 | `mem.cmd_resume` | anima resume <sujet> | couvert (lecture) |
 | `mem.cmd_source` | — | à faire (sources R- absentes) |
 | `mem.cmd_tiers` | — | à faire (paliers S/M/L) |
-| `mem.cmd_touch` | — | à faire (écriture note sujet) |
+| `mem.cmd_touch` | sujets::touch | couvert |
 | `mem.cmd_verifier` | — | à faire |
 | `mem.cmd_wake` | anima wake / wake::build_sujets | couvert |
 | `mem.find_topic` | sujets::get | couvert |
