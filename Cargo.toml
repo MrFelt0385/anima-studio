@@ -1,0 +1,9 @@
+[workspace]
+resolver = "2"
+members = ["crates/anima-core", "crates/anima-cli", "crates/anima-bench"]
+
+[workspace.package]
+version = "0.1.0-alpha.1"
+edition = "2021"
+license = "MIT"
+authors = ["François Bernabe (ORCID 0009-0000-1482-3137)"]

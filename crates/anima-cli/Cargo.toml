@@ -1,0 +1,13 @@
+[package]
+name = "anima-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "anima — façade en ligne de commande d'ANIMA Studio"
+
+[[bin]]
+name = "anima"
+path = "src/main.rs"
+
+[dependencies]
+anima-core = { path = "../anima-core" }

@@ -1,0 +1,10 @@
+[package]
+name = "anima-bench"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Bancs d'ANIMA Studio (rejeu des mesures : LongMemEval oracle, banc privé, Q14, Q15, acteurs)"
+
+[lib]
+name = "anima_bench"
+path = "src/lib.rs"
