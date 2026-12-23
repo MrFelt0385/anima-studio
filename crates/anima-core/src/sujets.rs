@@ -1,6 +1,6 @@
-//! Sujets (notes `2-Chantiers/*.md` du vault) : lecture seule du frontmatter.
-//! La note humaine reste la vérité du sujet (cible, prochain pas, intention) ; la projection
-//! et le wake la lisent sans jamais la modifier.
+//! Topics (vault notes `2-Chantiers/*.md`): frontmatter read-only.
+//! The human note stays the truth of the topic (target, next step, intention); the projection
+//! and the wake read it without ever modifying it.
 
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -29,7 +29,7 @@ fn nettoie(v: &str) -> String {
     s.trim().to_string()
 }
 
-/// Frontmatter YAML minimal : `clé: valeur` entre la première paire de `---`.
+/// Minimal YAML frontmatter: `key: value` between the first pair of `---`.
 pub fn lire_frontmatter(txt: &str) -> Vec<(String, String)> {
     let mut out = Vec::new();
     let mut lignes = txt.lines();
@@ -55,7 +55,7 @@ fn champ(fm: &[(String, String)], k: &str) -> String {
     fm.iter().find(|(a, _)| a == k).map(|(_, v)| v.clone()).unwrap_or_default()
 }
 
-/// Charge les sujets d'un dossier (`2-Chantiers`) : fichiers .md qui portent un `topic`.
+/// Loads the topics of a directory (`2-Chantiers`): .md files that carry a `topic`.
 pub fn charger_sujets(dir: &Path) -> Vec<Sujet> {
     let mut out: Vec<Sujet> = Vec::new();
     let Ok(rd) = std::fs::read_dir(dir) else {
@@ -102,12 +102,12 @@ pub fn charger_sujets(dir: &Path) -> Vec<Sujet> {
 
 
 // ---------------------------------------------------------------------------
-// Écriture des notes de sujet (touch, next, echeance) — le frontmatter + les
-// sections générées, jamais le reste du corps humain.
+// Topic note writes (touch, next, echeance) — the frontmatter + the
+// generated sections, never the rest of the human body.
 // ---------------------------------------------------------------------------
 
 
-/// Lignes de la section « Absences » (souvenir des « vérifié, aucune trace »).
+/// Lines of the « Absences » section (memory of the « vérifié, aucune trace » entries).
 pub fn extract_absences(body: &str) -> Vec<String> {
     let lignes: Vec<&str> = body.lines().collect();
     let Some((deb, fin)) = bornes_section(&lignes, "Absences").or_else(|| bornes_section(&lignes, "Absence")) else {
@@ -125,7 +125,7 @@ fn ajouter_absence(body: &str, line: &str) -> String {
     let lignes: Vec<&str> = body.lines().collect();
     if let Some((deb, fin)) = bornes_section(&lignes, "Absences").or_else(|| bornes_section(&lignes, "Absence")) {
         let mut out: Vec<String> = lignes[..fin].iter().map(|s| s.to_string()).collect();
-        // retirer les lignes vides finales du bloc, ajouter la nouvelle ligne
+        // drop the trailing empty lines of the block, then append the new line
         while out.len() > deb + 1 && out.last().map(|l| l.trim().is_empty()).unwrap_or(false) {
             out.pop();
         }
@@ -140,7 +140,7 @@ fn ajouter_absence(body: &str, line: &str) -> String {
     }
 }
 
-/// absence : inscrit « vérifié, aucune trace » datée dans la section Absences.
+/// absence: records a dated « vérifié, aucune trace » line in the Absences section.
 pub fn absence(dir: &Path, q: &str, question: &str, date: &str) -> Result<String, String> {
     let path = trouver_fichier(dir, q).ok_or_else(|| format!("sujet introuvable : « {q} »"))?;
     let mut n = lire_note(&path)?;
@@ -237,7 +237,7 @@ fn set_meta(meta: &mut Vec<(String, String)>, k: &str, v: &str) {
     }
 }
 
-/// Le fichier d'un sujet (topic exact, sinon titre/slug qui contient q).
+/// A topic's file (exact topic, otherwise title/slug containing q).
 pub fn trouver_fichier(dir: &Path, q: &str) -> Option<std::path::PathBuf> {
     let sujets = charger_sujets(dir);
     let qn = q.trim().to_lowercase();
@@ -278,7 +278,7 @@ fn bornes_section(lignes: &[&str], nom: &str) -> Option<(usize, usize)> {
     Some((deb, fin))
 }
 
-/// touch : enregistre un contact (last_touch + ligne au Journal).
+/// touch: records a contact (last_touch + a line in the Journal).
 pub fn touch(dir: &Path, q: &str, note: &str, rref: &str, deduit: bool, date: &str) -> Result<String, String> {
     let path = trouver_fichier(dir, q).ok_or_else(|| format!("sujet introuvable : « {q} »"))?;
     let mut n = lire_note(&path)?;
@@ -296,7 +296,7 @@ pub fn touch(dir: &Path, q: &str, note: &str, rref: &str, deduit: bool, date: &s
     Ok(format!("✓ contact enregistré ({date})"))
 }
 
-/// next : remplace le prochain pas (section « Prochain pas » + frontmatter).
+/// next: replaces the next step (« Prochain pas » section + frontmatter).
 pub fn next(dir: &Path, q: &str, action: &str, date: &str) -> Result<String, String> {
     let path = trouver_fichier(dir, q).ok_or_else(|| format!("sujet introuvable : « {q} »"))?;
     let mut n = lire_note(&path)?;
@@ -329,7 +329,7 @@ pub fn next(dir: &Path, q: &str, action: &str, date: &str) -> Result<String, Str
     Ok(format!("✓ prochain pas = {}", action.chars().take(90).collect::<String>()))
 }
 
-/// echeance : fixe une date AAAA-MM-JJ, ou la retire avec « - ».
+/// echeance: sets a YYYY-MM-DD date, or removes it with « - ».
 pub fn echeance(dir: &Path, q: &str, date: &str) -> Result<String, String> {
     let path = trouver_fichier(dir, q).ok_or_else(|| format!("sujet introuvable : « {q} »"))?;
     let mut n = lire_note(&path)?;
@@ -385,7 +385,7 @@ mod tests {
         let n = lire_note(&d.join("demo.md")).unwrap();
         assert_eq!(champ(&n.meta, "last_touch"), "2026-12-22");
         assert!(n.body.contains("- 2026-12-22 — Nouveau contact sur le banc [s:sess-1]"));
-        assert!(n.body.contains("## État actuel\n\nUn état.")); // corps humain intact
+        assert!(n.body.contains("## État actuel\n\nUn état.")); // human body intact
         touch(&d, "demo", "Déduit par l'agent", "", true, "2026-12-22").unwrap();
         let n = lire_note(&d.join("demo.md")).unwrap();
         assert!(n.body.contains("[déduit] Déduit par l'agent"));
@@ -421,7 +421,7 @@ mod tests {
         assert!(r.contains("déjà inscrite"), "{r}");
         let n2 = lire_note(&d.join("demo.md")).unwrap();
         assert_eq!(extract_absences(&n2.body).len(), 1);
-        // l'absence s'ajoute après celles déjà là sans écraser le reste
+        // the absence is appended after the existing ones without overwriting the rest
         absence(&d, "demo", "Une autre question", "2026-12-23").unwrap();
         let n3 = lire_note(&d.join("demo.md")).unwrap();
         assert_eq!(extract_absences(&n3.body).len(), 2);

@@ -1,9 +1,9 @@
-//! Registre des acteurs (Q17 variante A) : qui parle, qui écrit, qui décide.
+//! Actor registry (Q17 variant A): who speaks, who writes, who decides.
 //!
-//! Acteurs actuels : `A-1` François (humain, toutes autorités), `A-2` Hermès anima-test
-//! (agent principal), `A-3` sous-agent local (éphémère, hors registre), `A-4` crons et
-//! veille X, `A-5` autres bots. Le modèle change, l'acteur reste : `modele` + `modele_depuis`.
-//! Seul `A-1` a l'autorité « cibles » et « validation ».
+//! Current actors: `A-1` François (human, all authorities), `A-2` Hermès anima-test
+//! (main agent), `A-3` local sub-agent (ephemeral, outside the registry), `A-4` crons and
+//! X monitoring, `A-5` other bots. The model changes, the actor stays: `modele` + `modele_depuis`.
+//! Only `A-1` has the "cibles" and "validation" authority.
 
 use crate::refs;
 use crate::RefKind;
@@ -54,7 +54,7 @@ fn act(ref_: &str, nom: &str, role: &str, canal: &str, portee: &[&str], autorite
 }
 
 impl Registre {
-    /// Registre par défaut (créé au premier lancement, éditable à la main).
+    /// Default registry (created on first launch, editable by hand).
     pub fn par_defaut() -> Registre {
         Registre {
             acteurs: vec![
@@ -75,7 +75,7 @@ impl Registre {
         self.get(r).map(|a| a.autorite.iter().any(|x| x == quoi)).unwrap_or(false)
     }
 
-    /// Seul A-1 fait autorité pour les cibles et les intentions.
+    /// Only A-1 has authority over targets and intents.
     pub fn fait_autorite_cibles(&self, r: &str) -> bool {
         self.a_autorite(r, "cibles")
     }
@@ -85,7 +85,7 @@ pub fn chemin(home: &Path) -> PathBuf {
     home.join("acteurs.json")
 }
 
-/// Charge le registre (s'il n'existe pas : registre par défaut, rien n'est écrit).
+/// Loads the registry (if it does not exist: default registry, nothing is written).
 pub fn charger(home: &Path) -> Registre {
     match std::fs::read_to_string(chemin(home)) {
         Ok(s) => serde_json::from_str(&s).unwrap_or_else(|_| Registre::par_defaut()),
@@ -99,7 +99,7 @@ pub fn ecrire(home: &Path, reg: &Registre) -> std::io::Result<()> {
     std::fs::write(chemin(home), s)
 }
 
-/// Écrit le registre sur disque s'il n'y est pas encore.
+/// Writes the registry to disk if it is not there yet.
 pub fn init(home: &Path) -> Result<Registre, String> {
     if chemin(home).exists() {
         return Ok(charger(home));
@@ -109,7 +109,7 @@ pub fn init(home: &Path) -> Result<Registre, String> {
     Ok(reg)
 }
 
-/// Change le modèle d'un acteur (l'acteur reste le même, daté).
+/// Changes an actor's model (the actor stays the same, dated).
 pub fn changer_modele(home: &Path, r: &str, modele: &str, date: &str) -> Result<Acteur, String> {
     let mut reg = charger(home);
     let a = reg.acteurs.iter_mut().find(|a| a.ref_ == r).ok_or_else(|| format!("acteur inconnu : {r}"))?;
@@ -120,7 +120,7 @@ pub fn changer_modele(home: &Path, r: &str, modele: &str, date: &str) -> Result<
     Ok(out)
 }
 
-/// Tire une référence d'acteur (hors registre, ex. sous-agent éphémère).
+/// Draws an actor reference (outside the registry, e.g. ephemeral sub-agent).
 pub fn nouvel_acteur_ephemere() -> String {
     refs::gen_ref(RefKind::Acteur)
 }

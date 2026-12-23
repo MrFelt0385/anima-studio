@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Vérification post-mise-à-jour d'Hermès : la chaîne ANIMA reste-t-elle en ordre ?
+"""Hermes post-update check: is the ANIMA chain still in order?
 
-Contrôle, dans l'ordre : version d'Hermès, plugin (fichier, version, config),
-binaire anima, journal (chaîne de hachage), wake, façade plugin, et un essai réel
-des hooks du plugin avec un faux ctx (réveil + mini-paquet).
-Usage : python3 scripts/verif_post_update.py [--json]
+Checks, in order: Hermes version, plugin (file, version, config),
+anima binary, journal (hash chain), wake, plugin facade, and a real run
+of the plugin hooks with a fake ctx (wake + mini-packet).
+Usage: python3 scripts/verif_post_update.py [--json]
 """
 import hashlib
 import importlib.util
@@ -42,11 +42,11 @@ def run(cmd, timeout=60, env=None):
 
 
 def main():
-    # 1. version d'Hermès
+    # 1. Hermes version
     rc, out = run(["hermes", "--version"])
     rec("hermes --version", rc == 0 and "Hermes Agent" in out, out.strip().splitlines()[0] if out.strip() else "")
 
-    # 2. plugin : fichier, version, api
+    # 2. plugin: file, version, api
     try:
         h = hashlib.sha256(PLUGIN.read_bytes()).hexdigest()[:16]
         rec("plugin __init__.py", True, f"{PLUGIN.stat().st_size} o sha256:{h}")
@@ -61,7 +61,7 @@ def main():
     except Exception as e:  # noqa: BLE001
         rec("plugin.yaml", False, e)
 
-    # 3. config du profil : réglages du plugin
+    # 3. profile config: plugin settings
     try:
         c = CFG.read_text()
         ok = all(s in c for s in ("anima-memory:", "capture_faits: true", "wake_budget_tokens: 1000", "anima_mem_shim.py"))
@@ -69,17 +69,17 @@ def main():
     except Exception as e:  # noqa: BLE001
         rec("config.yaml", False, e)
 
-    # 4. plugin vu par Hermès comme activé
+    # 4. plugin seen as enabled by Hermes
     rc, out = run(["hermes", "-p", "anima-test", "plugins", "list"], timeout=90)
     lignes = [l for l in out.splitlines() if "anima-memory" in l]
     ok = any("enabled" in l and "user" in l for l in lignes)
     rec("hermes plugins list → anima-memory enabled (user)", ok, lignes[-1].strip()[:160] if lignes else "absent")
 
-    # 5. binaire anima
+    # 5. anima binary
     rc, out = run([str(ANIMA), "--version"])
     rec("binaire anima", rc == 0, out.strip()[:120])
 
-    # 6. journal (chaîne de hachage)
+    # 6. journal (hash chain)
     rc, out = run([str(ANIMA), "journal", "verify"])
     rec("journal verify", rc == 0 and "chaîne valide" in out, out.strip().splitlines()[-1][:160] if out.strip() else "")
 
@@ -88,12 +88,12 @@ def main():
     ok = rc == 0 and "IDENTITÉ" in out and "LE LEVIER" in out and len(out) > 300
     rec("anima wake --palier M", ok, f"{len(out)} car. ≈ {len(out)//4} t")
 
-    # 8. façade plugin (CLI)
+    # 8. plugin facade (CLI)
     rc, out = run([str(ANIMA), "plugin", "match", "anima memoire wake ancres", "--seuil", "0.0", "--vault", str(VAULT)])
     ok = rc == 0 and out.strip().startswith("[")
     rec("anima plugin match", ok, out.strip()[:120])
 
-    # 9. hooks du plugin (SDK hermes_sdk) — TestHost hors ligne : réveil + mini-paquet + outil
+    # 9. plugin hooks (hermes_sdk SDK) — offline TestHost: wake + mini-packet + tool
     try:
         import sys as _sys
         _sys.path.insert(0, str(HOME / ".hermes/hermes-agent"))
@@ -129,7 +129,7 @@ def main():
     except Exception as e:  # noqa: BLE001
         rec("essai des hooks du plugin", False, f"EXC {e}")
 
-    # 10. journal du gateway : erreurs de plugin récentes
+    # 10. gateway log: recent plugin errors
     log = HOME / ".hermes/logs/gateway.log"
     try:
         lines = log.read_text(errors="ignore").splitlines()[-400:]

@@ -3,7 +3,7 @@ name = "anima-bench"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Bancs d'ANIMA Studio — étage 0 reproductible (LongMemEval_S, BM25, sans LLM ni clé)"
+description = "ANIMA Studio benches — reproducible stage 0 (LongMemEval_S, BM25, no LLM, no key)"
 
 [lib]
 name = "anima_bench"

@@ -1,9 +1,9 @@
-//! Faits temporels — la vue en mémoire reconstruite depuis le journal, et les opérations d'écriture.
+//! Temporal facts — the in-memory view rebuilt from the journal, and the write operations.
 //!
-//! Un fait = un événement `fait_cree` (objet = F-…). Il n'est jamais effacé : on le supplante
-//! (`fait_supplante`), on l'écarte (`fait_ecarte`) ou on le laisse dormir (`fait_dormant`).
-//! Champs de vérité (Q14 A) : `preuve`, `contestations`, `origines`, `reserves`, `type` (fait|recit).
-//! `valide_jusqu_a` est la date à partir de laquelle le fait ne vaut plus (exclue du « vrai au »).
+//! A fact = a `fait_cree` event (object = F-…). It is never erased: it is supplanted
+//! (`fait_supplante`), set aside (`fait_ecarte`) or left to sleep (`fait_dormant`).
+//! Truth fields (Q14 A): `preuve`, `contestations`, `origines`, `reserves`, `type` (fait|recit).
+//! `valide_jusqu_a` is the date from which the fact no longer holds (excluded from "true at").
 
 use crate::journal::{Event, Journal};
 use crate::refs;
@@ -152,7 +152,7 @@ pub struct Fact {
     pub vu: bool,
 }
 
-/// Date ISO `YYYY-MM-DD` réelle.
+/// Real ISO date `YYYY-MM-DD`.
 pub fn date_ok(s: &str) -> bool {
     chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").is_ok()
 }
@@ -161,7 +161,7 @@ pub fn today() -> String {
     chrono::Local::now().format("%Y-%m-%d").to_string()
 }
 
-/// Normalisation pour la dédup : minuscules, espaces réduits, ponctuation finale retirée.
+/// Normalisation for dedup: lowercase, collapsed spaces, trailing punctuation stripped.
 pub fn norm(s: &str) -> String {
     let l = s.trim().to_lowercase();
     let collapsed: String = l.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -174,7 +174,7 @@ pub struct Facts {
 }
 
 impl Facts {
-    /// Reconstruit l'état des faits en rejouant le journal.
+    /// Rebuilds the facts state by replaying the journal.
     pub fn from_events(evs: &[Event]) -> Facts {
         let mut out = Facts { facts: Vec::new(), problems: Vec::new() };
         let mut idx: HashMap<String, usize> = HashMap::new();
@@ -304,7 +304,7 @@ impl Facts {
             .collect()
     }
 
-    /// Vrai à cette date : né au plus tard ce jour, et pas encore dépassé.
+    /// True at that date: born at the latest that day, and not yet past its end.
     pub fn valide_a(f: &Fact, date: &str) -> bool {
         if f.valide_du.is_empty() || f.valide_du.as_str() > date {
             return false;
@@ -312,7 +312,7 @@ impl Facts {
         f.valide_jusqu_a.is_empty() || date < f.valide_jusqu_a.as_str()
     }
 
-    /// « Qu'était-il vrai au <date> ? » — faits valides à cette date (tous sujets, ou un sujet).
+    /// "What was true at <date>?" — facts valid at that date (all topics, or one topic).
     pub fn vrai_au(&self, date: &str, sujet: Option<&str>) -> Vec<&Fact> {
         self.facts
             .iter()
@@ -320,7 +320,7 @@ impl Facts {
             .collect()
     }
 
-    /// Faits appris ce jour-là (valide_du == date).
+    /// Facts learned that day (valide_du == date).
     pub fn appris_le(&self, date: &str) -> Vec<&Fact> {
         self.facts.iter().filter(|f| f.valide_du == date).collect()
     }
@@ -332,7 +332,7 @@ fn str_list(v: Option<&Value>) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// Fiche d'un sujet : faits vivants (du plus récent au plus ancien), puis l'historique.
+/// Sheet for a topic: living facts (newest to oldest), then the history.
 pub fn fiche_sujet(st: &Facts, sujet: &str) -> Option<String> {
     let mut fs: Vec<&Fact> = st.facts.iter().filter(|f| f.sujet == sujet).collect();
     if fs.is_empty() {
@@ -369,7 +369,7 @@ pub fn fiche_sujet(st: &Facts, sujet: &str) -> Option<String> {
     Some(out)
 }
 
-/// Faits vivants du même sujet quasi-identiques (Jaccard des mots ≥ 0,85) — parité `find_similar`.
+/// Living facts of the same topic that are nearly identical (word Jaccard ≥ 0.85) — parity with `find_similar`.
 pub fn similaires(st: &Facts, sujet: &str, texte: &str) -> Vec<String> {
     fn tokens(s: &str) -> std::collections::HashSet<String> {
         let mut out = String::with_capacity(s.len());
@@ -406,7 +406,7 @@ pub fn similaires(st: &Facts, sujet: &str, texte: &str) -> Vec<String> {
     out.into_iter().map(|(_, id)| id).collect()
 }
 
-/// Champs d'un fait à créer.
+/// Fields of a fact to create.
 #[derive(Clone, Debug)]
 pub struct NewFact {
     pub sujet: String,
@@ -444,8 +444,8 @@ impl Default for NewFact {
     }
 }
 
-/// Crée un fait (ou renvoie l'existant si le même texte est déjà là).
-/// Retourne (id, créé). Avec `remplace`, le nouveau supplante l'ancien (même sujet obligatoire).
+/// Creates a fact (or returns the existing one if the same text is already there).
+/// Returns (id, created). With `remplace`, the new one supplants the old one (same topic required).
 pub fn create(j: &Journal, nf: &NewFact) -> Result<(String, bool), String> {
     let sujet = nf.sujet.trim().to_string();
     let texte = nf.texte.trim().to_string();
@@ -518,7 +518,7 @@ pub fn create(j: &Journal, nf: &NewFact) -> Result<(String, bool), String> {
     Ok((id, true))
 }
 
-/// Écarte un fait (retiré, non remplacé). Ne l'efface jamais.
+/// Sets a fact aside (removed, not replaced). Never erases it.
 pub fn ecarter(j: &Journal, id: &str, motif: &str, acteur: &str) -> Result<(), String> {
     let evs = j.read_all().map_err(|e| e.to_string())?;
     let state = Facts::from_events(&evs);
@@ -532,7 +532,7 @@ pub fn ecarter(j: &Journal, id: &str, motif: &str, acteur: &str) -> Result<(), S
     Ok(())
 }
 
-/// Endort un fait (hors wake, sans l'effacer).
+/// Puts a fact to sleep (out of wake, without erasing it).
 pub fn dormir(j: &Journal, id: &str, acteur: &str) -> Result<(), String> {
     let evs = j.read_all().map_err(|e| e.to_string())?;
     let state = Facts::from_events(&evs);
@@ -543,7 +543,7 @@ pub fn dormir(j: &Journal, id: &str, acteur: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Ajoute une preuve (élève le niveau de preuve ; datée par l'événement).
+/// Adds a proof (raises the proof level; dated by the event).
 pub fn ajouter_preuve(j: &Journal, id: &str, preuve: Preuve, ref_source: &str, acteur: &str) -> Result<(), String> {
     let evs = j.read_all().map_err(|e| e.to_string())?;
     let state = Facts::from_events(&evs);
@@ -561,7 +561,7 @@ pub fn ajouter_preuve(j: &Journal, id: &str, preuve: Preuve, ref_source: &str, a
     Ok(())
 }
 
-/// Lint des faits : anomalies à zéro.
+/// Facts lint: zero anomalies.
 pub fn lint(facts: &Facts) -> Vec<String> {
     let mut out = Vec::new();
     out.extend(facts.problems.iter().cloned());
@@ -757,7 +757,7 @@ mod tests {
     fn lint_detects_orphan_link() {
         let j = tmp_journal("lint");
         let (id1, _) = create(&j, &nf("demo", "Un fait.")).unwrap();
-        // événement forgé : supplante vers un remplaçant inexistant
+        // forged event: supplants towards a non-existent replacement
         j.add("fait_supplante", "A-2", Some(&id1), Some("demo"), None, json!({"par": "F-ZZZZZZZZ", "le": "2026-12-22"})).unwrap();
         let st = Facts::from_events(&j.read_all().unwrap());
         let l = lint(&st);

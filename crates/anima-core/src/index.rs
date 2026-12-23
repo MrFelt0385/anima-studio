@@ -1,5 +1,5 @@
-//! Index jetable : SQLite + FTS5, reconstruit depuis le journal à tout moment.
-//! Aucune écriture ici ne touche le journal : `rebuild` refait tout depuis les faits.
+//! Disposable index: SQLite + FTS5, rebuilt from the journal at any time.
+//! No write here touches the journal: `rebuild` redoes everything from the facts.
 
 use crate::facts::Facts;
 use rusqlite::{params, Connection};
@@ -9,7 +9,7 @@ pub fn index_path(home: &Path) -> PathBuf {
     home.join("index.sqlite")
 }
 
-/// Reconstruit l'index (le supprime puis le recrée).
+/// Rebuilds the index (deletes it then recreates it).
 pub fn rebuild(home: &Path, facts: &Facts) -> Result<usize, String> {
     let path = index_path(home);
     for suffix in ["", "-wal", "-shm"] {
@@ -45,7 +45,7 @@ pub fn rebuild(home: &Path, facts: &Facts) -> Result<usize, String> {
     Ok(n)
 }
 
-/// 4-grammes de caractères d'un mot (un mot de moins de 4 lettres n'en a aucun).
+/// 4-grams of characters of a word (a word of fewer than 4 letters has none).
 fn ngrammes_mot(w: &str) -> Vec<String> {
     let c: Vec<char> = w.chars().collect();
     if c.len() < 4 {
@@ -54,8 +54,8 @@ fn ngrammes_mot(w: &str) -> Vec<String> {
     (0..=c.len() - 4).map(|i| c[i..i + 4].iter().collect()).collect()
 }
 
-/// Texte indexé « combo » : chaque mot + ses 4-grammes (stemming sans langue :
-/// « décision » et « décisions » partagent dec i/ecis/cisi/isio/sion).
+/// "combo" indexed text: each word + its 4-grams (language-free stemming:
+/// "décision" and "décisions" share dec i/ecis/cisi/isio/sion).
 pub fn texte_indexable(texte: &str) -> String {
     let mut out: Vec<String> = Vec::new();
     for w in texte
@@ -69,7 +69,7 @@ pub fn texte_indexable(texte: &str) -> String {
     out.join(" ")
 }
 
-/// Expression FTS5 à partir d'une requête libre : mots (≥ 2 lettres) et leurs 4-grammes, joints par OR.
+/// FTS5 expression from a free query: words (≥ 2 letters) and their 4-grams, joined by OR.
 pub fn requete_fts(q: &str) -> String {
     let mut vus = std::collections::HashSet::new();
     let mut terms: Vec<String> = Vec::new();
@@ -87,7 +87,7 @@ pub fn requete_fts(q: &str) -> String {
     terms.join(" OR ")
 }
 
-/// Recherche plein texte : (id, sujet, preuve, texte) triés par pertinence BM25.
+/// Full-text search: (id, sujet, preuve, texte) sorted by BM25 relevance.
 pub fn search(home: &Path, q: &str, limit: usize) -> Result<Vec<(String, String, String, String)>, String> {
     let path = index_path(home);
     if !path.exists() {
@@ -157,7 +157,7 @@ mod tests {
         assert_eq!(r2.len(), 1);
         assert!(r2[0].3.contains("Bastia"));
         assert!(search(&home, "zzzzzz", 5).unwrap().is_empty());
-        // 4-grammes : une forme fléchie retrouve le fait (« décisions » → « décision »)
+        // 4-grams: an inflected form finds the fact ("décisions" → "décision")
         let mut c = NewFact::default();
         c.sujet = "demo".into();
         c.texte = "La décision du conseil est prise.".into();

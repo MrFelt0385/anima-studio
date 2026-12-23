@@ -1,6 +1,6 @@
 //! `anima-bench lme <longmemeval_s_cleaned.json> [--ngram] [--limit N] [--ks 1,3,6,9,18]`
 //!
-//! Étale l'étage 0 de LongMemEval_S : BM25 lignes → sessions (recall@k), sans LLM ni clé.
+//! Runs tier 0 of LongMemEval_S: BM25 lines → sessions (recall@k), no LLM and no key.
 
 use std::path::Path;
 

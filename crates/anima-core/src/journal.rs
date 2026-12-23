@@ -1,8 +1,8 @@
-//! Journal d'événements append-only : une ligne JSON par événement, chaînée par hachage.
+//! Append-only event journal: one JSON line per event, hash-chained.
 //!
-//! Ligne : `{"ref":"E-…","seq":1,"ts":"2026-12-22T…+01:00","kind":"fait_cree","acteur":"A-2",
+//! Line: `{"ref":"E-…","seq":1,"ts":"2026-12-22T…+01:00","kind":"fait_cree","acteur":"A-2",
 //!          "objet":"F-…","source":{…},"sujet":"bf3-app","payload":{…},"prev":"","hash":"…"}`
-//! `hash` = SHA-256 du JSON canonique (clés triées) des champs sans `hash`.
+//! `hash` = SHA-256 of the canonical JSON (sorted keys) of the fields without `hash`.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use crate::refs;
 use crate::RefKind;
 
-/// Genres d'événements connus (cahier §6).
+/// Known event kinds (notebook §6).
 pub const KINDS: &[&str] = &[
     "sujet_cree", "sujet_maj", "fait_cree", "fait_supplante", "fait_ecarte", "fait_dormant",
     "decision", "correction", "echec", "observation_session", "validation", "alias", "archivage",
@@ -44,7 +44,7 @@ pub struct Event {
     pub hash: String,
 }
 
-/// SHA-256 hexadécimal du JSON canonique de l'événement, sans `hash`.
+/// Hexadecimal SHA-256 of the event's canonical JSON, without `hash`.
 pub fn compute_hash(ev: &Event) -> String {
     let body = json!({
         "ref": ev.ref_,
@@ -103,7 +103,7 @@ impl Journal {
         Ok(out)
     }
 
-    /// Ajoute un événement à la fin du journal et retourne l'événement écrit.
+    /// Appends an event to the end of the journal and returns the written event.
     pub fn add(
         &self,
         kind: &str,
@@ -145,7 +145,7 @@ impl Journal {
         Ok(ev)
     }
 
-    /// Vérifie la chaîne : seq continue (1, 2, …), `prev` = hash précédent, hash recalculé, refs uniques.
+    /// Verifies the chain: continuous seq (1, 2, …), `prev` = previous hash, recomputed hash, unique refs.
     pub fn verify(&self) -> Result<usize, String> {
         let evs = self.read_all().map_err(|e| e.to_string())?;
         let mut prev = String::new();
@@ -171,7 +171,7 @@ impl Journal {
     }
 }
 
-/// Fiche d'une référence : l'événement lui-même ou les événements qui la désignent (`objet`).
+/// Dossier of a reference: the event itself or the events pointing to it (`objet`).
 pub fn fiche(evs: &[Event], target: &str) -> Option<String> {
     let own = evs.iter().find(|e| e.ref_ == target);
     let related: Vec<&Event> = evs.iter().filter(|e| e.objet.as_deref() == Some(target)).collect();
@@ -253,7 +253,7 @@ mod tests {
         j.add("fait_cree", "A-2", None, None, None, json!({})).unwrap();
         let content = fs::read_to_string(&j.path).unwrap();
         let lines: Vec<&str> = content.lines().collect();
-        // Retire la ligne du milieu : le `prev` suivant ne correspond plus.
+        // Remove the middle line: the next `prev` no longer matches.
         fs::write(&j.path, format!("{}\n{}\n", lines[0], lines[2])).unwrap();
         assert!(j.verify().is_err());
     }

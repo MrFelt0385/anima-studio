@@ -1,14 +1,14 @@
-//! Projection Markdown du vault (lecture seule côté originaux).
+//! Markdown projection of the vault (read-only on the originals).
 //!
-//! La projection écrit UNIQUEMENT dans un dossier dédié (`<racine>/Faits`, `<racine>/Sujets`,
-//! `Projection — MOC.md`) : jamais dans les notes humaines du vault. L'original reste intact (R1).
+//! The projection writes ONLY into a dedicated folder (`<root>/Faits`, `<root>/Sujets`,
+//! `Projection — MOC.md`): never into the vault's human notes. The original stays intact (R1).
 
 use crate::facts::{Facts, Statut};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use std::path::Path;
 
-/// Slug sans accents (premiers mots, minuscules, tirets).
+/// Slug without accents (first words, lowercase, hyphens).
 pub fn slug(texte: &str, max_mots: usize) -> String {
     let mut out = String::new();
     let mut mots = 0usize;
@@ -81,7 +81,7 @@ pub fn md_fait(f: &crate::facts::Fact) -> String {
     s
 }
 
-/// Markdown d'un sujet : vivants, historique.
+/// Markdown of a topic: living facts, history.
 pub fn md_sujet(st: &Facts, sujet: &str) -> String {
     let mut s = format!("# {sujet}\n\n");
     if let Some(f) = crate::facts::fiche_sujet(st, sujet) {
@@ -90,7 +90,7 @@ pub fn md_sujet(st: &Facts, sujet: &str) -> String {
     s
 }
 
-/// MOC de la projection : liens vers les sujets.
+/// Projection MOC: links to the topics.
 pub fn md_moc(st: &Facts) -> String {
     let mut sujets: BTreeSet<&str> = BTreeSet::new();
     for f in &st.facts {
@@ -108,7 +108,7 @@ fn sujets_de(st: &Facts, sujet: &str) -> String {
     format!("— {f} fait(s) vivant(s)")
 }
 
-/// Écrit la projection : Faits/<id>.md, Sujets/<slug>.md, MOC. Ne touche jamais aux originaux.
+/// Writes the projection: Faits/<id>.md, Sujets/<slug>.md, MOC. Never touches the originals.
 pub fn projeter(st: &Facts, racine: &Path) -> Result<usize, String> {
     let faits_dir = racine.join("Faits");
     let sujets_dir = racine.join("Sujets");
@@ -133,7 +133,7 @@ pub fn projeter(st: &Facts, racine: &Path) -> Result<usize, String> {
     Ok(n)
 }
 
-/// Empreinte SHA-256 d'un fichier (pour vérifier que l'original n'a pas bougé).
+/// SHA-256 fingerprint of a file (to check the original has not moved).
 pub fn sha_fichier(p: &Path) -> String {
     let b = std::fs::read(p).unwrap_or_default();
     let mut h = Sha256::new();
@@ -141,7 +141,7 @@ pub fn sha_fichier(p: &Path) -> String {
     hex(&h.finalize())
 }
 
-/// Empreinte d'un dossier (chemins triés + contenus).
+/// Fingerprint of a folder (sorted paths + contents).
 pub fn sha_dossier(dir: &Path) -> String {
     let mut noms: Vec<String> = std::fs::read_dir(dir)
         .map(|it| {
@@ -227,7 +227,7 @@ mod tests {
         n2.remplace = id1.clone();
         create(&j, &n2).unwrap();
 
-        // un fichier « original » à côté, qui ne doit pas bouger
+        // an "original" file next to it, which must not move
         let orig = dir.join("original.md");
         std::fs::write(&orig, "contenu humain intact\n").unwrap();
         let before = sha_fichier(&orig);

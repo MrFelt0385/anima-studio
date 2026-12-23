@@ -1,4 +1,4 @@
-//! Dossier de données : `~/.anima/` (ou `ANIMA_HOME`).
+//! Data folder: `~/.anima/` (or `ANIMA_HOME`).
 
 use std::path::PathBuf;
 
@@ -12,7 +12,7 @@ pub fn anima_home() -> PathBuf {
     PathBuf::from(home).join(".anima")
 }
 
-/// Crée le dossier de données s'il n'existe pas.
+/// Creates the data folder if it doesn't exist.
 pub fn ensure_home(home: &std::path::Path) -> std::io::Result<()> {
     std::fs::create_dir_all(home)
 }

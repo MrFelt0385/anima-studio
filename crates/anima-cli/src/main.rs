@@ -46,7 +46,7 @@ fn has_flag(args: &[String], name: &str) -> bool {
     args.iter().any(|a| a == name)
 }
 
-/// Arguments positionnels : ignore les `--flag valeur` listés et les `--flag` booléens.
+/// Positional arguments: skips the listed `--flag value` pairs and boolean `--flag`s.
 fn positionals(args: &[String], avec_valeur: &[&str]) -> Vec<String> {
     let mut out = Vec::new();
     let mut i = 0;
@@ -376,7 +376,7 @@ fn wake_cmd(args: &[String]) {
 }
 
 
-/// Photographie JSON complète (lecture seule) — sert à l'app Studio et aux essais visuels.
+/// Full JSON snapshot (read-only) — used by the Studio app and visual tests.
 fn snapshot_cmd(args: &[String]) {
     let h = home::anima_home();
     let (_, st) = etat(&h);
@@ -1085,7 +1085,7 @@ fn main() {
     }
 }
 
-/// Façade JSON du plugin anima-memory (parité avec l'ex-memory_logic.py) :
+/// JSON facade of the anima-memory plugin (parity with the former memory_logic.py):
 /// decisions, constellation, usage, match, echeances, capture, supersede.
 fn plugin_cmd(args: &[String]) {
     let sous = args.first().cloned().unwrap_or_default();

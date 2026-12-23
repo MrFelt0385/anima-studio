@@ -1,7 +1,7 @@
-//! Capture : router une phrase vers son sujet et en extraire les assertions durables.
+//! Capture: route a sentence to its topic and extract its durable assertions.
 //!
-//! Portage zéro-LLM de `route_capture` et `extract_assertions` (plugin anima-memory).
-//! Précision d'abord : rien pour les questions, demandes, hypothèses, secrets.
+//! Zero-LLM port of `route_capture` and `extract_assertions` (anima-memory plugin).
+//! Precision first: nothing for questions, requests, hypotheses, secrets.
 
 use crate::sujets::Sujet;
 use regex::Regex;
@@ -36,7 +36,7 @@ fn est_stop(w: &str) -> bool {
     stop().contains(&w)
 }
 
-/// Mots d'un texte : minuscules alphanumériques, longueur ≥ 4, hors mots vides.
+/// Words of a text: lowercase alphanumerics, length ≥ 4, excluding stop words.
 pub fn mots(text: &str) -> Vec<String> {
     text.to_lowercase()
         .split(|c: char| !c.is_alphanumeric())
@@ -45,7 +45,7 @@ pub fn mots(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// Route une phrase vers le sujet : titre/slug cité l'emporte, sinon score lexical (seuil).
+/// Routes a sentence to the topic: a quoted title/slug wins, otherwise lexical score (threshold).
 pub fn route_capture(sujets: &[Sujet], texte: &str, seuil: f64) -> (String, String) {
     let ws: std::collections::HashSet<String> = mots(texte).into_iter().collect();
     let mut best: Option<&Sujet> = None;
@@ -69,7 +69,7 @@ pub fn route_capture(sujets: &[Sujet], texte: &str, seuil: f64) -> (String, Stri
     if let Some(s) = best {
         return (s.topic.clone(), "titre".to_string());
     }
-    // lexical : sur le titre + cible + prochain pas
+    // lexical: on title + target + next step
     let mut scores: Vec<(usize, &Sujet)> = Vec::new();
     for s in sujets {
         let plein = format!("{} {} {}", s.title, s.cible, s.prochain_pas).to_lowercase();
@@ -114,7 +114,7 @@ fn rx(pattern: &str) -> Regex {
     Regex::new(pattern).unwrap()
 }
 
-/// Découpe en phrases (après `. ! ?` suivi d'un espace, ou sur les retours ligne).
+/// Splits into sentences (after `. ! ?` followed by a space, or on line breaks).
 fn phrases(text: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut cur = String::new();
@@ -160,7 +160,7 @@ fn majuscule(s: &str) -> String {
     }
 }
 
-/// Assertions durables d'un texte humain, sans LLM (≤ max_n, précision d'abord).
+/// Durable assertions of a human text, without LLM (≤ max_n, precision first).
 pub fn extract_assertions(text: &str, max_n: usize) -> Vec<Assertion> {
     let lead = rx(r"^\s*(?:[-*•>]+|\d+[.)])\s+");
     let interro_start = rx(r"(?i)^(?:est-ce|quand|comment|pourquoi|o[ùu]|quel|quelle|quels|quelles|qui|tu\s+|peux-tu|pourrais-tu)\b");

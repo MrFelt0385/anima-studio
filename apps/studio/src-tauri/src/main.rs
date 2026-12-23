@@ -10,7 +10,7 @@ fn vault() -> PathBuf {
         .unwrap_or_else(|_| PathBuf::from("/Volumes/Stockage/Obsidian/vault/Hermes/Memory"))
 }
 
-/// Photographie complète en lecture seule : journal, faits, sujets du vault, acteurs, wake.
+/// Full read-only snapshot: journal, facts, vault topics, actors, wake.
 fn snapshot_value() -> Value {
     let t0 = std::time::Instant::now();
     let h = home::anima_home();
@@ -41,7 +41,7 @@ fn snapshot_value() -> Value {
 }
 
 
-/// Résultat d'une écriture : message + photographie fraîche (l'UI se redessine d'un bloc).
+/// Result of a write: message + fresh snapshot (the UI redraws in one go).
 fn apres_ecriture(r: Result<(), String>, ok_msg: String) -> Value {
     match r {
         Ok(()) => json!({ "ok": true, "message": ok_msg, "snapshot": snapshot_value() }),
@@ -126,7 +126,7 @@ fn main() {
 mod tests {
     use super::*;
 
-    /// Les écritures de l'app passent par l'arbitre et le journal chaîné — essayées sur une copie.
+    /// The app's writes go through the arbiter and the chained journal — exercised on a copy.
     #[test]
     fn ecritures_sur_home_temporaire() {
         let dir = std::env::temp_dir().join(format!("anima-studio-test-{}", std::process::id()));
@@ -148,7 +148,7 @@ mod tests {
         let v = ecarter_fait(id.clone(), "essai".into());
         assert_eq!(v["ok"], true, "écarter : {v}");
 
-        // dormir ne s'applique qu'à un fait vive : second fait dédié
+        // dormir only applies to a live fact: dedicated second fact
         let v2 = creer_fait("studio-test".into(), "Second fait de test, voué au sommeil.".into(), "rapporte".into(), "".into());
         assert_eq!(v2["ok"], true, "création 2 : {v2}");
         let id2 = v2["message"].as_str().unwrap().split_whitespace().nth(1).unwrap().to_string();

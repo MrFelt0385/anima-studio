@@ -1,5 +1,5 @@
-//! Sessions (notes `1-Court/Journal/Sessions/S-*.md`) : lecture seule.
-//! Une session = `id`, `date`, `sujets[]`, `status` (brut, consolide…).
+//! Sessions (notes `1-Court/Journal/Sessions/S-*.md`): read-only.
+//! A session = `id`, `date`, `sujets[]`, `status` (brut, consolidated…).
 
 use serde::{Deserialize, Serialize};
 use std::path::Path;

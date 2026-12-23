@@ -1,7 +1,7 @@
-//! Note de session (observations) : écrite de façon déterministe depuis l'état de session.
+//! Session note (observations): written deterministically from the session state.
 //!
-//! Portage de `observation_session` (plugin anima-memory) : ≤ 12 lignes hors frontmatter,
-//! ≤ 1 500 caractères, idempotente (même fichier `S-<date>-<6 clé>.md` pour la session).
+//! Port of `observation_session` (anima-memory plugin): ≤ 12 lines outside frontmatter,
+//! ≤ 1,500 characters, idempotent (same `S-<date>-<6 key>.md` file for the session).
 
 use crate::facts::{Facts, Statut};
 use crate::sujets::Sujet;
@@ -157,7 +157,7 @@ pub fn observation_session(
     };
 
     let mut texte = build(&obs, &tache, &reprise);
-    // Contraintes dures : ≤ 12 lignes hors frontmatter, ≤ 1 500 caractères.
+    // Hard constraints: ≤ 12 lines outside frontmatter, ≤ 1,500 characters.
     let corps = texte.splitn(3, "---\n").nth(2).unwrap_or("").to_string();
     if corps.lines().count() > 12 {
         obs.truncate(9);
@@ -195,7 +195,7 @@ pub fn observation_session(
     })
 }
 
-/// État léger par session (fichier `session_state.json` dans `~/.anima`).
+/// Lightweight per-session state (file `session_state.json` in `~/.anima`).
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct EtatsSession {
     #[serde(default)]

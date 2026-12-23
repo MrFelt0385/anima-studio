@@ -1,5 +1,5 @@
-//! Paquet de réveil LIGHT = THEME + LEVIER + VOIX (ablation du 22/12/2026).
-//! Budget ≤ 450 tokens (chars/4), chaque fait servi porte sa référence, jamais de fait supplanté.
+//! LIGHT wake packet = THEME + LEVIER + VOIX (ablation of 22/12/2026).
+//! Budget ≤ 450 tokens (chars/4); every served fact carries its reference, never a supplanted fact.
 
 use crate::facts::{Facts, Statut};
 use std::collections::BTreeMap;
@@ -10,7 +10,7 @@ pub fn est_tokens(s: &str) -> usize {
     std::cmp::max(1, s.chars().count() / CHARS_PAR_TOKEN)
 }
 
-/// Paliers de plafond (F13).
+/// Ceiling tiers (F13).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Palier {
     S,
@@ -18,7 +18,7 @@ pub enum Palier {
     L,
 }
 
-/// Juge déterministe v2 (Q13) : usage réel + complexité-fragilité, jamais le volume.
+/// Deterministic judge v2 (Q13): real usage + fragility-complexity, never volume.
 pub fn juge(usage_reel: u8, complexite_fragilite: u8) -> Palier {
     let score = usage_reel.saturating_add(complexite_fragilite);
     if score >= 4 {
@@ -30,7 +30,7 @@ pub fn juge(usage_reel: u8, complexite_fragilite: u8) -> Palier {
     }
 }
 
-/// Budget de wake du palier : S 450 · M 550 · L 700 tokens.
+/// Wake budget per tier: S 450 · M 550 · L 700 tokens.
 pub fn budget_de(p: Palier) -> usize {
     match p {
         Palier::S => 450,
@@ -63,14 +63,14 @@ fn coupe(s: &str, max: usize) -> String {
     format!("{}…", t.trim_end())
 }
 
-/// Compose le wake depuis les faits vivants.
+/// Composes the wake from live facts.
 pub fn build(st: &Facts, today: &str, budget: usize, identite: Option<&str>) -> Wake {
     build_sujets(st, &[], today, budget, identite)
 }
 
-/// Variante avec les sujets du vault (cible, prochain pas) : THEME les affiche en priorité.
+/// Variant with the vault topics (target, next step): THEME displays them first.
 pub fn build_sujets(st: &Facts, sujets_vault: &[crate::sujets::Sujet], today: &str, budget: usize, identite: Option<&str>) -> Wake {
-    // Sujets : uniquement les faits vivants, groupés, triés par date la plus récente.
+    // Topics: live facts only, grouped, sorted by most recent date.
     let mut par_sujet: BTreeMap<String, Vec<&crate::facts::Fact>> = BTreeMap::new();
     for f in st.facts.iter().filter(|f| f.statut == Statut::Vive) {
         par_sujet.entry(f.sujet.clone()).or_default().push(f);
@@ -85,13 +85,13 @@ pub fn build_sujets(st: &Facts, sujets_vault: &[crate::sujets::Sujet], today: &s
         (db, b.1.len()).cmp(&(da, a.1.len()))
     });
 
-    // Les faits les plus récents, tous sujets confondus (VOIX FINE).
+    // Most recent facts, all topics mixed (VOIX FINE).
     let mut recents: Vec<&crate::facts::Fact> = st.facts.iter().filter(|f| f.statut == Statut::Vive).collect();
     recents.sort_by(|a, b| (b.valide_du.as_str(), b.id.as_str()).cmp(&(a.valide_du.as_str(), a.id.as_str())));
 
-    let mut cap: usize = 150; // coupe par ligne de sujet
+    let mut cap: usize = 150; // per-topic-line truncation
     let mut voix_n: usize = 4;
-    let mut ancres_n: usize = 2; // faits récents servis en texte intégral
+    let mut ancres_n: usize = 2; // recent facts served in full text
     let mut sujet_n: usize = if groupes.is_empty() { sujets_vault.len() } else { groupes.len() };
     loop {
         let mut lines: Vec<String> = Vec::new();
@@ -109,8 +109,8 @@ pub fn build_sujets(st: &Facts, sujets_vault: &[crate::sujets::Sujet], today: &s
                 .filter(|s| !matches!(s.status.as_str(), "archive" | "archivé" | "archived"))
                 .collect();
             sv.sort_by(|a, b| b.last_touch.cmp(&a.last_touch));
-            // Hiérarchie explicite : un sujet cité dans les `sous_cibles` d'un autre lui est
-            // rattaché (ligne ↳, sans sa cible) au lieu d'être listé à plat.
+            // Explicit hierarchy: a topic cited in another's `sous_cibles` is
+            // attached to it (↳ line, without its target) instead of being listed flat.
             let attache = |s: &crate::sujets::Sujet| -> bool {
                 sv.iter().any(|p| p.topic != s.topic && p.sous_cibles.iter().any(|c| c == &s.topic))
             };
@@ -209,8 +209,8 @@ pub fn build_sujets(st: &Facts, sujets_vault: &[crate::sujets::Sujet], today: &s
                 .collect();
             return Wake { text, tokens, refs };
         }
-        // Rétreint : la VOIX, puis le nombre de sujets (on préfère perdre un sujet entier
-        // plutôt que de couper le texte de tous), puis la coupe, puis les ANCRES.
+        // Shrink: VOIX first, then the number of topics (we prefer dropping a whole topic
+        // rather than truncating everyone's text), then the truncation, then ANCRES.
         if voix_n > 1 {
             voix_n -= 1;
         } else if sujet_n > 2 {
@@ -220,7 +220,7 @@ pub fn build_sujets(st: &Facts, sujets_vault: &[crate::sujets::Sujet], today: &s
         } else if ancres_n > 0 {
             ancres_n -= 1;
         } else {
-            // dernier recours : coupe nette au budget, la dernière ligne tronquée porte déjà sa réf.
+            // last resort: hard cut at the budget, the truncated last line already carries its ref.
             let max_chars = budget * CHARS_PAR_TOKEN;
             let t: String = text.chars().take(max_chars.saturating_sub(1)).collect();
             let text2 = format!("{}…", t.trim_end());

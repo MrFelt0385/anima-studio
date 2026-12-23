@@ -1,7 +1,7 @@
-//! Mini-paquet du tour, micro-rappel et appariement de sujets.
+//! Turn mini packet, micro-recall and topic matching.
 //!
-//! Portage simplifié (zéro LLM) de `topic_mini_packet`, `micro_rappel` et
-//! `match_topics_gated` du plugin anima-memory.
+//! Simplified (zero-LLM) port of `topic_mini_packet`, `micro_rappel` and
+//! `match_topics_gated` from the anima-memory plugin.
 
 use crate::capture::mots;
 use crate::facts::{Facts, Statut};
@@ -26,12 +26,12 @@ fn coupe_phrase(s: &str, max: usize) -> String {
     }
 }
 
-/// Texte complet d'un sujet pour l'appariement.
+/// Full text of a topic for matching.
 fn plein(s: &Sujet) -> String {
     format!("{} {} {} {}", s.title, s.cible, s.intention, s.prochain_pas).to_lowercase()
 }
 
-/// Sujets appariés par IDF sur les mots d'un texte (descendant).
+/// Topics matched by IDF over the words of a text (descending).
 pub fn match_topics(sujets: &[Sujet], texte: &str, max_n: usize) -> Vec<(f64, String)> {
     let ws = mots(texte);
     if ws.is_empty() || sujets.is_empty() {
@@ -62,12 +62,12 @@ pub fn match_topics(sujets: &[Sujet], texte: &str, max_n: usize) -> Vec<(f64, St
     out
 }
 
-/// Sujets appariés au-dessus d'un seuil (équivalent du gating).
+/// Topics matched above a threshold (equivalent of the gating).
 pub fn match_topics_gated(sujets: &[Sujet], texte: &str, max_n: usize, seuil: f64) -> Vec<(f64, String)> {
     match_topics(sujets, texte, max_n).into_iter().filter(|(s, _)| *s >= seuil).collect()
 }
 
-/// Micro-rappel : date du jour, sujets les plus chauds (les plus récemment touchés), échues.
+/// Micro-recall: today's date, hottest topics (most recently touched), overdue ones.
 pub fn micro_rappel(sujets: &[Sujet], today: &str, max_n: usize) -> String {
     let mut chauds: Vec<&Sujet> = sujets.iter().filter(|s| !s.last_touch.is_empty()).collect();
     chauds.sort_by(|a, b| b.last_touch.cmp(&a.last_touch));
@@ -88,7 +88,7 @@ pub fn micro_rappel(sujets: &[Sujet], today: &str, max_n: usize) -> String {
     out
 }
 
-/// Lignes de journal d'une note (celles qui commencent par « - 20 »), section Observations exclue.
+/// Journal lines of a note (those starting with "- 20"), Observations section excluded.
 pub fn lignes_journal(body: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut dans_obs = false;
@@ -118,7 +118,7 @@ fn pertinence(ligne: &str, query: &str) -> f64 {
             sc += 1.0;
         }
     }
-    // racine de 6 lettres
+    // 6-letter root
     for w in ql.split(|c: char| !c.is_alphanumeric()).filter(|w| w.chars().count() >= 6) {
         if lm.contains(&w[..6.min(w.len())]) {
             sc += 0.5;
@@ -127,7 +127,7 @@ fn pertinence(ligne: &str, query: &str) -> f64 {
     sc
 }
 
-/// Mini-paquet du tour pour un sujet : en-tête, cible/intention, 2 lignes de journal, prochain pas.
+/// Turn mini packet for a topic: header, target/intention, 2 journal lines, next step.
 pub fn mini_paquet(sujets: &[Sujet], st: &Facts, topic: &str, query: &str, budget_tokens: usize) -> Option<String> {
     let s = sujets::get(sujets, topic)?;
     let maxc = (budget_tokens * 3).max(120);
@@ -140,10 +140,10 @@ pub fn mini_paquet(sujets: &[Sujet], st: &Facts, topic: &str, query: &str, budge
     if !s.intention.is_empty() {
         out.push_str(&format!("\nIntention : {}", coupe_phrase(&s.intention, 150)));
     }
-    // Faits vivants du sujet (les plus récents d'abord, 2 max)
+    // Live facts of the topic (most recent first, 2 max)
     let mut faits: Vec<&crate::facts::Fact> = st.facts.iter().filter(|f| f.sujet == topic && f.statut == Statut::Vive).collect();
     faits.sort_by(|a, b| b.valide_du.cmp(&a.valide_du));
-    // Lignes de journal : pertinentes si query, sinon dernière + la plus longue
+    // Journal lines: relevant if query, otherwise last + longest
     let mut choisis: Vec<usize> = Vec::new();
     if !journal.is_empty() {
         if !query.trim().is_empty() {

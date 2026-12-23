@@ -1,6 +1,6 @@
-//! Sources `R-` : suivre une référence jusqu'au message d'origine (state.db, lecture seule)
-//! et la boucle retour `verifier` (le paquet ne sait pas → le magasin répond, sinon l'absence
-//! est inscrite et datée).
+//! `R-` sources: follow a reference back to the original message (state.db, read-only)
+//! and the `verifier` feedback loop (the bundle doesn't know → the store answers, otherwise the absence
+//! is recorded and dated).
 
 use crate::capture::mots;
 use crate::sujets;
@@ -8,7 +8,7 @@ use rusqlite::{Connection, OpenFlags};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-/// Retrouve la base des messages de Hermes (argument, env, puis profils).
+/// Finds Hermes' message database (argument, env, then profiles).
 pub fn trouver_state_db(explicit: &str) -> Option<PathBuf> {
     if !explicit.is_empty() && Path::new(explicit).exists() {
         return Some(PathBuf::from(explicit));
@@ -30,7 +30,7 @@ pub fn trouver_state_db(explicit: &str) -> Option<PathBuf> {
     cands.into_iter().next()
 }
 
-/// Dernière référence `[s:…]` du journal d'une note (et son aiguille).
+/// Last `[s:…]` reference in a note's journal (and its needle).
 fn derniere_ref(body: &str) -> Option<String> {
     for l in body.lines().rev() {
         if let Some(i) = l.rfind("[s:") {
@@ -43,7 +43,7 @@ fn derniere_ref(body: &str) -> Option<String> {
     None
 }
 
-/// cmd_source : arg = « s:<session>/m:<id> » · « m:<id> » · « s:<session> » · ou un sujet.
+/// cmd_source: arg = « s:<session>/m:<id> » · « m:<id> » · « s:<session> » · or a topic.
 pub fn cmd_source(db: &Path, sujets_dir: &Path, arg: &str, needle: &str) -> Result<String, String> {
     let arg = arg.trim();
     if arg.is_empty() {
@@ -61,7 +61,7 @@ pub fn cmd_source(db: &Path, sujets_dir: &Path, arg: &str, needle: &str) -> Resu
             None => return Ok(format!("aucune référence pour « {arg} » (les lignes captées portent [s:…])")),
         }
     }
-    // parse « s:<sess>/m:<id> » ou « m:<id> »
+    // parse « s:<sess>/m:<id> » or « m:<id> »
     let mut sess = String::new();
     let mut mid: Option<i64> = None;
     if let Some(rest) = rref.strip_prefix("s:") {
@@ -123,7 +123,7 @@ fn format_row(r: &(i64, String, String, String, String)) -> String {
     )
 }
 
-/// verifier : le magasin répond à une question, ou inscrit une absence datée.
+/// verifier: the store answers a question, or records a dated absence.
 pub fn verifier(sujets_dir: &Path, question: &str, sujet: &str, date: &str) -> Result<String, String> {
     let sujets = sujets::charger_sujets(sujets_dir);
     let ql = question.trim().to_lowercase();
@@ -171,7 +171,7 @@ pub fn verifier(sujets_dir: &Path, question: &str, sujet: &str, date: &str) -> R
     }
     hits.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
     if hits.is_empty() {
-        // absence sur le sujet demandé, sinon le plus chaud (last_touch le plus récent)
+        // absence on the requested topic, otherwise the hottest one (most recent last_touch)
         let cible = if !sujet.trim().is_empty() {
             sujets::trouver_fichier(sujets_dir, sujet).and_then(|p| p.file_stem().map(|s| s.to_string_lossy().to_string()))
                 .or_else(|| sujets::get(&sujets, sujet).map(|s| s.topic.clone()))

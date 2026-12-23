@@ -1,9 +1,9 @@
-//! Bancs d'ANIMA Studio — étage 0 reproductible (sans LLM, sans clé) :
-//! LongMemEval_S, BM25 lignes → sessions (recall@k), option 4-grammes.
+//! ANIMA Studio benchmarks — reproducible tier 0 (no LLM, no key):
+//! LongMemEval_S, BM25 lines → sessions (recall@k), 4-gram option.
 //!
-//! Port fidèle du banc Python (`bench-publics/retrieval_eval.py` + `ngram_eval.py`) :
-//! mêmes stop-mots, même tokenisation (NFD → ASCII), même BM25 (k1=1.2, b=0.75,
-//! expansion des 5 premiers termes ajoutés), même top 30 lignes.
+//! Faithful port of the Python benchmark (`bench-publics/retrieval_eval.py` + `ngram_eval.py`):
+//! same stop words, same tokenization (NFD → ASCII), same BM25 (k1=1.2, b=0.75,
+//! expansion of the top 5 added terms), same top 30 lines.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
@@ -16,7 +16,7 @@ fn stop() -> &'static HashSet<&'static str> {
     S.get_or_init(|| STOP.split_whitespace().collect())
 }
 
-/// NFD → ASCII (approximation des accents latins courants ; le reste tombe, comme `encode("ascii","ignore")`).
+/// NFD → ASCII (approximation of common Latin accents; the rest is dropped, like `encode("ascii","ignore")`).
 pub fn fold_ascii(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {
@@ -41,7 +41,7 @@ pub fn fold_ascii(s: &str) -> String {
     out
 }
 
-/// Tokenisation du banc : [a-z0-9]+ après fold, hors stop-mots, longueur > 1.
+/// Benchmark tokenization: [a-z0-9]+ after fold, excluding stop words, length > 1.
 pub fn tok(s: &str) -> Vec<String> {
     let f = fold_ascii(s);
     let mut out = Vec::new();
@@ -66,8 +66,8 @@ fn flush(out: &mut Vec<String>, w: &str) {
     }
 }
 
-/// Variante 4-grammes (comme le banc Python) : mot + tranches de 4 caractères du mot pavé
-/// `^mot$` (les bords comptent : « ^dec », « ion$ »).
+/// 4-gram variant (like the Python benchmark): word + 4-character slices of the padded word
+/// `^word$` (edges count: "^dec", "ion$").
 pub fn tok_combo(s: &str) -> Vec<String> {
     let ws = tok(s);
     let mut out = Vec::with_capacity(ws.len() * 6);
@@ -83,7 +83,7 @@ pub fn tok_combo(s: &str) -> Vec<String> {
     out
 }
 
-/// BM25 (k1=1.2, b=0.75) sur des lignes tokenisées, expansion optionnelle (comme le banc Python).
+/// BM25 (k1=1.2, b=0.75) over tokenized lines, optional expansion (like the Python benchmark).
 pub fn bm25_idx(
     docs: &[HashMap<String, u32>],
     df: &HashMap<String, u32>,
@@ -146,7 +146,7 @@ fn dedup(v: Vec<String>) -> Vec<String> {
     v.into_iter().filter(|w| seen.insert(w.clone())).collect()
 }
 
-/// Une question : lignes du haystack (comme `prep_lme`), mapping ligne → session.
+/// One question: haystack lines (like `prep_lme`), line → session mapping.
 fn lines_of(q: &serde_json::Value) -> (Vec<String>, Vec<usize>, Vec<String>) {
     let sess_arr = q["haystack_sessions"].as_array().cloned().unwrap_or_default();
     let dates = q["haystack_dates"].as_array().cloned().unwrap_or_default();
@@ -171,8 +171,8 @@ fn lines_of(q: &serde_json::Value) -> (Vec<String>, Vec<usize>, Vec<String>) {
     (lines, ls, sids)
 }
 
-/// Étale le banc : recall@k (session) par type + global, pour la tokenisation choisie.
-/// Renvoie `(global: {k: f64}, par_type: {type: {k: f64}}, n)`.
+/// Runs the benchmark: recall@k (session) per type + overall, for the chosen tokenization.
+/// Returns `(global: {k: f64}, par_type: {type: {k: f64}}, n)`.
 pub fn run_lme(
     path: &Path,
     ngram: bool,
@@ -238,7 +238,7 @@ pub fn run_lme(
     for v in glob.values_mut() {
         *v /= nf;
     }
-    // dénominateur par type
+    // per-type denominator
     let mut counts: BTreeMap<String, f64> = BTreeMap::new();
     for q in arr.iter().take(max_n) {
         *counts.entry(q["question_type"].as_str().unwrap_or("?").to_string()).or_insert(0.0) += 1.0;

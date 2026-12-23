@@ -1,7 +1,7 @@
-//! L1 — arbitre avant écriture (contrôle séparé), L2 — références mortes, L3 — compteur.
+//! L1 — arbiter before writing (separate check), L2 — dead references, L3 — counter.
 //!
-//! Aucun fait n'entre sans passer par `soumettre` : si l'arbitre refuse, un événement `echec`
-//! est journalisé (motif + règle) — le refus est une réponse de première classe, comptée.
+//! No fact enters without going through `soumettre`: if the arbiter refuses, an `echec`
+//! event is journaled (reason + rule) — refusal is a first-class answer, and it is counted.
 
 use crate::facts::{self, date_ok, Facts, NewFact, Statut};
 use crate::journal::{Event, Journal};
@@ -36,7 +36,7 @@ fn nombres(s: &str) -> HashSet<String> {
         .collect()
 }
 
-/// Date citée invalide dans le texte (ex. 31/02/1990).
+/// Invalid quoted date in the text (e.g. 31/02/1990).
 pub fn date_invalide_dans(texte: &str) -> Option<String> {
     for raw in texte.split(|c: char| !(c.is_ascii_digit() || c == '/' || c == '-' || c == '.')) {
         let raw = raw.trim_matches(|c: char| c == '/' || c == '-' || c == '.');
@@ -56,8 +56,8 @@ pub fn date_invalide_dans(texte: &str) -> Option<String> {
     None
 }
 
-/// Cherche un fait vivant du même sujet, plus récent ou de même date, très proche en mots
-/// mais avec des nombres différents → contradiction probable.
+/// Looks for a living fact on the same topic, more recent or same date, very close in words
+/// but with different numbers → likely contradiction.
 pub fn contradiction(st: &Facts, sujet: &str, texte: &str, date: &str) -> Option<String> {
     let tc = tokens(texte);
     if tc.is_empty() {
@@ -65,7 +65,7 @@ pub fn contradiction(st: &Facts, sujet: &str, texte: &str, date: &str) -> Option
     }
     for f in st.facts.iter().filter(|f| f.sujet == sujet && f.statut == Statut::Vive) {
         if f.valide_du.as_str() < date {
-            continue; // fait plus ancien : ce n'est pas lui qui contredit
+            continue; // older fact: it is not the one contradicting
         }
         let tf = tokens(&f.texte);
         let inter = tc.intersection(&tf).count() as f64;
@@ -82,7 +82,7 @@ pub fn contradiction(st: &Facts, sujet: &str, texte: &str, date: &str) -> Option
     None
 }
 
-/// L'arbitre : décide si un fait candidat peut entrer dans le journal.
+/// The arbiter: decides whether a candidate fact may enter the journal.
 pub fn arbitrer(nf: &NewFact, st: &Facts, today: &str) -> Verdict {
     if nf.sujet.trim().is_empty() || nf.texte.trim().is_empty() {
         return Verdict::Refuse { regle: "champs_vides", raison: "sujet et texte obligatoires".into() };
@@ -142,11 +142,11 @@ pub fn arbitrer(nf: &NewFact, st: &Facts, today: &str) -> Verdict {
     Verdict::Accepte
 }
 
-/// Soumet un fait candidat : arbitre → écrit (fait_cree + éventuel fait_supplante) ou refuse (echec).
+/// Submits a candidate fact: arbitrate → write (fait_cree + possible fait_supplante) or refuse (echec).
 pub fn soumettre(j: &Journal, nf: &NewFact) -> Result<Issue, String> {
     let evs = j.read_all().map_err(|e| e.to_string())?;
     let st = Facts::from_events(&evs);
-    // Dédup : même sujet + texte normalisé → déjà présent
+    // Dedup: same topic + normalized text → already present
     for f in &st.facts {
         if f.sujet == nf.sujet.trim() && facts::norm(&f.texte) == facts::norm(&nf.texte) {
             return Ok(Issue::DejaPresent(f.id.clone()));
@@ -177,7 +177,7 @@ pub fn soumettre(j: &Journal, nf: &NewFact) -> Result<Issue, String> {
     }
 }
 
-/// L2 — références mortes : un fait qui pointe vers une cible disparue.
+/// L2 — dead references: a fact pointing to a vanished target.
 pub fn refs_mortes(st: &Facts) -> Vec<String> {
     let mut out = Vec::new();
     for f in &st.facts {
@@ -191,7 +191,7 @@ pub fn refs_mortes(st: &Facts) -> Vec<String> {
     out
 }
 
-/// L3 — compteur : candidats = écrits + refusés (+ écart, qui doit rester à zéro).
+/// L3 — counter: candidates = written + refused (+ gap, which must stay at zero).
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Compteur {
     pub candidats: usize,
@@ -300,7 +300,7 @@ mod tests {
         soumettre(&j, &nf("bf3", "Le cockpit Bf3 tourne sur le port 3001.")).unwrap();
         let r = soumettre(&j, &nf("bf3", "Le cockpit Bf3 tourne sur le port 3000.")).unwrap();
         assert!(matches!(&r, Issue::Refuse(m) if m.contains("contradiction_recente")), "{r:?}");
-        // 4 refus/écrits : 1 écrit + 1 refus
+        // refusals/writes: 1 write + 1 refusal
         let c = compteur(&j.read_all().unwrap());
         assert_eq!((c.ecrits, c.refuses, c.ecarts), (1, 1, 0));
     }
@@ -318,7 +318,7 @@ mod tests {
         let mut n2 = nf("demo", "Le déploiement est reporté au 22 janvier 2027.");
         n2.remplace = id.clone();
         soumettre(&j, &n2).unwrap();
-        // re-supplante l'ancien (déjà supplée) → cible_close
+        // re-supersedes the old one (already superseded) → cible_close
         let mut n3 = nf("demo", "Le déploiement est reporté au 25 janvier 2027.");
         n3.remplace = id;
         assert!(matches!(soumettre(&j, &n3).unwrap(), Issue::Refuse(m) if m.contains("cible_close")));
@@ -331,7 +331,7 @@ mod tests {
         let r = soumettre(&j, &nf("demo", "  le déploiement est fixé au 15 janvier 2027. ")).unwrap();
         assert!(matches!(r, Issue::DejaPresent(_)), "{r:?}");
         let evs = j.read_all().unwrap();
-        assert_eq!(evs.len(), 1); // pas d'événement echec
+        assert_eq!(evs.len(), 1); // no echec event
     }
 
     #[test]
@@ -341,7 +341,7 @@ mod tests {
             Issue::Cree(i) => i,
             _ => panic!(),
         };
-        // événement forgé : supplante vers une cible inconnue
+        // forged event: supersedes to an unknown target
         j.add("fait_supplante", "A-2", Some(&id), Some("demo"), None, json!({"par": "F-ZZZZZZZZ", "le": "2026-12-22"})).unwrap();
         let st = Facts::from_events(&j.read_all().unwrap());
         let m = refs_mortes(&st);

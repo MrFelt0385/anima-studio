@@ -1,11 +1,11 @@
-//! Références immuables : `TYPE-XXXXXXXX`, 8 caractères en base32 Crockford
-//! (0–9, A–Z sans I, L, O, U), tirés au hasard, jamais dérivés du contenu ni de la date.
+//! Immutable references: `TYPE-XXXXXXXX`, 8 Crockford base32 characters
+//! (0–9, A–Z without I, L, O, U), drawn at random, never derived from content or date.
 
 use crate::RefKind;
 use std::fs::File;
 use std::io::Read;
 
-/// Alphabet Crockford : pas de I, L, O, U.
+/// Crockford alphabet: no I, L, O, U.
 pub const ALPHABET: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
 fn random_bytes(n: usize) -> Vec<u8> {
@@ -16,7 +16,7 @@ fn random_bytes(n: usize) -> Vec<u8> {
     buf
 }
 
-/// Tire une référence `TYPE-XXXXXXXX` (8 caractères Crockford aléatoires).
+/// Draws a reference `TYPE-XXXXXXXX` (8 random Crockford characters).
 pub fn gen_ref(kind: RefKind) -> String {
     let b = random_bytes(8);
     let mut s = String::with_capacity(10);
@@ -28,8 +28,8 @@ pub fn gen_ref(kind: RefKind) -> String {
     s
 }
 
-/// Vérifie la forme `TYPE-XXXXXXXX` (8 caractères Crockford).
-/// Accepte aussi les identifiants historiques `F-` hexadécimaux (compatibilité).
+/// Checks the `TYPE-XXXXXXXX` shape (8 Crockford characters).
+/// Also accepts legacy hex `F-` identifiers (compatibility).
 pub fn is_valid_ref(r: &str) -> bool {
     let bytes = r.as_bytes();
     if bytes.len() != 10 || bytes[1] != b'-' {

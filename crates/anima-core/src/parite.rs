@@ -1,6 +1,6 @@
-//! Parité du plugin anima-memory : dernières fonctions « mémoire » portées en Rust
-//! (ex `memory_logic.py`) — coupe à la phrase, décisions explicites, émotion/saillance,
-//! constellation (ancres), utilité d'un sujet, ciblage de supplantation.
+//! Parity for the anima-memory plugin: last "memory" functions ported to Rust
+//! (ex `memory_logic.py`) — cut at the sentence, explicit decisions, emotion/salience,
+//! constellation (anchors), topic usefulness, supersede targeting.
 
 use crate::capture::mots;
 use crate::sujets::{self, Note, Sujet};
@@ -11,8 +11,8 @@ use std::path::Path;
 
 const PHRASE_SEPS: [&str; 5] = [". ", " ; ", "; ", " · ", ", "];
 
-/// Coupe à la dernière fin de phrase ou de clause avant `max` caractères —
-/// jamais en plein mot. (Portage exact de `_coupe_phrase`.)
+/// Cuts at the last end of sentence or clause before `max` characters —
+/// never mid-word. (Exact port of `_coupe_phrase`.)
 pub fn coupe_phrase(s: &str, max: usize) -> String {
     let s = s.trim();
     let chars: Vec<char> = s.chars().collect();
@@ -45,7 +45,7 @@ pub fn coupe_phrase(s: &str, max: usize) -> String {
     format!("{}…", head.trim_end())
 }
 
-/// Marqueurs de décision explicites en début de ligne (« Décision : … »).
+/// Explicit decision markers at the start of a line (e.g. « Décision : … »).
 pub fn decision_lines(text: &str, max_n: usize) -> Vec<String> {
     let re = Regex::new(
         r"(?im)^\s*(?:[-*\u{2022}]\s*)?(?:\*\*)?(?:d[ée]cision|d[ée]cid[ée]|ent[ée]rin[ée]|retenu)(?:\*\*)?\s*[:\u{2014}\u{2013}-]\s*(.+)$",
@@ -71,7 +71,7 @@ pub fn decision_lines(text: &str, max_n: usize) -> Vec<String> {
     out
 }
 
-// --- emotions (heuristique, aucun modèle) ---------------------------------
+// --- emotions (heuristic, no model) ---------------------------------------
 
 const EMO_POS: &[&str] = &[
     "merci", "parfait", "super", "bien", "réussi", "reussie", "gagné", "gagne", "validé", "valide",
@@ -126,7 +126,7 @@ fn compte(ws: &HashSet<String>, liste: &[&str]) -> usize {
     liste.iter().filter(|w| ws.contains(**w)).count()
 }
 
-/// Vecteur émotion synthétique d'une ligne (valence, éveil, enjeu, surprise, saillance).
+/// Synthetic emotion vector of a line (valence, arousal, stake, surprise, salience).
 pub fn emotion_label(text: &str) -> Emotion {
     let t = text.to_lowercase();
     let ws = mots_emo(&t);
@@ -161,7 +161,7 @@ pub fn emotion_label(text: &str) -> Emotion {
     Emotion { valence, eveil, enjeu, surprise, saillance }
 }
 
-// --- constellation (ancres) ------------------------------------------------
+// --- constellation (anchors) -----------------------------------------------
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Conste {
@@ -186,8 +186,8 @@ fn liste_meta(meta: &[(String, String)], cle: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// Complexe constellé : une ancre du sujet (≥ 4 lettres) présente dans le texte active
-/// le sujet ; on remonte la ligne de journal la plus « chargée » (saillance).
+/// Constellated complex: an anchor of the topic (≥ 4 letters) present in the text activates
+/// the topic; we pull up the most "charged" journal line (salience).
 pub fn constellation(dir: &Path, texte: &str) -> Vec<Conste> {
     let tl = texte.to_lowercase();
     if tl.trim().chars().count() < 4 {
@@ -231,14 +231,14 @@ pub fn constellation(dir: &Path, texte: &str) -> Vec<Conste> {
     out
 }
 
-// --- utilité d'un sujet ----------------------------------------------------
+// --- topic usefulness ------------------------------------------------------
 
 fn titre_sujet(s: &Sujet) -> String {
     s.title.clone()
 }
 
-/// La réponse s'appuie-t-elle visiblement sur le sujet ? (≥ 2 mots significatifs communs
-/// avec le titre, le prochain pas et les 2 dernières lignes de journal.)
+/// Does the answer visibly draw on the topic? (≥ 2 significant words in common
+/// with the title, the next step and the last 2 journal lines.)
 pub fn response_uses_topic(dir: &Path, slug: &str, reponse: &str) -> bool {
     let ws: HashSet<String> = mots(reponse).into_iter().collect();
     if ws.is_empty() {
@@ -263,7 +263,7 @@ pub fn response_uses_topic(dir: &Path, slug: &str, reponse: &str) -> bool {
     ws.intersection(&tw).count() >= 2
 }
 
-// --- supplantation ---------------------------------------------------------
+// --- supersession ----------------------------------------------------------
 
 fn fold(s: &str) -> String {
     let s = s.replace('œ', "oe").replace('æ', "ae");
@@ -297,7 +297,7 @@ fn sup_stop_extra() -> &'static [&'static str] {
     ]
 }
 
-/// Mots de contenu : minuscules sans accents, [a-z0-9]{3,}, hors mots vides.
+/// Content words: lowercase without accents, [a-z0-9]{3,}, minus stop words.
 pub fn content_words(text: &str) -> HashSet<String> {
     let t = fold(&text.to_lowercase());
     let re = Regex::new(r"[a-z0-9]{3,}").unwrap();
@@ -309,7 +309,7 @@ pub fn content_words(text: &str) -> HashSet<String> {
         .collect()
 }
 
-/// Marqueur de supplantation dans un message (« remplace », « désormais », …).
+/// Supersession marker in a message (e.g. « remplace », « désormais », …).
 pub fn sup_mode(texte: &str) -> bool {
     Regex::new(
         r"(?i)\b(?:remplace|remplac[ée]|corrige|correction|d[ée]sormais|n['’]est\s+plus|au\s+lieu\s+de|rectificatif|finalement)\b",
@@ -318,8 +318,8 @@ pub fn sup_mode(texte: &str) -> bool {
     .is_match(texte)
 }
 
-/// Fait vivant (même sujet) remplacé par `new_text` : ≥ 2 mots de contenu communs,
-/// meilleur candidat unique (pas d'égalité). Renvoie l'identifiant du fait.
+/// Live fact (same topic) replaced by `new_text`: ≥ 2 content words in common,
+/// single best candidate (no tie). Returns the fact's identifier.
 pub fn supersede_target(live: &[(String, String)], new_text: &str) -> Option<String> {
     let nw = content_words(new_text);
     if nw.is_empty() {
@@ -347,7 +347,7 @@ pub fn supersede_target(live: &[(String, String)], new_text: &str) -> Option<Str
 }
 
 
-/// Coupe « propre » d'un texte (observations) : espaces normalisés, coupe au mot.
+/// "Clean" cut of a text (observations): normalized spaces, cut at a word.
 pub fn obs_cut(s: &str, maxc: usize) -> String {
     let ws = Regex::new(r"\s+").unwrap();
     let s = ws.replace_all(s.trim(), " ").to_string();
@@ -370,8 +370,8 @@ pub fn obs_cut(s: &str, maxc: usize) -> String {
     borne(&head)
 }
 
-/// Bloc de réinjection de la note de session après compaction : corps sans frontmatter,
-/// coupé à ≈ budget_tokens × 4 caractères.
+/// Re-injection block of the session note after compaction: body without frontmatter,
+/// cut to ≈ budget_tokens × 4 characters.
 pub fn session_note_block(note_text: &str, budget_tokens: usize) -> String {
     let mut t = note_text.to_string();
     if t.starts_with("---") {
@@ -423,7 +423,12 @@ mod tests {
         let note = "---\ntype: session\n---\n\n## Observations\n- a\n- b";
         let b = session_note_block(note, 50);
         assert!(b.starts_with("## Observations"));
-        assert!(b.contains(" · "));
+        assert!(!b.contains(" · "));
+        // A note over the floor limit (120 chars) is joined with " · " and cut.
+        let long = format!("## Observations\n- {}\n- {}", "x".repeat(80), "y".repeat(80));
+        let bl = session_note_block(&long, 10);
+        assert!(bl.contains(" · "));
+        assert!(bl.chars().count() <= 120);
         assert!(obs_cut("un deux trois quatre cinq six", 12).ends_with('…'));
     }
 

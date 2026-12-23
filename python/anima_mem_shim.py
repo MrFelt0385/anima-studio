@@ -1,12 +1,12 @@
-"""Shim `mem` → `anima` (CLI Rust) : même API minimale que mem.py pour le plugin anima-memory.
+"""Shim `mem` → `anima` (Rust CLI): same minimal API as mem.py for the anima-memory plugin.
 
-Le plugin charge `mem_script` par configuration : pour basculer, pointer `mem_script` sur ce
-fichier (ou copier ce fichier à la place). Zéro LLM, zéro réseau : tout passe par le binaire
-`anima` (ANIMA_BIN, sinon target/release puis target/debug du dépôt).
+The plugin loads `mem_script` from configuration: to switch over, point `mem_script` at this
+file (or copy this file in its place). Zero LLM, zero network: everything goes through the
+`anima` binary (ANIMA_BIN, otherwise target/release then target/debug of the repo).
 
-Couvert aujourd'hui : wake, brief, verifier, source, absence, echeance, find, resume, touch,
+Covered today: wake, brief, verifier, source, absence, echeance, find, resume, touch,
 next, decide, fait, hot, tiers, find_topic (minimal), record_recall (no-op).
-Non couvert encore : load_all() (structure riche de memory_logic), _facts_mod() — voir
+Not covered yet: load_all() (rich memory_logic structure), _facts_mod() — see
 docs/PARITE_PLUGIN.md.
 """
 from __future__ import annotations
@@ -143,7 +143,7 @@ def find_topic(q: str):
 
 
 def load_all():
-    """Sujets au format attendu par memory_logic (JSON de `anima sujets --json`)."""
+    """Topics in the format expected by memory_logic (JSON from `anima sujets --json`)."""
     rows = _anima_json("sujets", str(Path(_vault()) / "2-Chantiers"), "--json")
     for r in rows:
         r.setdefault("addr", r.get("slug", ""))

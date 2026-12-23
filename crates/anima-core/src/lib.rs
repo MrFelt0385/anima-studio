@@ -1,7 +1,7 @@
-//! ANIMA Studio — cœur.
+//! ANIMA Studio — core.
 //!
-//! Règles non négociables : zéro LLM, zéro réseau, les fichiers sont la vérité
-//! (journal JSONL append-only), l'index est jetable, jamais de suppression.
+//! Non-negotiable rules: zero LLM, zero network, files are the truth
+//! (append-only JSONL journal), the index is disposable, never any deletion.
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -23,7 +23,7 @@ pub mod session;
 pub mod sessions;
 pub mod wake;
 
-/// Types de références immuables (alphabet Crockford, 8 caractères tirés au hasard).
+/// Immutable reference types (Crockford alphabet, 8 characters drawn at random).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RefKind {
     Fait,        // F-
