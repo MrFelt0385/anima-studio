@@ -41,6 +41,11 @@ system *decided*. ANIMA Studio takes the opposite bet:
 The friendly name of the first prototype was **ANIMA Memory** (Python); `anima-memory`
 still names the Hermès plugin that talks to the engine. ANIMA Studio is its evolution.
 
+The Hermès plugin is a thin Python shell written on the **Hermes Plugin SDK** (`hermes_sdk`,
+Hermes 1.1): four typed subscriptions (`turn.before_start`, `turn.reply_ready`,
+`session.compacted`, `turn.end`) and one tool (`anima_mem`). Every decision — wake
+assembly, topic matching, capture, supersession — is a JSON call to the `anima` binary.
+
 ---
 
 ## How it works (the mechanisms)
@@ -115,7 +120,9 @@ crates/anima-cli/    the `anima` command line (also the JSON façade the plugin 
 crates/anima-bench/  reproducible stage-0 bench: LongMemEval_S BM25 in Rust (no LLM, no key)
 apps/studio/         Tauri 2 desktop app (read-only + manual writes: fact, proof, reject, sleep)
 python/              shim (mem API → anima CLI) — being retired
-docs/                VISION, RESEARCH (English), PARITE_PLUGIN, PLAN_V1
+docs/                VISION, RESEARCH, PARITE_PLUGIN, PLAN_V1 (all English)
+scripts/             verif_post_update.py — 14 post-upgrade checks (plugin, binary,
+                     journal, wake and hooks through hermes_sdk.testing.TestHost, logs)
 ```
 
 ## Quick start
@@ -137,6 +144,8 @@ with 4-grams) in a few seconds.
 
 - The **engine**, the **CLI**, the **Tauri app** and the **Rust bench** — all tests green
   (`cargo test`).
+- The **Hermès plugin** shell on the Hermes Plugin SDK and its post-upgrade checks
+  (`scripts/`, 14/14) — installed on all 9 Hermes profiles.
 - The **research record** (what was tested, what failed, exact numbers) in `docs/`.
 - No personal data: the vault and journal used in development are private and excluded.
 

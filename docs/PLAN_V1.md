@@ -1,89 +1,89 @@
-# ANIMA Studio — plan de construction de la v1
+# ANIMA Studio — v1 construction plan
 
-**22 décembre 2026 — cahier v1.1.** Ce plan applique les décisions de la porte 3 (§22) et les réponses aux questions d'architecture (§23). Il définit l'ordre de construction, les modules et les critères de « fini » de chaque étape.
+**22 December 2026 — notebook v1.1.** This plan applies the decisions of gate 3 (§22) and the answers to the architecture questions (§23). It defines the construction order, the modules and the "done" criteria of each step.
 
-## 1. Dépôt et arborescence
+## 1. Repository and tree
 
-- Dépôt public : `github.com/MrFelt0385/anima-studio` (licence MIT) — créé localement dans `~/Projects/anima-studio`.
-- Workspace Rust (cargo) :
+- Public repository: `github.com/MrFelt0385/anima-studio` (MIT license) — created locally in `~/Projects/anima-studio`.
+- Rust workspace (cargo):
 
 ```
 anima-studio/
   Cargo.toml                 # workspace
-  crates/anima-core/         # bibliothèque : journal, références, faits, wake, arbitre, lint,
-                             #   compteur, acteurs, index — zéro LLM, zéro réseau
-  crates/anima-cli/          # binaire `anima` (façade de mem)
-  crates/anima-bench/        # bancs (LongMemEval oracle, banc privé, Q14, Q15, acteurs)
-  apps/studio/               # app Tauri : src-tauri/ (Rust) + interface (vue système)
-  docs/                      # cahier, schéma, décisions (ADR)
-  tests/                     # jeux d'intégration
+  crates/anima-core/         # library: journal, references, facts, wake, arbiter, lint,
+                             #   counter, actors, index — zero LLM, zero network
+  crates/anima-cli/          # `anima` binary (mem façade)
+  crates/anima-bench/        # benches (LongMemEval oracle, private bench, Q14, Q15, actors)
+  apps/studio/               # Tauri app: src-tauri/ (Rust) + interface (system view)
+  docs/                      # notebook, schema, decisions (ADR)
+  tests/                     # integration test suites
 ```
 
-- Données utilisateur : `~/.anima/` → `journal.jsonl` (canonique), `index.sqlite` (jetable), `acteurs.json`, `capture.log`. Le vault Obsidian ne porte que la **projection lisible** (`Hermes/Memory/…`).
-- Compteur de tokens : `max(1, len(txt) // 4)` (même formule que `mem.est_tokens`, française).
-- « Zéro LLM dans le cœur » : aucun appel réseau ni modèle dans `anima-core` ; les bancs, eux, appellent le lecteur (deepseek) comme aujourd'hui.
+- User data: `~/.anima/` → `journal.jsonl` (canonical), `index.sqlite` (disposable), `acteurs.json`, `capture.log`. The Obsidian vault only carries the **readable projection** (`Hermes/Memory/…`).
+- Token counter: `max(1, len(txt) // 4)` (same formula as `mem.est_tokens`, French).
+- "Zero LLM in the core": no network call and no model in `anima-core`; the benches, for their part, call the reader (deepseek) as today.
 
-## 2. Ordre de construction et critères de fini
+## 2. Construction order and done criteria
 
-### Étape 0 — Squelette
-- Workspace, licence MIT, README, `.gitignore`, `cargo test` vert, `anima --version`.
-- **Fini** : le dépôt compile et les tests passent.
+### Step 0 — Skeleton
+- Workspace, MIT license, README, `.gitignore`, green `cargo test`, `anima --version`.
+- **Done**: the repository compiles and the tests pass.
 
-### Étape 1 — Journal JSONL et références (le socle)
-- `Event { ref: E-…, seq, ts (ISO 8601 avec fuseau), kind, acteur, objet, source, sujet, payload, prev, hash }` — append-only, chaîne de hachage (`chain.py` comme référence).
-- Référence `TYPE-XXXXXXXX` : 8 caractères base32 Crockford, tirés au hasard, unicité vérifiée et registre (jamais réutilisés) ; types `F` fait, `D` décision, `O` observation, `S` session, `N` entité, `R` source, `E` événement, `A` acteur.
-- Horodatage `connu_le`, `valide_du`, `valide_jusqu_a`, `seq`.
-- Provenance `source: {ref: S-…#m12, de: A-…, citation}` ou `{ref: R-…, passage}` ; empreinte SHA-256 distincte de la référence (dédup).
-- Commandes : `anima journal add`, `anima journal verify`, `anima ref <REF>` (fiche complète : type, texte, date, validité, provenance, statut, remplace/remplace_par, sujet, événements liés).
-- **Fini** : `anima journal verify` vert ; `anima ref F-…` rend la fiche ; références existantes (`F-…` hex) acceptées telles quelles.
+### Step 1 — JSONL journal and references (the foundation)
+- `Event { ref: E-…, seq, ts (ISO 8601 with timezone), kind, acteur, objet, source, sujet, payload, prev, hash }` — append-only, hash chain (`chain.py` as reference).
+- Reference `TYPE-XXXXXXXX`: 8 Crockford base32 characters, drawn at random, uniqueness checked and registry (never reused); types `F` fact, `D` decision, `O` observation, `S` session, `N` entity, `R` source, `E` event, `A` actor.
+- Timestamps `connu_le`, `valide_du`, `valide_jusqu_a`, `seq`.
+- Provenance `source: {ref: S-…#m12, de: A-…, citation}` or `{ref: R-…, passage}`; SHA-256 fingerprint distinct from the reference (dedup).
+- Commands: `anima journal add`, `anima journal verify`, `anima ref <REF>` (full card: type, text, date, validity, provenance, status, remplace/remplace_par, topic, related events).
+- **Done**: `anima journal verify` green; `anima ref F-…` renders the card; existing references (hex `F-…`) accepted as they are.
 
-### Étape 2 — Faits temporels, preuve et index
-- Faits : `ref, texte, sujet, entites[], valide_du, valide_jusqu_a, connu_le, vu, source, remplace, remplace_par, statut (vive|supplante|dormant|ecarte), preuve (demontre|etabli|rapporte|conteste), contestation[], reserves[], type (fait|recit), origine, empreinte`.
-- Opérations : créer, supplanter, écarter, dormir — jamais supprimer (tombstones). Dédup par empreinte.
-- Requêtes : `vrai au <date>`, `appris le <date>` ; un fait supplanté n'est jamais servi comme vrai.
-- Index SQLite dérivé (FTS5) reconstructible : `anima index rebuild` ≤ 2 s pour 12 sujets / ~1 000 notes.
-- Lint : unicité, résolution complète, immuabilité, 0 anomalie.
-- **Fini** : les 21 tests de `test_faits.py` rejoués en Rust ; 0 fait supplanté servi comme vrai ; lint 0 anomalie.
+### Step 2 — Temporal facts, proof and index
+- Facts: `ref, texte, sujet, entites[], valide_du, valide_jusqu_a, connu_le, vu, source, remplace, remplace_par, statut (vive|supplante|dormant|ecarte), preuve (demontre|etabli|rapporte|conteste), contestation[], reserves[], type (fait|recit), origine, empreinte`.
+- Operations: create, supersede, reject, put to sleep — never delete (tombstones). Dedup by fingerprint.
+- Queries: `true at <date>`, `learned on <date>`; a superseded fact is never served as true.
+- Derived SQLite index (FTS5), rebuildable: `anima index rebuild` ≤ 2 s for 12 topics / ~1,000 notes.
+- Lint: uniqueness, full resolution, immutability, 0 anomaly.
+- **Done**: the 21 tests of `test_faits.py` replayed in Rust; 0 superseded fact served as true; lint 0 anomaly.
 
-### Étape 3 — Wake LIGHT (THEME + LEVIER + VOIX)
-- Compose le wake (≤ 450 t) : chaque fait porte sa référence (Q11 A) ; niveau, date, source et origines indépendantes visibles (Q14 A).
-- Juge S/M/L déterministe : usage réel (0-2) + complexité-fragilité (0-2) → L si ≥ 4, M si ≥ 2, sinon S ; paliers S 450 / M 550 / L 700 t, cadre 4 lignes, expiration 30 j.
-- **Fini** : wake ≤ 450 t ; latence < 50 ms ; rejoue l'ablation : LIGHT ≈ FULL (86,5 % sur LongMemEval oracle 500) ; classes ChronoLex S · Bf3 L · Généalogie M.
+### Step 3 — Wake LIGHT (THEME + LEVIER + VOIX)
+- Composes the wake (≤ 450 t): each fact carries its reference (Q11 A); level, date, source and independent origins visible (Q14 A).
+- Deterministic S/M/L judgement: real usage (0-2) + complexity-fragility (0-2) → L if ≥ 4, M if ≥ 2, else S; tiers S 450 / M 550 / L 700 t, 4-line frame, 30-day expiry.
+- **Done**: wake ≤ 450 t; latency < 50 ms; replays the ablation: LIGHT ≈ FULL (86.5 % on LongMemEval oracle 500); ChronoLex S · Bf3 L · Généalogie M classes.
 
-### Étape 4 — Écriture protégée (L1, L2, L3)
-- **L1 arbitre** avant écriture : contrôle séparé — cible existante, date cohérente, contradiction avec un fait plus récent, support présent ; refus motivé, journalisé et compté.
-- **L2 lint des références mortes** : cible supprimée/supplantée signalée « référence morte », jamais servie comme valide.
-- **L3 compteur d'écritures manquées** : candidats / écrits / non routés motivés ; écart inexpliqué = 0.
-- **Fini** : banc Q15 rejoué — arbitre 8/8, références mortes 12/12 (contre 0/12 sans), compteur écart 0.
+### Step 4 — Protected writing (L1, L2, L3)
+- **L1 arbiter** before writing: separate check — existing target, coherent date, contradiction with a newer fact, support present; reasoned refusal, logged and counted.
+- **L2 dead-reference lint**: deleted/superseded target flagged "dead reference", never served as valid.
+- **L3 missed-writes counter**: candidates / written / unrouted with motives; unexplained gap = 0.
+- **Done**: Q15 bench replayed — arbiter 8/8, dead references 12/12 (against 0/12 without), counter gap 0.
 
-### Étape 5 — Acteurs et attribution (P1–P5)
-- `acteurs.json` (`A-1` François humain toutes autorités, `A-2` Hermès anima-test, `A-3` sous-agent éphémère hors registre, `A-4` crons/veille, `A-5` autres bots) ; champs `de`, `pour_le_compte_de`, `acteurs[]` ; provenance `{ref, message, de, citation}`.
-- Autorité : seules les cibles et intentions de `A-1` font autorité ; le lint signale toute cible sans auteur `A-1`.
-- Recherche et vues par acteur (« parlé par », « écrit par », « décidé par »).
-- **Fini** : banc acteurs rejoué — A 12/12 ; 0 cible sans `A-1` ; coût ≤ 3 t par mention, 0 en mono-acteur.
+### Step 5 — Actors and attribution (P1–P5)
+- `acteurs.json` (`A-1` François human all authorities, `A-2` Hermès anima-test, `A-3` ephemeral sub-agent outside the registry, `A-4` crons/veille, `A-5` other bots); fields `de`, `pour_le_compte_de`, `acteurs[]`; provenance `{ref, message, de, citation}`.
+- Authority: only `A-1`'s targets and intentions are authoritative; the lint flags any target without an `A-1` author.
+- Search and views by actor ("spoken by", "written by", "decided by").
+- **Done**: actors bench replayed — A 12/12; 0 target without `A-1`; cost ≤ 3 t per mention, 0 in single-actor mode.
 
-### Étape 6 — CLI `anima`, façade de `mem`, capture Hermès
-- Sous-commandes : `wake`, `pull`, `ref`, `search`, `fait`, `acteurs`, `lint`, `index`, `sessions`, `export`, `bench` ; `mem` reste en dessous.
-- Brancher le plugin Hermès `anima-memory` sur le journal JSONL (adaptateur) ; capture et note de session inchangées (R1 : originaux intacts).
-- **Fini** : selftest 15/15, épreuve 64/64, porte 1 rejouée (3 sessions, 10/10, 0 secret) ; `anima` couvre ce que faisait `mem`.
+### Step 6 — `anima` CLI, `mem` façade, Hermès capture
+- Sub-commands: `wake`, `pull`, `ref`, `search`, `fait`, `acteurs`, `lint`, `index`, `sessions`, `export`, `bench`; `mem` stays underneath.
+- Wire the Hermès plugin `anima-memory` to the JSONL journal (adapter); capture and session note unchanged (R1: originals intact).
+- **Done**: selftest 15/15, épreuve 64/64, gate 1 replayed (3 sessions, 10/10, 0 secret); `anima` covers what `mem` did.
 
-### Étape 7 — Projection Markdown du vault
-- Notes de sujets, sessions, MOC régénérées depuis le journal ; seules les sections générées sont réécrites ; originaux intacts (hash avant/après).
-- **Fini** : hash identique après lecture ; la projection reconstruit les mêmes notes ; Obsidian les lit sans l'app.
+### Step 7 — Markdown projection of the vault
+- Topic notes, sessions, MOC regenerated from the journal; only generated sections are rewritten; originals intact (hash before/after).
+- **Done**: identical hash after reading; the projection rebuilds the same notes; Obsidian reads them without the app.
 
-### Étape 8 — Application Tauri
-- D'abord **3 directions visuelles** (concept → 3 directions → critique, veille du 22/12), puis une choisie.
-- Écrans : wake, fiche de fait (preuve, contestation, réserves), chronologie, acteurs, échéances ; lecture seule via l'API du cœur.
-- Mouvement : cinq gestes (appui, feuilles, toasts, transitions directionnelles, drag 1:1), un seul « feel » (soft pour ANIMA), trois règles (partir à 70 %, jamais d'ease-in sur un appui, aucun mouvement sans cause).
-- **Fini** : l'app lit le vrai journal ; latence correcte sur l'écran 65" ; aucune fenêtre bloquante.
+### Step 8 — Tauri application
+- First **3 visual directions** (concept → 3 directions → critique, veille of 22/12), then one chosen.
+- Screens: wake, fact card (proof, contestation, reserves), timeline, actors, deadlines; read-only through the core API.
+- Motion: five gestures (press, leaves, toasts, directional transitions, drag 1:1), a single "feel" (soft for ANIMA), three rules (leave at 70 %, never ease-in on a press, no motion without a cause).
+- **Done**: the app reads the real journal; correct latency on the 65" screen; no blocking window.
 
-### Étape 9 — Publication
-- README, VISION en avant, licence MIT, ORCID 0009-0000-1482-3137, tag v1.0, DOI Zenodo ; dépôt public `anima-studio` ; tout est publié (méthodes et mémoire Jung incluses).
+### Step 9 — Publication
+- README, VISION up front, MIT license, ORCID 0009-0000-1482-3137, tag v1.0, Zenodo DOI; public `anima-studio` repository; everything is published (methods and Jungian memory included).
 
-## 3. Points de vigilance
+## 3. Watch points
 
-- Ne pas toucher le profil de production `prompt-engineer` : la bascule se fait après tests, sur `anima-test`.
-- Compatibilité des références existantes (`F-…` hexadécimales acceptées).
-- Jamais de suppression : tombstones, supplantation, écartement, dormance.
-- Token compté avec la formule française (`len/4`) et vérifié sur chaque wake.
-- Chaque étape a son banc : on n'avance pas sans chiffre.
+- Do not touch the production profile `prompt-engineer`: the switch happens after tests, on `anima-test`.
+- Compatibility of existing references (hex `F-…` accepted).
+- Never delete: tombstones, supersession, rejection, dormancy.
+- Token counted with the French formula (`len/4`) and checked on every wake.
+- Every step has its bench: we do not move forward without a number.

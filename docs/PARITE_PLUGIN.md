@@ -1,133 +1,155 @@
-# Parité du plugin anima-memory — inventaire (22/12/2026)
+# anima-memory plugin parity — inventory (2026-12-22)
 
-Généré depuis `__init__.py` + `memory_logic.py` du plugin (profil anima-test).
-Rappel : le plugin reste branché sur `mem.py` jusqu'à ce que la colonne « état » ne contienne plus de « à faire ».
+Generated from `__init__.py` + `memory_logic.py` of the plugin (profile anima-test).
+Reminder: the plugin stays wired to `mem.py` until the "status" column no longer contains "to do".
 
-## Fonctions de `mem` appelées par le plugin (22)
+## `mem` functions called by the plugin (22)
 
-| fonction | côté Rust | état |
+| function | Rust side | status |
 |---|---|---|
-| `mem._facts_mod` | Facts (Rust) | couvert |
-| `mem.age_days` | chaleur::age_days | couvert |
-| `mem.age_label` | chaleur::age_label | couvert |
-| `mem.cmd_absence` | sujets::absence | couvert |
-| `mem.cmd_brief` | anima brief | partiel — sans agenda d'échéances |
-| `mem.cmd_decide` | anima fait new --type decision | couvert |
-| `mem.cmd_echeance` | sujets::echeance | couvert |
-| `mem.cmd_fait` | anima fait new (arbitre) | couvert |
-| `mem.cmd_find` | anima search | partiel — pas de classement méta |
-| `mem.cmd_hot` | chaleur::chaleur_sujet + CLI hot | couvert |
-| `mem.cmd_next` | sujets::next | couvert |
-| `mem.cmd_resume` | anima resume <sujet> | couvert (lecture) |
-| `mem.cmd_source` | source::cmd_source (state.db, lecture seule) | couvert |
-| `mem.cmd_tiers` | chaleur::tier_of + CLI tiers | couvert |
-| `mem.cmd_touch` | sujets::touch | couvert |
-| `mem.cmd_verifier` | source::verifier | couvert |
-| `mem.cmd_wake` | anima wake / wake::build_sujets | couvert |
-| `mem.find_topic` | sujets::get | couvert |
-| `mem.load_all` | sujets::charger_sujets | couvert (lecture frontmatter) |
+| `mem._facts_mod` | Facts (Rust) | covered |
+| `mem.age_days` | chaleur::age_days | covered |
+| `mem.age_label` | chaleur::age_label | covered |
+| `mem.cmd_absence` | sujets::absence | covered |
+| `mem.cmd_brief` | anima brief | partial — no deadline agenda |
+| `mem.cmd_decide` | anima fait new --type decision | covered |
+| `mem.cmd_echeance` | sujets::echeance | covered |
+| `mem.cmd_fait` | anima fait new (arbiter) | covered |
+| `mem.cmd_find` | anima search | partial — no meta ranking |
+| `mem.cmd_hot` | chaleur::chaleur_sujet + CLI hot | covered |
+| `mem.cmd_next` | sujets::next | covered |
+| `mem.cmd_resume` | anima resume <sujet> | covered (read) |
+| `mem.cmd_source` | source::cmd_source (state.db, read-only) | covered |
+| `mem.cmd_tiers` | chaleur::tier_of + CLI tiers | covered |
+| `mem.cmd_touch` | sujets::touch | covered |
+| `mem.cmd_verifier` | source::verifier | covered |
+| `mem.cmd_wake` | anima wake / wake::build_sujets | covered |
+| `mem.find_topic` | sujets::get | covered |
+| `mem.load_all` | sujets::charger_sujets | covered (frontmatter read) |
 | `mem.py` | — | n/a |
-| `mem.record_recall` | — | à faire (rappel/dormance) |
-| `mem.topics` | sujets::charger_sujets | couvert |
+| `mem.record_recall` | — | to do (recall/dormancy) |
+| `mem.topics` | sujets::charger_sujets | covered |
 
-## Fonctions de `memory_logic` (44)
+## `memory_logic` functions (44)
 
-| fonction | côté Rust | état |
+| function | Rust side | status |
 |---|---|---|
-| `_capitalise` | — | hors périmètre v1 |
-| `_clause_pert` | — | hors périmètre v1 |
-| `_content_words` | — | hors périmètre v1 |
-| `_coupe_phrase` | — | hors périmètre v1 |
-| `_journal_relevance` | — | hors périmètre v1 |
-| `_ligne_condensee` | — | hors périmètre v1 |
-| `_norm_sentence` | — | hors périmètre v1 |
-| `_obs_cut` | — | hors périmètre v1 |
-| `_topic_index` | — | hors périmètre v1 |
-| `_topic_name_words` | — | hors périmètre v1 |
-| `_voisins_liens` | — | hors périmètre v1 |
-| `add` | — | hors périmètre v1 |
-| `affinite` | — | hors périmètre v1 |
-| `affinites` | — | à faire |
-| `build` | — | hors périmètre v1 |
-| `constellation` | — | à faire (liens inter-sujets) |
-| `decision_lines` | — | à faire |
-| `ecarte` | — | hors périmètre v1 |
-| `echeances_dues` | — | à faire |
-| `emotion_label` | — | à faire |
-| `etat_extrait` | — | à faire |
-| `extract_assertions` | capture::extract_assertions | couvert |
-| `get_last_topic` | session::get_last_topic | couvert |
-| `has_secret` | capture::a_secret | couvert |
-| `levier` | — | hors périmètre v1 |
-| `liens_inter_sujets` | — | à faire |
-| `list_sessions` | sessions::charger_sessions | couvert |
-| `match_topics` | mini::match_topics | couvert (IDF) |
-| `match_topics_gated` | mini::match_topics_gated | couvert (seuil) |
-| `micro_rappel` | mini::micro_rappel | couvert |
-| `obs_format` | — | à faire |
-| `observation_session` | session::observation_session | couvert |
-| `observations_bloc` | session.rs (bloc Observations) | couvert |
-| `response_uses_topic` | — | à faire |
-| `route_capture` | capture::route_capture | couvert |
-| `session_note_block` | session.rs | couvert |
-| `sessions_dir` | sessions::charger_sessions | couvert |
-| `set_last_topic` | session::set_last_topic | couvert |
-| `supersede_target` | arbitre (contradiction_recente) | partiel |
-| `topic_mini_packet` | mini::mini_paquet | simplifié (sans saillance/liens) |
-| `topics` | — | hors périmètre v1 |
-| `total` | — | hors périmètre v1 |
-| `voyant` | chaleur::voyant (sans cible_etat/sous-cibles) | partiel |
-| `words` | capture::mots | couvert |
+| `_capitalise` | — | out of v1 scope |
+| `_clause_pert` | — | out of v1 scope |
+| `_content_words` | — | out of v1 scope |
+| `_coupe_phrase` | — | out of v1 scope |
+| `_journal_relevance` | — | out of v1 scope |
+| `_ligne_condensee` | — | out of v1 scope |
+| `_norm_sentence` | — | out of v1 scope |
+| `_obs_cut` | — | out of v1 scope |
+| `_topic_index` | — | out of v1 scope |
+| `_topic_name_words` | — | out of v1 scope |
+| `_voisins_liens` | — | out of v1 scope |
+| `add` | — | out of v1 scope |
+| `affinite` | — | out of v1 scope |
+| `affinites` | — | to do |
+| `build` | — | out of v1 scope |
+| `constellation` | — | to do (inter-topic links) |
+| `decision_lines` | — | to do |
+| `ecarte` | — | out of v1 scope |
+| `echeances_dues` | — | to do |
+| `emotion_label` | — | to do |
+| `etat_extrait` | — | to do |
+| `extract_assertions` | capture::extract_assertions | covered |
+| `get_last_topic` | session::get_last_topic | covered |
+| `has_secret` | capture::a_secret | covered |
+| `levier` | — | out of v1 scope |
+| `liens_inter_sujets` | — | to do |
+| `list_sessions` | sessions::charger_sessions | covered |
+| `match_topics` | mini::match_topics | covered (IDF) |
+| `match_topics_gated` | mini::match_topics_gated | covered (threshold) |
+| `micro_rappel` | mini::micro_rappel | covered |
+| `obs_format` | — | to do |
+| `observation_session` | session::observation_session | covered |
+| `observations_bloc` | session.rs (Observations block) | covered |
+| `response_uses_topic` | — | to do |
+| `route_capture` | capture::route_capture | covered |
+| `session_note_block` | session.rs | covered |
+| `sessions_dir` | sessions::charger_sessions | covered |
+| `set_last_topic` | session::set_last_topic | covered |
+| `supersede_target` | arbitre (contradiction_recente) | partial |
+| `topic_mini_packet` | mini::mini_paquet | simplified (no salience/links) |
+| `topics` | — | out of v1 scope |
+| `total` | — | out of v1 scope |
+| `voyant` | chaleur::voyant (no cible_etat/sous-cibles) | partial |
+| `words` | capture::mots | covered |
 
-## Prochaines étapes pour basculer
+## Next steps to switch over
 
-1. Écritures des notes de sujet (lecture seule aujourd'hui) : `touch`, `next`, `echeance`, `absence` — modifier le frontmatter sans toucher au corps humain.
-2. État par session : `get_last_topic` / `set_last_topic`, mini-paquet du tour (`topic_mini_packet`, `micro_rappel`).
-3. Source `[]` (références `R-`) pour `cmd_source` / `cmd_verifier`.
-4. Paliers/chaleur : `cmd_hot`, `cmd_tiers`, `age_days`, `age_label`, `voyant`.
-5. Alors seulement : shim `anima` à la place de `mem` (même API) + rejouer la porte 1 (3 sessions neuves).
+1. Writes of topic notes (read-only today): `touch`, `next`, `echeance`, `absence` — edit the frontmatter without touching the human body.
+2. Per-session state: `get_last_topic` / `set_last_topic`, per-turn mini packet (`topic_mini_packet`, `micro_rappel`).
+3. Source `[]` (`R-` references) for `cmd_source` / `cmd_verifier`.
+4. Tiers/heat: `cmd_hot`, `cmd_tiers`, `age_days`, `age_label`, `voyant`.
+5. Only then: `anima` shim in place of `mem` (same API) + replay gate 1 (3 fresh sessions).
 
-## Mise à jour 23/12/2026 — ce qui reste vraiment en Python
+## Update 2026-12-23 — what really stays in Python
 
-Le plugin Hermès est chargé par le gateway comme module Python (`register(ctx)` → hooks) :
-il ne peut pas être un binaire Rust. Ce qui est visable, c'est **coquille Python minimale +
-toute la logique en Rust**. État vérifié dans le code :
+The Hermès plugin is loaded by the gateway as a Python module (`register(ctx)` → hooks):
+it cannot be a Rust binary. What is viable is a **minimal Python shell + all the logic in
+Rust**. Status verified in the code:
 
-Déjà en Rust (appelé par le plugin ou prêt) : `wake`, `brief`, `verifier`, `source`,
+Already in Rust (called by the plugin or ready): `wake`, `brief`, `verifier`, `source`,
 `echeances_dues` (chaleur.rs), `voyant`, `match_topics`, `match_topics_gated`, `micro_rappel`,
 `mini_paquet` (mini.rs), `observation_session`, `set_last_topic`, `get_last_topic` (session.rs),
 `extract_assertions`, `route_capture`, `a_secret` (capture.rs), `sujets`, `search`.
 
-Encore appelé en Python depuis `__init__.py` (memory_logic.py) :
-- `constellation` (2 appels) + `emotion_label` (heuristique, aucun modèle)
+Still called from Python in `__init__.py` (memory_logic.py):
+- `constellation` (2 calls) + `emotion_label` (heuristic, no model)
 - `response_uses_topic` (1)
 - `decision_lines` (1)
 - `_coupe_phrase` (1)
-- `topic_mini_packet` (fallback si `anima mini` échoue ; `mini_paquet` Rust est simplifié)
-- `supersede_target` (partiel)
+- `topic_mini_packet` (fallback if `anima mini` fails; Rust `mini_paquet` is simplified)
+- `supersede_target` (partial)
 
-Mesure du coût : un appel CLI `anima` = 5,5 ms (`last`) à 14,8 ms (`rappel` avec vault) → la
-vitesse n'est pas un enjeu (l'appel LLM dure des secondes). Le gain du port complet =
-**une seule source de vérité** (plus de règle dupliquée Python/Rust), pas la performance.
+Cost measurement: one `anima` CLI call = 5.5 ms (`last`) to 14.8 ms (`rappel` with vault) →
+speed is not the issue (the LLM call takes seconds). The gain of the full port is
+**a single source of truth** (no more duplicated Python/Rust rule), not performance.
 
-Ordre proposé : porter ces 6 fonctions en Rust (une commande CLI chacune), brancher le plugin
-dessus, supprimer `memory_logic.py`, puis rejouer la porte 1 (3 sessions neuves).
+Proposed order: port these 6 functions to Rust (one CLI command each), wire the plugin to
+them, delete `memory_logic.py`, then replay gate 1 (3 fresh sessions).
 
-## 23/12/2026 — parité TERMINÉE (commit aee2116)
+## 2026-12-23 — parity COMPLETE (commit aee2116)
 
-`memory_logic.py` retiré du profil anima-test (renommé `.bak-2026-12-23`) ; tout passe par le
-binaire `anima` :
+`memory_logic.py` removed from the anima-test profile (renamed `.bak-2026-12-23`); everything
+goes through the `anima` binary:
 
-- `anima plugin decisions <texte>` → JSON des décisions explicites ;
-- `anima plugin constellation <texte> --vault V` → JSON (slug, coeur, charge, indice, coeur_coupe) ;
-- `anima plugin usage <slug> <reponse> --vault V` → `1`/`0` (utilité du sujet) ;
-- `anima plugin match <texte> [--seuil] --vault V` → JSON (score, slug) ;
-- `anima plugin echeances --horizon N --vault V` → JSON (slug, title, echeance, nxt, days) ;
-- `anima plugin capture <texte> --vault V` → JSON (slug, via, secret, assertions) ;
-- `anima plugin supersede <slug> <texte>` → JSON (mode, id) ;
-- `anima plugin note-block <budget> <texte>` → bloc de réinjection de la note ;
+- `anima plugin decisions <text>` → JSON of explicit decisions;
+- `anima plugin constellation <text> --vault V` → JSON (slug, coeur, charge, indice, coeur_coupe);
+- `anima plugin usage <slug> <reply> --vault V` → `1`/`0` (topic usefulness);
+- `anima plugin match <text> [--seuil] --vault V` → JSON (score, slug);
+- `anima plugin echeances --horizon N --vault V` → JSON (slug, title, echeance, nxt, days);
+- `anima plugin capture <text> --vault V` → JSON (slug, via, secret, assertions);
+- `anima plugin supersede <slug> <text>` → JSON (mode, id);
+- `anima plugin note-block <budget> <text>` → note reinjection block;
 - `anima session note <etat.json> <Sessions> --json` → (path, texte, lignes, chars, wrote).
 
-Tests : 76 tests `anima-core` (dont 5 nouveaux dans `parite.rs`). Essai réel des hooks du
-plugin (faux ctx) : réveil, mini-paquet sur mention, constellation par ancre, décision —
-tous OK sans `memory_logic.py`. Reste : rejouer la porte 1 (3 sessions neuves).
+Tests: 76 `anima-core` tests (5 new in `parite.rs`). Real run of the plugin hooks (fake
+ctx): wake, mini packet on mention, constellation by anchor, decision — all OK without
+`memory_logic.py`. Remaining: replay gate 1 (3 fresh sessions).
+
+## 2026-12-23 — gate 1 replay and Hermes Plugin SDK migration
+
+**Gate 1 replayed on the Rust engine** (3 fresh sessions, sandboxed `ANIMA_HOME`):
+10/10 assertions routed to the right topic (3 facts created, 7 duplicates recognised),
+0 secret leaked, 0 noise fact (weather, film). Two stray facts from the replay landed in
+the real `~/.anima` and were rejected with a motive (`anima fait ecarte`) — never deleted.
+Journal after the incident: 53 events, 41 live facts, chain valid.
+
+**Plugin moved to the Hermes Plugin SDK (`hermes_sdk`, Hermes 1.1)** — `register(ctx)` removed:
+
+- `plugin = Plugin()`; `@plugin.setup` keeps `ctx.services`; settings are read through
+  `services.settings.get(...)` (a small proxy keeps the `get_config` name);
+- four typed subscriptions: `turn.before_start` (wake, returns `AddContext`),
+  `turn.reply_ready` (capture/decisions), `session.compacted` (session note),
+  `turn.end` (observations);
+- tool `anima_mem` declared with `@plugin.tool(toolset="anima")` and a typed signature
+  (`action, sujet, question, text, date, ref, budget`), description taken from the docstring.
+
+Checks: `hermes plugins validate --require-sdk` OK, `hermes plugins doctor` OK (1 tool,
+4 hooks), manifest regenerated, offline `TestHost` run 14/14 (wake, mini packet, tool).
+Installed (0.9.0) and enabled on all 9 Hermes profiles.
