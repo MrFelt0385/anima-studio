@@ -511,7 +511,7 @@ pub fn create(j: &Journal, nf: &NewFact) -> Result<(String, bool), String> {
             Some(&nf.remplace),
             Some(&sujet),
             None,
-            json!({"par": id, "le": today()}),
+            json!({"par": id, "le": valide_du}),
         )
         .map_err(|e| e.to_string())?;
     }

@@ -91,6 +91,7 @@ pub fn build_sujets(st: &Facts, sujets_vault: &[crate::sujets::Sujet], today: &s
 
     let mut cap: usize = 150; // coupe par ligne de sujet
     let mut voix_n: usize = 4;
+    let mut ancres_n: usize = 2; // faits récents servis en texte intégral
     let mut sujet_n: usize = if groupes.is_empty() { sujets_vault.len() } else { groupes.len() };
     loop {
         let mut lines: Vec<String> = Vec::new();
@@ -100,7 +101,7 @@ pub fn build_sujets(st: &Facts, sujets_vault: &[crate::sujets::Sujet], today: &s
                 lines.push(String::new());
             }
         }
-        lines.push(format!("Aujourd'hui : {today} (les [J-N] comptent en jours avant aujourd'hui)."));
+        lines.push(format!("Aujourd'hui : {today} (les [J-N] comptent en jours avant aujourd'hui ; pour un écart de dates : compte en jours, puis convertis en semaines (÷7) ou en mois (÷30))."));
         lines.push("## THEME — SUJETS ACTIFS".to_string());
         if !sujets_vault.is_empty() {
             let mut sv: Vec<&crate::sujets::Sujet> = sujets_vault
@@ -154,7 +155,27 @@ pub fn build_sujets(st: &Facts, sujets_vault: &[crate::sujets::Sujet], today: &s
         lines.push("## VOIX FINE — DERNIERS FAITS".to_string());
         for f in recents.iter().take(voix_n) {
             let niv = if f.preuve == crate::facts::Preuve::Etabli { String::new() } else { format!(" ({})", f.preuve.libelle()) };
-            lines.push(format!("- [{}] {} [{}]{}", f.valide_du, coupe(&f.texte, cap.max(120)), f.id, niv));
+            lines.push(format!("- [{}] ({}) {} [{}]{}", f.valide_du, jour_j(today, &f.valide_du), coupe(&f.texte, cap.max(120)), f.id, niv));
+        }
+        if ancres_n > 0 {
+            let ancres: Vec<&crate::facts::Fact> = recents
+                .iter()
+                .copied()
+                .filter(|f| f.texte.chars().count() > cap.max(120))
+                .take(ancres_n)
+                .collect();
+            if !ancres.is_empty() {
+                lines.push("## ANCRES — TEXTE INTÉGRAL".to_string());
+                for f in ancres {
+                    lines.push(format!(
+                        "- [{}] ({}) {} [{}]",
+                        f.valide_du,
+                        jour_j(today, &f.valide_du),
+                        f.texte.trim().replace('\n', " "),
+                        f.id
+                    ));
+                }
+            }
         }
         let text = lines.join("\n");
         let tokens = est_tokens(&text);
@@ -167,13 +188,16 @@ pub fn build_sujets(st: &Facts, sujets_vault: &[crate::sujets::Sujet], today: &s
                 .collect();
             return Wake { text, tokens, refs };
         }
-        // Rétreint : d'abord la VOIX, puis la coupe, puis le nombre de sujets.
+        // Rétreint : la VOIX, puis le nombre de sujets (on préfère perdre un sujet entier
+        // plutôt que de couper le texte de tous), puis la coupe, puis les ANCRES.
         if voix_n > 1 {
             voix_n -= 1;
-        } else if cap > 60 {
-            cap -= 30;
         } else if sujet_n > 2 {
             sujet_n -= 1;
+        } else if cap > 60 {
+            cap -= 30;
+        } else if ancres_n > 0 {
+            ancres_n -= 1;
         } else {
             // dernier recours : coupe nette au budget, la dernière ligne tronquée porte déjà sa réf.
             let max_chars = budget * CHARS_PAR_TOKEN;
@@ -275,6 +299,21 @@ mod tests {
         for r in &w.refs {
             assert!(w.text.contains(r));
         }
+    }
+
+    #[test]
+    fn wake_ancres_texte_integral_et_jours() {
+        let j = tmp_journal("ancres");
+        let long = "Décision détaillée qui dépasse la coupe de 150 caractères et qui doit être servie en entier dans la section ANCRES pour être comprise, avec ses dates et son contexte complet : elle explique pourquoi la troncature perdait le sens.".to_string();
+        assert!(long.chars().count() > 150);
+        let id = add(&j, "anima", &long, "2026-12-22");
+        let st = Facts::from_events(&j.read_all().unwrap());
+        let w = build(&st, "2026-12-23", 450, None);
+        assert!(w.text.contains("## ANCRES — TEXTE INTÉGRAL"), "{}", w.text);
+        assert!(w.text.contains(&long), "texte intégral attendu dans ANCRES");
+        assert!(w.text.contains("(J-1)"), "J-N attendu sur VOIX FINE");
+        assert!(w.text.contains(&id));
+        assert!(w.tokens <= 450, "tokens={}", w.tokens);
     }
 
     #[test]
