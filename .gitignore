@@ -3,3 +3,5 @@ target/
 .DS_Store
 apps/studio/ui/snapshot.json
 apps/studio/ui/snapshot.js
+__pycache__/
+*.pyc
