@@ -3,8 +3,15 @@ name = "anima-bench"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Bancs d'ANIMA Studio (rejeu des mesures : LongMemEval oracle, banc privé, Q14, Q15, acteurs)"
+description = "Bancs d'ANIMA Studio — étage 0 reproductible (LongMemEval_S, BM25, sans LLM ni clé)"
 
 [lib]
 name = "anima_bench"
 path = "src/lib.rs"
+
+[[bin]]
+name = "anima-bench"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = "1"
