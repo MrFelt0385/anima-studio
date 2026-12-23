@@ -37,7 +37,7 @@ pub fn rebuild(home: &Path, facts: &Facts) -> Result<usize, String> {
         .map_err(|e| e.to_string())?;
         conn.execute(
             "INSERT INTO faits_fts (id, sujet, texte) VALUES (?1, ?2, ?3)",
-            params![f.id, f.sujet, f.texte],
+            params![f.id, f.sujet, texte_indexable(&f.texte)],
         )
         .map_err(|e| e.to_string())?;
         n += 1;
@@ -45,14 +45,46 @@ pub fn rebuild(home: &Path, facts: &Facts) -> Result<usize, String> {
     Ok(n)
 }
 
-/// Expression FTS5 à partir d'une requête libre : mots (≥ 2 lettres), joints par OR.
+/// 4-grammes de caractères d'un mot (un mot de moins de 4 lettres n'en a aucun).
+fn ngrammes_mot(w: &str) -> Vec<String> {
+    let c: Vec<char> = w.chars().collect();
+    if c.len() < 4 {
+        return Vec::new();
+    }
+    (0..=c.len() - 4).map(|i| c[i..i + 4].iter().collect()).collect()
+}
+
+/// Texte indexé « combo » : chaque mot + ses 4-grammes (stemming sans langue :
+/// « décision » et « décisions » partagent dec i/ecis/cisi/isio/sion).
+pub fn texte_indexable(texte: &str) -> String {
+    let mut out: Vec<String> = Vec::new();
+    for w in texte
+        .split_whitespace()
+        .map(|w| w.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase())
+        .filter(|w| !w.is_empty())
+    {
+        out.extend(ngrammes_mot(&w));
+        out.push(w);
+    }
+    out.join(" ")
+}
+
+/// Expression FTS5 à partir d'une requête libre : mots (≥ 2 lettres) et leurs 4-grammes, joints par OR.
 pub fn requete_fts(q: &str) -> String {
-    let terms: Vec<String> = q
+    let mut vus = std::collections::HashSet::new();
+    let mut terms: Vec<String> = Vec::new();
+    for w in q
         .split_whitespace()
         .map(|w| w.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase())
         .filter(|w| w.chars().count() >= 2)
-        .collect();
-    terms.iter().map(|t| format!("\"{t}\"")).collect::<Vec<_>>().join(" OR ")
+    {
+        for t in std::iter::once(w.clone()).chain(ngrammes_mot(&w)) {
+            if vus.insert(t.clone()) {
+                terms.push(format!("\"{t}\""));
+            }
+        }
+    }
+    terms.join(" OR ")
 }
 
 /// Recherche plein texte : (id, sujet, preuve, texte) triés par pertinence BM25.
@@ -125,5 +157,14 @@ mod tests {
         assert_eq!(r2.len(), 1);
         assert!(r2[0].3.contains("Bastia"));
         assert!(search(&home, "zzzzzz", 5).unwrap().is_empty());
+        // 4-grammes : une forme fléchie retrouve le fait (« décisions » → « décision »)
+        let mut c = NewFact::default();
+        c.sujet = "demo".into();
+        c.texte = "La décision du conseil est prise.".into();
+        create(&j, &c).unwrap();
+        let st = Facts::from_events(&j.read_all().unwrap());
+        rebuild(&home, &st).unwrap();
+        let r3 = search(&home, "decisions", 5).unwrap();
+        assert!(!r3.is_empty() && r3[0].3.contains("décision"), "{:?}", r3);
     }
 }
