@@ -112,3 +112,22 @@ vitesse n'est pas un enjeu (l'appel LLM dure des secondes). Le gain du port comp
 
 Ordre proposé : porter ces 6 fonctions en Rust (une commande CLI chacune), brancher le plugin
 dessus, supprimer `memory_logic.py`, puis rejouer la porte 1 (3 sessions neuves).
+
+## 23/12/2026 — parité TERMINÉE (commit aee2116)
+
+`memory_logic.py` retiré du profil anima-test (renommé `.bak-2026-12-23`) ; tout passe par le
+binaire `anima` :
+
+- `anima plugin decisions <texte>` → JSON des décisions explicites ;
+- `anima plugin constellation <texte> --vault V` → JSON (slug, coeur, charge, indice, coeur_coupe) ;
+- `anima plugin usage <slug> <reponse> --vault V` → `1`/`0` (utilité du sujet) ;
+- `anima plugin match <texte> [--seuil] --vault V` → JSON (score, slug) ;
+- `anima plugin echeances --horizon N --vault V` → JSON (slug, title, echeance, nxt, days) ;
+- `anima plugin capture <texte> --vault V` → JSON (slug, via, secret, assertions) ;
+- `anima plugin supersede <slug> <texte>` → JSON (mode, id) ;
+- `anima plugin note-block <budget> <texte>` → bloc de réinjection de la note ;
+- `anima session note <etat.json> <Sessions> --json` → (path, texte, lignes, chars, wrote).
+
+Tests : 76 tests `anima-core` (dont 5 nouveaux dans `parite.rs`). Essai réel des hooks du
+plugin (faux ctx) : réveil, mini-paquet sur mention, constellation par ancre, décision —
+tous OK sans `memory_logic.py`. Reste : rejouer la porte 1 (3 sessions neuves).
