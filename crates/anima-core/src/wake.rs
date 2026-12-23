@@ -109,14 +109,35 @@ pub fn build_sujets(st: &Facts, sujets_vault: &[crate::sujets::Sujet], today: &s
                 .filter(|s| !matches!(s.status.as_str(), "archive" | "archivé" | "archived"))
                 .collect();
             sv.sort_by(|a, b| b.last_touch.cmp(&a.last_touch));
-            for s in sv.iter().take(sujet_n) {
+            // Hiérarchie explicite : un sujet cité dans les `sous_cibles` d'un autre lui est
+            // rattaché (ligne ↳, sans sa cible) au lieu d'être listé à plat.
+            let attache = |s: &crate::sujets::Sujet| -> bool {
+                sv.iter().any(|p| p.topic != s.topic && p.sous_cibles.iter().any(|c| c == &s.topic))
+            };
+            let mut ordre: Vec<(bool, &crate::sujets::Sujet)> = Vec::new();
+            for s in sv.iter() {
+                if attache(s) {
+                    continue;
+                }
+                ordre.push((false, s));
+                for e in sv.iter().filter(|e| s.sous_cibles.iter().any(|c| c == &e.topic)) {
+                    if e.topic != s.topic {
+                        ordre.push((true, e));
+                    }
+                }
+            }
+            for (est_attache, s) in ordre.iter().take(sujet_n) {
                 let td = if s.last_touch.is_empty() { String::new() } else { format!(" · {}", jour_j(today, &s.last_touch)) };
-                let detail = if s.cible.is_empty() {
-                    coupe(&s.prochain_pas, cap)
+                if *est_attache {
+                    lines.push(format!("  ↳ {} · {}{} — {}", s.topic, s.title, td, coupe(&s.prochain_pas, cap)));
                 } else {
-                    format!("cible : {} · prochain pas : {}", coupe(&s.cible, cap), coupe(&s.prochain_pas, cap))
-                };
-                lines.push(format!("- {} · {}{} — {}", s.topic, s.title, td, detail));
+                    let detail = if s.cible.is_empty() {
+                        coupe(&s.prochain_pas, cap)
+                    } else {
+                        format!("cible : {} · prochain pas : {}", coupe(&s.cible, cap), coupe(&s.prochain_pas, cap))
+                    };
+                    lines.push(format!("- {} · {}{} — {}", s.topic, s.title, td, detail));
+                }
             }
         } else {
             if groupes.is_empty() {
@@ -299,6 +320,32 @@ mod tests {
         for r in &w.refs {
             assert!(w.text.contains(r));
         }
+    }
+
+    #[test]
+    fn wake_rattache_sous_cible_a_son_parent() {
+        let j = tmp_journal("hier");
+        add(&j, "anima-memoire", "Le fait du parent.", "2026-12-22");
+        add(&j, "anima-reflexion", "Le fait de l'enfant.", "2026-12-22");
+        let st = Facts::from_events(&j.read_all().unwrap());
+        let mut parent = crate::sujets::Sujet {
+            topic: "anima-memoire".into(),
+            title: "ANIMA".into(),
+            status: "actif".into(),
+            last_touch: "2026-12-23".into(),
+            ..Default::default()
+        };
+        parent.sous_cibles = vec!["anima-reflexion".into()];
+        let enfant = crate::sujets::Sujet {
+            topic: "anima-reflexion".into(),
+            title: "Réflexion".into(),
+            status: "actif".into(),
+            last_touch: "2026-12-23".into(),
+            ..Default::default()
+        };
+        let w = build_sujets(&st, &[parent, enfant], "2026-12-23", 450, None);
+        assert!(w.text.contains("  ↳ anima-reflexion"), "{}", w.text);
+        assert!(w.text.find("anima-memoire").unwrap() < w.text.find("anima-reflexion").unwrap());
     }
 
     #[test]
