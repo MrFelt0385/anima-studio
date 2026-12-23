@@ -14,6 +14,7 @@ pub mod home;
 pub mod index;
 pub mod journal;
 pub mod mini;
+pub mod parite;
 pub mod projection;
 pub mod refs;
 pub mod source;

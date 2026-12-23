@@ -86,3 +86,29 @@ Rappel : le plugin reste branché sur `mem.py` jusqu'à ce que la colonne « ét
 3. Source `[]` (références `R-`) pour `cmd_source` / `cmd_verifier`.
 4. Paliers/chaleur : `cmd_hot`, `cmd_tiers`, `age_days`, `age_label`, `voyant`.
 5. Alors seulement : shim `anima` à la place de `mem` (même API) + rejouer la porte 1 (3 sessions neuves).
+
+## Mise à jour 23/12/2026 — ce qui reste vraiment en Python
+
+Le plugin Hermès est chargé par le gateway comme module Python (`register(ctx)` → hooks) :
+il ne peut pas être un binaire Rust. Ce qui est visable, c'est **coquille Python minimale +
+toute la logique en Rust**. État vérifié dans le code :
+
+Déjà en Rust (appelé par le plugin ou prêt) : `wake`, `brief`, `verifier`, `source`,
+`echeances_dues` (chaleur.rs), `voyant`, `match_topics`, `match_topics_gated`, `micro_rappel`,
+`mini_paquet` (mini.rs), `observation_session`, `set_last_topic`, `get_last_topic` (session.rs),
+`extract_assertions`, `route_capture`, `a_secret` (capture.rs), `sujets`, `search`.
+
+Encore appelé en Python depuis `__init__.py` (memory_logic.py) :
+- `constellation` (2 appels) + `emotion_label` (heuristique, aucun modèle)
+- `response_uses_topic` (1)
+- `decision_lines` (1)
+- `_coupe_phrase` (1)
+- `topic_mini_packet` (fallback si `anima mini` échoue ; `mini_paquet` Rust est simplifié)
+- `supersede_target` (partiel)
+
+Mesure du coût : un appel CLI `anima` = 5,5 ms (`last`) à 14,8 ms (`rappel` avec vault) → la
+vitesse n'est pas un enjeu (l'appel LLM dure des secondes). Le gain du port complet =
+**une seule source de vérité** (plus de règle dupliquée Python/Rust), pas la performance.
+
+Ordre proposé : porter ces 6 fonctions en Rust (une commande CLI chacune), brancher le plugin
+dessus, supprimer `memory_logic.py`, puis rejouer la porte 1 (3 sessions neuves).

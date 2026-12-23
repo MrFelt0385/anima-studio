@@ -518,14 +518,23 @@ fn session_cmd(args: &[String]) {
         .map(|v| anima_core::sujets::charger_sujets(&std::path::Path::new(&v).join("2-Chantiers")))
         .unwrap_or_default();
     match anima_core::session::observation_session(&st, &sujets, &etat_s, std::path::Path::new(&dir)) {
-        Ok(n) => println!(
-            "{}{} — {} ligne(s), {} car. → {}",
-            if n.wrote { "note écrite" } else { "note inchangée" },
-            "",
-            n.lignes,
-            n.chars,
-            n.path
-        ),
+        Ok(n) => {
+            if has_flag(&args[2..], "--json") {
+                println!(
+                    "{}",
+                    json!({"path": n.path, "texte": n.texte, "lignes": n.lignes, "chars": n.chars, "wrote": n.wrote})
+                );
+            } else {
+                println!(
+                    "{}{} — {} ligne(s), {} car. → {}",
+                    if n.wrote { "note écrite" } else { "note inchangée" },
+                    "",
+                    n.lignes,
+                    n.chars,
+                    n.path
+                )
+            }
+        }
         Err(e) => {
             eprintln!("anima session note : {e}");
             std::process::exit(1);
@@ -1062,6 +1071,7 @@ fn main() {
         Some("faits") => faits_cmd(&args[1..]),
         Some("session") => session_cmd(&args[1..]),
         Some("capturer") => capturer_cmd(&args[1..]),
+        Some("plugin") => plugin_cmd(&args[1..]),
         Some("sessions") => sessions_cmd(&args[1..]),
         Some("search") => search_cmd(&args[1..]),
         Some("stats") => stats_cmd(),
@@ -1070,6 +1080,96 @@ fn main() {
         Some("ref") => ref_cmd(&args[1..]),
         Some(cmd) => {
             eprintln!("anima : commande inconnue « {cmd} » (voir anima --help)");
+            std::process::exit(2);
+        }
+    }
+}
+
+/// Façade JSON du plugin anima-memory (parité avec l'ex-memory_logic.py) :
+/// decisions, constellation, usage, match, echeances, capture, supersede.
+fn plugin_cmd(args: &[String]) {
+    let sous = args.first().cloned().unwrap_or_default();
+    let rest = &args[1..];
+    let vault = flag(rest, "--vault").or_else(|| std::env::var("ANIMA_VAULT").ok()).unwrap_or_default();
+    let dir = std::path::Path::new(&vault).join("2-Chantiers");
+    let h = home::anima_home();
+    match sous.as_str() {
+        "decisions" => {
+            let texte = rest.first().cloned().unwrap_or_default();
+            let l = anima_core::parite::decision_lines(&texte, 2);
+            println!("{}", serde_json::to_string(&l).unwrap_or_else(|_| "[]".into()));
+        }
+        "constellation" => {
+            let texte = rest.first().cloned().unwrap_or_default();
+            let c = anima_core::parite::constellation(&dir, &texte);
+            println!("{}", serde_json::to_string(&c).unwrap_or_else(|_| "[]".into()));
+        }
+        "usage" => {
+            let slug = rest.first().cloned().unwrap_or_default();
+            let resp = rest.get(1).cloned().unwrap_or_default();
+            println!("{}", if anima_core::parite::response_uses_topic(&dir, &slug, &resp) { "1" } else { "0" });
+        }
+        "match" => {
+            let texte = rest.first().cloned().unwrap_or_default();
+            let seuil: f64 = flag(rest, "--seuil").and_then(|s| s.parse().ok()).unwrap_or(2.0);
+            let sujets = anima_core::sujets::charger_sujets(&dir);
+            let hs = anima_core::mini::match_topics_gated(&sujets, &texte, 3, seuil);
+            let arr: Vec<Value> = hs.iter().map(|(sc, slug)| json!({"score": sc, "slug": slug})).collect();
+            println!("{}", serde_json::to_string(&arr).unwrap_or_else(|_| "[]".into()));
+        }
+        "echeances" => {
+            let horizon: i64 = flag(rest, "--horizon").and_then(|x| x.parse().ok()).unwrap_or(7);
+            let today = flag(rest, "--today").unwrap_or_else(anima_core::facts::today);
+            let sujets = anima_core::sujets::charger_sujets(&dir);
+            let arrete: Vec<Value> = anima_core::chaleur::echeances_dues(&sujets, &today, horizon)
+                .iter()
+                .map(|(slug, title, ech, days)| {
+                    let nxt = sujets.iter().find(|s| &s.topic == slug).map(|s| {
+                        let t = s.prochain_pas.trim();
+                        t.chars().take(120).collect::<String>()
+                    }).unwrap_or_default();
+                    json!({"slug": slug, "title": title, "echeance": ech, "nxt": nxt, "days": days})
+                })
+                .collect();
+            println!("{}", serde_json::to_string(&arrete).unwrap_or_else(|_| "[]".into()));
+        }
+        "capture" => {
+            let texte = rest.first().cloned().unwrap_or_default();
+            let seuil: f64 = flag(rest, "--seuil").and_then(|s| s.parse().ok()).unwrap_or(2.0);
+            let sujets = anima_core::sujets::charger_sujets(&dir);
+            let (slug, via) = anima_core::capture::route_capture(&sujets, &texte, seuil);
+            let assertions: Vec<Value> = anima_core::capture::extract_assertions(&texte, 2)
+                .iter()
+                .map(|a| json!({"kind": a.genre, "text": a.texte}))
+                .collect();
+            let out = json!({
+                "slug": slug, "via": via,
+                "secret": anima_core::capture::a_secret(&texte),
+                "assertions": assertions,
+            });
+            println!("{out}");
+        }
+        "note-block" => {
+            let budget: usize = rest.first().and_then(|x| x.parse().ok()).unwrap_or(200);
+            let texte = rest.get(1).cloned().unwrap_or_default();
+            println!("{}", anima_core::parite::session_note_block(&texte, budget));
+        }
+        "supersede" => {
+            let slug = rest.first().cloned().unwrap_or_default();
+            let texte = rest.get(1).cloned().unwrap_or_default();
+            let (_, st) = etat(&h);
+            let live: Vec<(String, String)> = st
+                .facts
+                .iter()
+                .filter(|f| f.sujet == slug && f.statut == anima_core::facts::Statut::Vive)
+                .map(|f| (f.id.clone(), f.texte.clone()))
+                .collect();
+            let id = anima_core::parite::supersede_target(&live, &texte).unwrap_or_default();
+            let out = json!({"mode": anima_core::parite::sup_mode(&texte), "id": id});
+            println!("{out}");
+        }
+        _ => {
+            eprintln!("anima plugin <decisions|constellation|usage|match|echeances|capture|supersede> …");
             std::process::exit(2);
         }
     }

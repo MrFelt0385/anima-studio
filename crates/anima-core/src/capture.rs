@@ -14,6 +14,10 @@ pub struct Assertion {
     pub priorite: i32,
 }
 
+pub fn stop_pub() -> &'static [&'static str] {
+    stop()
+}
+
 fn stop() -> &'static [&'static str] {
     &[
         "voir", "vois", "voyons", "let", "go", "stp", "svp", "plait", "plaît", "check", "test", "tests", "fais", "faut",
