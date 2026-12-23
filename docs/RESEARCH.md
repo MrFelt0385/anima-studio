@@ -1,0 +1,81 @@
+# Research notes — ANIMA Studio
+
+*What was measured, what worked, what failed, and how to reproduce it.*
+
+The bench is **LongMemEval_S** (500 questions, full haystack, 6 question types). Reader:
+DeepSeek (v4.1 flash), official yes/no judge, temperature 0. Numbers below are exact.
+Everything that failed is kept.
+
+## Protocol (agreed before spending a token)
+
+1. **Stage 0 — free.** Any hypothesis is first tested without an LLM (coverage, recall@k,
+   oracle checks). No stage 0 signal, no spend.
+2. **Stage 1 — 120 paired questions** (20 per type, seed 42), same reader, same judge, same
+   question sample for baseline and variant. Threshold: **+4 points / 100** and McNemar
+   p < 0.10. Costs ~1.5 M tokens.
+3. **Stage 2 — 500 questions** only if stage 1 passes.
+4. Every test is written to a register *before* it is run (hypothesis, cost, stopping rule).
+
+## Established (do not re-test)
+
+| # | What | Result |
+|---|---|---|
+| A1 | verbatim anchor lines instead of truncation (3 sessions) | 0.518 → **0.656** |
+| A2 | 5 sessions per question | 0.736 |
+| A3 | 8 sessions | 0.762 (ceiling) |
+| A4 | selector `b + 0.5·dense` (BM25 max-line + dense) | recall@1 **0.846**, @3 **0.944** |
+| A6 | temporal prompt (dates) | 0.684 vs 0.64 |
+| A7 | **SEL5 + temporal prompt = 0.772 (386/500)** | best pipeline |
+| A8 | enriched query (date / 5W) | degrades (0.944 → 0.912 @3) |
+| A9 | recency | 4.2 % @1 |
+| A10 | all-gold coverage: top1 0.284, top3 0.748, **top5 0.816** | — |
+| A12 | LIGHT wake (THEME+LEVIER+VOIX) ≈ FULL | 86.5 % vs 86.0 % |
+| A13 | session note + packet | 0.85 (summary alone 0.62) |
+| A14 | **coverage × reading law**: covered 86.5 % (n=408) vs uncovered 35.9 % (n=92); 0.816×0.865 + 0.184×0.359 = 0.773 ≈ 0.772 measured | bottleneck = reading |
+
+Oracle context upper bound: **0.858** (429/500). Baseline simple pipeline: 0.472.
+
+## Stage 0 (free, 2026-12-23)
+
+- **E0-1/E0-3 — context windows ±N.** First measured on truncated lines (artifact), then
+  redone on the real text: ±0 67.7 % (7 % of text) · ±1 81.9 % · ±2 85.4 % (35 %) · ±3 86.9 %
+  · ±5 89.2 % · full 92.1 %. *The elbow is at ±2.*
+- **E0-4 — lexical constellation** (top1 + Jaccard neighbours): all-gold k=5 .816 → .842
+  (+2.6). Dense neighbours were worse (.774). → stage 1 candidate.
+- **E0-5 — adaptive k** (threshold on top-1 score): k mean 2.53, all-gold .746 vs .748 for
+  fixed k=3 → no gain.
+- **E0-6 — abstention door** (30 unanswerable questions): SEL5+T already right on 26/30 →
+  maximum upside +4 questions (+0.8 pt). Low interest.
+- **E0-7 — n-grams (character 4-grams).** BM25 lines: words .758/.920 → words+char4
+  **.832/.932**; word bigrams .778/.914 (nothing). Selector b+d0.5: .846/.944 → **.888/.952**
+  (+4.2 @1); all-gold top5 .816 → **.846**. → stage 1 candidate.
+
+## Stage 1 (120 paired questions, baseline SEL5+T = 0.817 = 98/120)
+
+| # | Hypothesis | Result | McNemar | Verdict |
+|---|---|---|---|---|
+| E1-1 | ±2 context windows | **−9.2 pts** (87/120) | p = 0.027 | rejected — cheaper costs accuracy |
+| E1-2 | constellation | +1.7 pts (100/120) | p = 0.804 | not confirmed |
+| E1-3 | session drawers | **−2.5 pts** (95/120), 17 598 tok/q | p = 0.678 | not confirmed, and not cheaper |
+| E1-5 | SEL5+T + 4-grams | **0.0 pt** (98/120), 7 gained / 7 lost | p = 1.000 | null — coverage gains did not convert |
+
+**Lessons.** (1) The selector can get better without the final answer getting better: the
+reading side is the bottleneck. (2) Cheap wins came from *what the reader sees* (verbatim
+anchors, dates), not from *how many sessions* are retrieved. (3) A free stage 0 is worth
+running before paying for stage 1, but it does not predict stage 1: of four stage-1
+hypotheses, zero passed.
+
+## Reproduce
+
+```bash
+# stage 0, deterministic, no key, ~2–7 s on the 277 MB file
+cargo run --release -p anima-bench -- lme longmemeval_s_cleaned.json
+cargo run --release -p anima-bench -- lme longmemeval_s_cleaned.json --ngram
+# → words 0.758 / 0.920 / 0.956 / 0.970 / 0.976 (recall@1,3,6,9,18)
+# → +4-grams 0.832 / 0.932 / 0.962 / 0.972 / 0.986
+```
+
+The Rust bench is a faithful port of the Python Stage-0 scripts (`bench-publics/`,
+kept in the French working repository): same stop words, same NFD→ASCII tokenization,
+same BM25 (k1=1.2, b=0.75, 5-term expansion), same top-30 lines. Both produce identical
+digits.

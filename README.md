@@ -1,12 +1,145 @@
 # ANIMA Studio
 
-Mémoire vivante, locale et mono-utilisateur — le journal est la vérité, l'index est jetable.
-Rust (cœur), CLI `anima` (façade de `mem`), application Tauri.
+**A living memory for an AI assistant — local, single-user, free.**
+The journal is the truth; every index is disposable.
 
-- Cahier des charges : v1.1 (22 décembre 2026)
-- Licence : MIT
-- ORCID : 0009-0000-1482-3137
+ANIMA Studio is a small Rust memory engine (core library, `anima` CLI, Tauri desktop app)
+that lets an AI agent pick a long-running project back up without being told its goal or
+its state again. It was born from a question about human memory — how a mind holds *topics*
+rather than transcripts — and was then subjected to a public benchmark, one hypothesis at
+a time, with the negative results kept on file.
 
-## État
+- **License:** MIT
+- **Author:** François Bernabe — ORCID [0009-0000-1482-3137](https://orcid.org/0009-0000-1482-3137)
+- **Status:** v1.0 — single-user, macOS first
+- **Language of the code and of the live notes:** French (the project's working language). This README and the files in `docs/` are in English.
 
-Étape 0 — squelette du workspace. Voir `docs/PLAN_V1.md`.
+---
+
+## Why it exists
+
+Agent "memory" products usually work one of two ways: they re-embed a transcript and
+search it, or they call a language model at write time to extract and rewrite facts. Both
+cost money on every message, and both blur the line between what was *said* and what the
+system *decided*. ANIMA Studio takes the opposite bet:
+
+1. **A journal is the only truth.** Every fact, proof, supersession, rejection, is an event
+   appended to a hash-chained journal (`~/.anima/journal.jsonl`). Nothing is ever edited or
+   deleted; corrections are new events.
+2. **Facts are born with a proof status, not a summary.** Each fact carries its origin,
+   its *status* (`vive`, `supplantee`, `ecartee`, `dormante`), its date of validity, and a
+   verdict from an arbiter rule — so "what I believe now" is a computable view of a ledger.
+3. **Memory is organised by topic, like a vault.** Topics are plain Markdown notes in an
+   Obsidian vault (frontmatter: goal, next step, deadline, anchors, sub-goals). The vault
+   is human-readable; the core only reads and writes it.
+4. **What is remembered is the verbatim, not a paraphrase.** The wake-up packet injects
+   full anchor lines from the journal — the numbers and sentences that carry the evidence
+   — because everything we measured says summaries lose the details that matter.
+5. **Zero LLM in the core.** Assembly, search, indexing, ranking, capture decisions are
+   deterministic Rust. No API key is needed to run ANIMA Studio.
+
+The friendly name of the first prototype was **ANIMA Memory** (Python); `anima-memory`
+still names the Hermès plugin that talks to the engine. ANIMA Studio is its evolution.
+
+---
+
+## How it works (the mechanisms)
+
+### The wake packet — once per session
+At the start of a session the agent receives a compact packet (budget `S`–`XL`, default
+**1000 tokens**), always in the same order:
+
+- **`## THEME — SUJETS ACTIFS`** — the active topics, with their goal, next step, age in
+  days, and their last journal line. Sub-goals declared in a note's `sous_cibles` are
+  attached under their parent (`↳`) rather than listed flat.
+- **`## LE LEVIER`** — per topic, the most recent fact.
+- **`## VOIX FINE`** — the latest facts, verbatim.
+- **`## ANCRES — TEXTE INTÉGRAL`** — two recent facts injected in full (not truncated), plus
+  the instruction for the reader to compute deadlines from dates.
+
+### The mini packet — every turn after
+When the user's message mentions a topic (by name, lexical score, or an *anchor* keyword in
+the vault note), the next turn receives a small topic packet: goal, next step, recent
+facts, due deadlines. When no topic is matched, nothing is injected.
+
+### Search
+SQLite FTS5 over the facts (and the vault notes), tokenized with **words + character
+4-grams** — a language-free stemmer (French `décision`/`décisions` match), BM25 ranking.
+
+### Capture
+User assertions can be routed to a topic (title/slug, lexical, anchor), checked for secrets,
+extracted (max 2 per message) and written only if the arbiter accepts them: a source or an
+origin is required. Explicit decisions (`Décision : …`) and supersession ("finalement je
+remplace X") are supported.
+
+### The journal (ledger)
+Append-only JSON lines, hash-chained, with references (`F-…`, `E-…`, `R-…`). `anima verify`
+re-checks the chain. `anima ref <REF>` shows any event in full. The SQLite index is
+rebuildable at any time from the journal (`anima index rebuild`).
+
+---
+
+## The benchmark, honestly
+
+LongMemEval_S, 500 questions, full haystack. Reader: DeepSeek (v4.1 flash), official
+yes/no judge, temperature 0. Public protocol and full log in [`docs/RESEARCH.md`](docs/RESEARCH.md).
+
+| Pipeline | Accuracy (500 q) |
+|---|---|
+| Simple pipeline (v0) | **0.472** |
+| SEL5+T — selector `b + 0.5·dense`, top-5 sessions, temporal prompt | **0.772** |
+| Oracle context (upper bound) | 0.858 |
+
+What the measurements showed, and what they destroyed:
+
+- **Coverage × reading law.** When the right sessions are in the top-5, answers are right
+  86.5 % of the time; when they are not, 35.9 %. The bottleneck is *reading*, not retrieval
+  (recall@3 = 0.944, recall@5 = 0.960).
+- **Stage 0 (free, no LLM) then stage 1 (120 paired questions, +4 pts threshold, McNemar).**
+  Of four stage-1 hypotheses, none was confirmed: ±2 context windows **−9.2**, lexical
+  constellation **+1.7** (n.s.), session drawers **−2.5**, 4-gram retrieval **0.0** (the
+  +3.0 coverage gain did not convert into accuracy).
+- **What did work:** verbatim anchors (+24 pts), a one-line temporal instruction (+4.4),
+  and a two-stage selector (BM25 + dense max, weight 0.5).
+
+The whole log — including the failures — is in [`docs/RESEARCH.md`](docs/RESEARCH.md) and in the French working journal `JOURNAL_DEV.md`.
+
+---
+
+## Repository layout
+
+```
+crates/anima-core/   core: facts, journal, sujets (vault), wake, mini, search, capture,
+                     chaleur (heat/tiers/deadlines), session notes, parité (plugin logic)
+crates/anima-cli/    the `anima` command line (also the JSON façade the plugin calls)
+crates/anima-bench/  reproducible stage-0 bench: LongMemEval_S BM25 in Rust (no LLM, no key)
+apps/studio/         Tauri 2 desktop app (read-only + manual writes: fact, proof, reject, sleep)
+python/              shim (mem API → anima CLI) — being retired
+docs/                VISION, RESEARCH (English), PARITE_PLUGIN, PLAN_V1
+```
+
+## Quick start
+
+```bash
+cargo build --release
+target/release/anima --help                       # CLI
+target/release/anima wake --vault <path-to-vault>  # print a wake packet
+target/release/anima index rebuild                 # rebuild the FTS index from the journal
+target/release/anima-bench lme <longmemeval_s_cleaned.json>            # BM25, 500 q
+target/release/anima-bench lme <longmemeval_s_cleaned.json> --ngram    # + 4-grams
+```
+
+The bench is deterministic and needs neither key nor model: it prints the stage-0 numbers
+quoted above (`0.758/0.920/0.956/0.970/0.976` words; `0.832/0.932/0.962/0.972/0.986`
+with 4-grams) in a few seconds.
+
+## What is in the repo right now
+
+- The **engine**, the **CLI**, the **Tauri app** and the **Rust bench** — all tests green
+  (`cargo test`).
+- The **research record** (what was tested, what failed, exact numbers) in `docs/`.
+- No personal data: the vault and journal used in development are private and excluded.
+
+## License
+
+MIT — see [LICENSE](LICENSE). If you use this work, please cite the author's ORCID above.
