@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2560 800" width="2560" height="800" role="img" aria-label="ANIMA Studio — a living, verbatim-first memory for AI assistants">
+  <defs>
+    <radialGradient id="pupil" cx="38%" cy="35%" r="75%">
+      <stop offset="0%" stop-color="#0D0F14"/>
+      <stop offset="100%" stop-color="#4D6BFE"/>
+    </radialGradient>
+  </defs>
+  <rect width="2560" height="800" fill="#F3EFE7"/>
+  <circle cx="345" cy="352" r="104" fill="none" stroke="#4D6BFE" stroke-width="25"/>
+  <circle cx="345" cy="352" r="44" fill="url(#pupil)"/>
+  <text x="506" y="330" font-family="Georgia, 'Times New Roman', serif" font-size="196" fill="#1C1A17">ANIMA Studio</text>
+  <text x="506" y="414" font-family="-apple-system, 'Helvetica Neue', Segoe UI, Arial, sans-serif" font-size="62" fill="#504E4A">A living, verbatim-first memory for AI assistants</text>
+  <text x="506" y="486" font-family="-apple-system, 'Helvetica Neue', Segoe UI, Arial, sans-serif" font-size="44" fill="#4D6BFE">Rust core  ·  local &amp; free  ·  MIT  ·  LongMemEval_S bench</text>
+  <line x1="506" y1="688" x2="2406" y2="688" stroke="#D2CCC0" stroke-width="4"/>
+  <text x="506" y="742" font-family="-apple-system, 'Helvetica Neue', Segoe UI, Arial, sans-serif" font-size="44" fill="#504E4A">github.com/MrFelt0385/anima-studio</text>
+</svg>

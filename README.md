@@ -1,5 +1,7 @@
 # ANIMA Studio
 
+![ANIMA Studio — a living, verbatim-first memory for AI assistants](docs/assets/banner.svg)
+
 **A living memory for an AI assistant — local, single-user, free.**
 The journal is the truth; every index is disposable.
 
@@ -12,7 +14,7 @@ a time, with the negative results kept on file.
 - **License:** MIT
 - **Author:** François Bernabe — ORCID [0009-0000-1482-3137](https://orcid.org/0009-0000-1482-3137)
 - **Status:** v1.0 — single-user, macOS first
-- **Language of the code and of the live notes:** French (the project's working language). This README and the files in `docs/` are in English.
+- **Language:** English (README, docs, code comments, commit history). The personal vault data used in development is French.
 
 ---
 
@@ -123,6 +125,7 @@ python/              shim (mem API → anima CLI) — being retired
 docs/                VISION, RESEARCH, PARITE_PLUGIN, PLAN_V1 (all English)
 scripts/             verif_post_update.py — 14 post-upgrade checks (plugin, binary,
                      journal, wake and hooks through hermes_sdk.testing.TestHost, logs)
+docs/assets/         banner.svg, social-preview.png (repository visuals)
 ```
 
 ## Quick start
