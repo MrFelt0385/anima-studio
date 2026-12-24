@@ -59,16 +59,21 @@ Oracle context upper bound: **0.858** (429/500). Baseline simple pipeline: 0.472
 | E1-3 | session drawers | **−2.5 pts** (95/120), 17 598 tok/q | p = 0.678 | not confirmed, and not cheaper |
 | E1-5 | SEL5+T + 4-grams | **0.0 pt** (98/120), 7 gained / 7 lost | p = 1.000 | null — coverage gains did not convert |
 | E1-6 | reader-written SQL over the raw haystack (FTS5 + LIKE, ≤3 rounds) | **−2.5 pts** (95/120), 2.3 queries/q | p = 0.720 | not confirmed — loses on assistant-recall questions (−45 pts there), gains on preference (+20) and temporal (+10) |
+| E1-7 | dream layer: cross-session rare-4-gram pairs rewritten as one-line « rêveries », top-3 added to the SEL5+T context | **−4.2 pts** (93/120); block present in 21/120 q only | p = 0.227 | not confirmed — the dream text does not beat the noise of a rerun (±3 pts) |
 
 **Lessons.** (1) The selector can get better without the final answer getting better: the
 reading side is the bottleneck. (2) Cheap wins came from *what the reader sees* (verbatim
 anchors, dates), not from *how many sessions* are retrieved. (3) A free stage 0 is worth
-running before paying for stage 1, but it does not predict stage 1: of five stage-1
+running before paying for stage 1, but it does not predict stage 1: of six stage-1
 hypotheses, zero passed. (4) Letting the reader write its own SQL over the raw haystack
 (the recursive-language-model idea) does not beat the fixed context: −2.5 pts (p = 0.72).
 It helps on preference (+20) and temporal (+10) questions and loses on assistant-recall
 questions (−45) — the fixed blocks (observations, recent sessions) carry what a bare
-SQL session does not recover.
+SQL session does not recover. (5) A derived « rêverie » layer (LLM reflections over
+cross-session pairs, in the spirit of Generative Agents reflections and A-MEM links)
+did not convert either: −4.2 pts (p = 0.23), and the block only matched 21/120
+questions; a rerun without the block already moves ±3 pts. Six stage-1 hypotheses,
+zero confirmed.
 
 ## Reproduce
 
