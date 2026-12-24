@@ -61,7 +61,7 @@ Oracle context upper bound: **0.858** (429/500). Baseline simple pipeline: 0.472
 | E1-6 | reader-written SQL over the raw haystack (FTS5 + LIKE, ≤3 rounds) | **−2.5 pts** (95/120), 2.3 queries/q | p = 0.720 | not confirmed — loses on assistant-recall questions (−45 pts there), gains on preference (+20) and temporal (+10) |
 | E1-7 | reader prompt v2 — explicit counting, latest-date arbitration, preference answers, time arithmetic (from the v37 failure autopsy) | **0.0 pt** (98/120), 3 gained / 3 lost | p = 1.000 | not confirmed — the reader does not follow added method rules |
 | E1-8 | evidence-pieces block: the 20 BM25-top lines of the haystack, dated and role-tagged, appended newest→oldest | **+1.9 pts** (mean 0.825 vs 0.806, 3 passes each) | t = 1.12, McNemar p = 0.45 | not confirmed — gains on multi-session (+10) and preference (+8), loses on temporal (−10) |
-| E1-9 | E1-8 + every date annotated with its day ordinal `[jN]` (date arithmetic = integer subtraction) | **+2.8 pts** (0.833 vs 0.806, 3 passes) | t = 1.63, p = 0.105; majority McNemar 7↑/1↓, p = 0.070 | signal, below the +4 pt bar — temporal recovered 0.67→0.80; preference fell back 0.75→0.67 |
+| E1-9 | E1-8 + every date annotated with its day ordinal `[jN]` (date arithmetic = integer subtraction) | **+1.5 pts** over 6 passes vs 6 (0.826 vs 0.811) | t = 1.03, p = 0.307 (question-level); pass-level p = 0.126 | not confirmed — 3-pass reading was +2.8 (p=0.105); the gain shrank with more passes. Temporal recovered in 3-pass reading only |
 
 **Lessons.** (1) The selector can get better without the final answer getting better: the
 reading side is the bottleneck. (2) Cheap wins came from *what the reader sees* (verbatim
@@ -74,9 +74,10 @@ questions (−45) — the fixed blocks (observations, recent sessions) carry wha
 SQL session does not recover. (5) Telling the reader the method (count then answer, latest date wins, write the
 subtraction) changes nothing: +0.0 pt (p = 1.00). The failure has to be fixed in the
 context or the data, not in the instructions.
-(6) Baseline noise, measured on 3 identical reruns with the cached observations:
-97, 97, 96 / 120 (0.808 ± 0.004); 7 questions out of 120 flip from run to run.
-A gain below ~+3 pts cannot be seen on the 120-question sample.
+(6) Baseline noise, measured on 6 identical reruns with the cached observations:
+97, 97, 96, 101, 96, 97 / 120 (mean 0.811, sd 1.9 questions — spread 96–101);
+7 questions out of 120 flip from run to run. A single pass can be 2 pts off:
+no single-pass comparison is reliable, take 3+ passes and compare the means.
 
 ## Reproduce
 
