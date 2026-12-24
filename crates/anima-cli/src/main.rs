@@ -28,6 +28,7 @@ fn usage() {
     println!("  anima mini <sujet> [\"<question>\"] [--vault] · rappel [--vault]");
     println!("  anima hot | tiers | echeances [--horizon N] [--today] · voyant <sujet>  [--vault]");
     println!("  anima nuit [--vault <vault>] [--today DATE] [--sans-journal] [--sans-copie]   (répare, trie, échéances — aucun fait écrit)");
+    println!("  anima reve [--n 5] [--max-df 3] [--json]   (carnet de la nuit : paires de faits croisées par 4-grammes rares)");
     println!("  anima source <s:sess/m:id|sujet> [--needle] [--db] · verifier \"<question>\" [--sujet] [--vault]");
     println!("  anima last <session_id> [sujet]   (dernier sujet touché, état par session)");
     println!("  anima pull <sujet> · search <mots> · stats · export [--format md|json] [--out fichier]");
@@ -792,6 +793,34 @@ fn chaleur_cmd(quoi: &str, args: &[String]) {
 /// Night pass, v0: repair (chain check, index rebuild, journal backup) and
 /// read-only triage (heat tiers, due deadlines). It never writes a fact and
 /// never applies decay: it only appends one `nuit` event carrying the counts.
+fn reve_cmd(args: &[String]) {
+    let h = home::anima_home();
+    let (_, st) = etat(&h);
+    let n: usize = flag(args, "--n").and_then(|x| x.parse().ok()).unwrap_or(5);
+    let max_df: usize = flag(args, "--max-df").and_then(|x| x.parse().ok()).unwrap_or(3);
+    let today = flag(args, "--today").unwrap_or_else(anima_core::facts::today);
+    let cands = anima_core::reve::candidats(&st, n, max_df);
+    let carnet = serde_json::json!({"date": today, "pairs": cands});
+    let path = h.join("carnet_nuit.json");
+    let _ = std::fs::write(&path, serde_json::to_string_pretty(&carnet).unwrap_or_default());
+    if has_flag(args, "--json") {
+        println!("{}", serde_json::to_string_pretty(&cands).unwrap_or_default());
+        return;
+    }
+    println!("🌙 Carnet de la nuit — {} rapprochement(s)", cands.len());
+    for (i, r) in cands.iter().enumerate() {
+        println!(
+            "{}. {} ({}) × {} ({}) — score {:.1} — communs : {}",
+            i + 1, r.a, r.sujet_a, r.b, r.sujet_b, r.score, r.communs.join(" ")
+        );
+        println!("   A : {}", r.texte_a.chars().take(160).collect::<String>());
+        println!("   B : {}", r.texte_b.chars().take(160).collect::<String>());
+    }
+    if cands.is_empty() {
+        println!("  (aucune coïncidence rare ce soir)");
+    }
+}
+
 fn nuit_cmd(args: &[String]) {
     let h = home::anima_home();
     let (j, st) = etat(&h);
@@ -1167,6 +1196,7 @@ fn main() {
         Some("echeances") => chaleur_cmd("echeances", &args[1..]),
         Some("voyant") => chaleur_cmd("voyant", &args[1..]),
         Some("nuit") => nuit_cmd(&args[1..]),
+        Some("reve") => reve_cmd(&args[1..]),
         Some("source") => source_cmd(&args[1..]),
         Some("verifier") => verifier_cmd(&args[1..]),
         Some("brief") => brief_cmd(&args[1..]),
