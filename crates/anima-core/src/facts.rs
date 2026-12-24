@@ -83,12 +83,22 @@ impl Default for Statut {
 pub enum TypeFait {
     Fait,
     Recit,
+    Etat,
+    Evenement,
+    Preference,
+    Plan,
+    Assistant,
 }
 impl TypeFait {
     pub fn parse(s: &str) -> Option<TypeFait> {
         match s.trim().to_lowercase().as_str() {
             "fait" => Some(TypeFait::Fait),
             "recit" | "récit" => Some(TypeFait::Recit),
+            "etat" | "état" => Some(TypeFait::Etat),
+            "evenement" | "événement" | "évènement" => Some(TypeFait::Evenement),
+            "preference" | "préférence" => Some(TypeFait::Preference),
+            "plan" => Some(TypeFait::Plan),
+            "assistant" => Some(TypeFait::Assistant),
             _ => None,
         }
     }
@@ -96,7 +106,16 @@ impl TypeFait {
         match self {
             TypeFait::Fait => "fait",
             TypeFait::Recit => "recit",
+            TypeFait::Etat => "etat",
+            TypeFait::Evenement => "evenement",
+            TypeFait::Preference => "preference",
+            TypeFait::Plan => "plan",
+            TypeFait::Assistant => "assistant",
         }
+    }
+    /// Un evenement ne se supplante jamais : il reste, c'est l'etat qui change.
+    pub fn supplante(self) -> bool {
+        !matches!(self, TypeFait::Evenement)
     }
 }
 impl Default for TypeFait {
@@ -469,6 +488,12 @@ pub fn create(j: &Journal, nf: &NewFact) -> Result<(String, bool), String> {
                         old.sujet, sujet
                     ));
                 }
+                if !old.r#type.supplante() {
+                    return Err(format!(
+                        "un événement ne se supplante pas : {} est un événement (le fait reste ; c'est l'état qui change)",
+                        old.id
+                    ));
+                }
             }
         }
     }
@@ -693,6 +718,42 @@ mod tests {
         let e = create(&j, &n2).unwrap_err();
         assert!(e.contains("sujets différents"));
         assert_eq!(j.read_all().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn un_evenement_ne_se_supplante_pas() {
+        let j = tmp_journal("evt");
+        let mut n1 = nf("demo", "Réunion le 3 mai à Lyon.");
+        n1.r#type = TypeFait::Evenement;
+        let (id1, _) = create(&j, &n1).unwrap();
+        let mut n2 = nf("demo", "Réunion reportée au 10 mai à Lyon.");
+        n2.remplace = id1.clone();
+        let e = create(&j, &n2).unwrap_err();
+        assert!(e.contains("événement"), "{}", e);
+        assert_eq!(j.read_all().unwrap().len(), 1);
+        // l'état, lui, se supplante
+        let mut e1 = nf("demo", "L'atelier est à Lyon.");
+        e1.r#type = TypeFait::Etat;
+        let (ide1, _) = create(&j, &e1).unwrap();
+        let mut e2 = nf("demo", "L'atelier est à Paris.");
+        e2.r#type = TypeFait::Etat;
+        e2.remplace = ide1.clone();
+        assert!(create(&j, &e2).is_ok());
+    }
+
+    #[test]
+    fn type_riche_parse_et_ecrit() {
+        for (t, s) in [
+            (TypeFait::Etat, "etat"),
+            (TypeFait::Evenement, "evenement"),
+            (TypeFait::Preference, "preference"),
+            (TypeFait::Plan, "plan"),
+            (TypeFait::Assistant, "assistant"),
+        ] {
+            assert_eq!(TypeFait::parse(s), Some(t));
+            assert_eq!(t.as_str(), s);
+        }
+        assert_eq!(TypeFait::parse("état"), Some(TypeFait::Etat));
     }
 
     #[test]

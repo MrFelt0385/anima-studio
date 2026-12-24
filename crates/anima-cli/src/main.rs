@@ -11,7 +11,7 @@ fn usage() {
     println!("usage :");
     println!("  anima journal add <kind> [--objet REF] [--sujet S] [--acteur A-…] [--payload JSON]");
     println!("  anima journal verify | tail [N]");
-    println!("  anima fait new <sujet> <texte> [--preuve etabli|demontre|rapporte|conteste] [--type fait|recit]");
+    println!("  anima fait new <sujet> <texte> [--preuve etabli|demontre|rapporte|conteste] [--type fait|recit|etat|evenement|preference|plan|assistant]");
     println!("               [--valide YYYY-MM-DD] [--source S] [--origines R-…,R-…] [--reserves a|b]");
     println!("               [--tags a,b] [--deduit] [--remplace F-…] [--acteur A-…] [--pour A-…]");
     println!("  anima fait list [sujet] [--tous] [--acteur A-…] [--pour A-…]");
@@ -415,7 +415,7 @@ fn dossier_cmd(args: &[String]) {
                     "faits": fs.iter().map(|f| {
                         let old = st.facts.iter().find(|x| x.id == f.remplace);
                         json!({
-                            "id": f.id, "date": f.valide_du, "texte": f.texte,
+                            "id": f.id, "date": f.valide_du, "texte": f.texte, "type": f.r#type.as_str(),
                             "remplace": if f.remplace.is_empty() { None } else { Some(f.remplace.clone()) },
                             "ancien": old.map(|o| json!({"id": o.id, "date": o.valide_du, "texte": o.texte})),
                             "contestations": f.contestations.len(),
@@ -430,7 +430,8 @@ fn dossier_cmd(args: &[String]) {
     for (s, fs) in &bloc {
         println!("## {} — {} fait(s) vivant(s)", s, fs.len());
         for f in fs {
-            println!("- [{} {}] {} [{}]", f.valide_du, jour_n_cli(&f.valide_du), f.texte.replace('\n', " "), f.id);
+            let ty = if f.r#type.as_str() == "fait" { String::new() } else { format!(" ({})", f.r#type.as_str()) };
+            println!("- [{} {}]{} {} [{}]", f.valide_du, jour_n_cli(&f.valide_du), ty, f.texte.replace('\n', " "), f.id);
             if !f.remplace.is_empty() {
                 match st.facts.iter().find(|x| x.id == f.remplace) {
                     Some(o) => println!("   ⟵ remplace [{} {}] {} [{}]", o.valide_du, jour_n_cli(&o.valide_du), o.texte.replace('\n', " "), o.id),

@@ -200,7 +200,8 @@ pub fn build_sujets(st: &Facts, sujets_vault: &[crate::sujets::Sujet], today: &s
         lines.push("## VOIX FINE — DERNIERS FAITS".to_string());
         for f in recents.iter().take(voix_n) {
             let niv = if f.preuve == crate::facts::Preuve::Etabli { String::new() } else { format!(" ({})", f.preuve.libelle()) };
-            lines.push(format!("- [{}] ({}, {}) {} [{}]{}", f.valide_du, jour_j(today, &f.valide_du), jour_n(&f.valide_du), coupe(&f.texte, cap.max(120)), f.id, niv));
+            let ty = if f.r#type.as_str() == "fait" { String::new() } else { format!(" ({})", f.r#type.as_str()) };
+            lines.push(format!("- [{}] ({}, {}) {} [{}]{}{}", f.valide_du, jour_j(today, &f.valide_du), jour_n(&f.valide_du), coupe(&f.texte, cap.max(120)), f.id, niv, ty));
         }
         if ancres_n > 0 {
             let ancres: Vec<&crate::facts::Fact> = recents
