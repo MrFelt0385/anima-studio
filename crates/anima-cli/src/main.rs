@@ -27,6 +27,7 @@ fn usage() {
     println!("  anima sujet <touch|next|echeance|absence> <sujet> <texte|date> [--ref] [--deduit] [--vault <vault>]");
     println!("  anima mini <sujet> [\"<question>\"] [--vault] · rappel [--vault]");
     println!("  anima hot | tiers | echeances [--horizon N] [--today] · voyant <sujet>  [--vault]");
+    println!("  anima nuit [--vault <vault>] [--today DATE] [--sans-journal] [--sans-copie]   (répare, trie, échéances — aucun fait écrit)");
     println!("  anima source <s:sess/m:id|sujet> [--needle] [--db] · verifier \"<question>\" [--sujet] [--vault]");
     println!("  anima last <session_id> [sujet]   (dernier sujet touché, état par session)");
     println!("  anima pull <sujet> · search <mots> · stats · export [--format md|json] [--out fichier]");
@@ -783,6 +784,102 @@ fn chaleur_cmd(quoi: &str, args: &[String]) {
     }
 }
 
+/// Night pass, v0: repair (chain check, index rebuild, journal backup) and
+/// read-only triage (heat tiers, due deadlines). It never writes a fact and
+/// never applies decay: it only appends one `nuit` event carrying the counts.
+fn nuit_cmd(args: &[String]) {
+    let h = home::anima_home();
+    let (j, st) = etat(&h);
+    let today = flag(args, "--today").unwrap_or_else(anima_core::facts::today);
+    let vault = flag(args, "--vault").or_else(|| std::env::var("ANIMA_VAULT").ok());
+    let sujets = vault
+        .as_ref()
+        .map(|v| anima_core::sujets::charger_sujets(&std::path::Path::new(v).join("2-Chantiers")))
+        .unwrap_or_default();
+
+    // 1) repair: hash chain, index, backup copy
+    let chaine_ok = j.verify().is_ok();
+    let chaine = match j.verify() {
+        Ok(n) => format!("{n} événements, chaîne valide"),
+        Err(e) => format!("CHAÎNE INVALIDE — {e}"),
+    };
+    let idx_n = anima_core::index::rebuild(&h, &st).unwrap_or(0);
+    let mut copie = String::from("—");
+    if !has_flag(args, "--sans-copie") && j.path.exists() {
+        let dir = h.join("backups");
+        let dest = dir.join(format!("journal-{today}.jsonl"));
+        let _ = std::fs::create_dir_all(&dir);
+        if dest.exists() {
+            copie = format!("{} (déjà là)", dest.file_name().unwrap_or_default().to_string_lossy());
+        } else if std::fs::copy(&j.path, &dest).is_ok() {
+            copie = dest.file_name().unwrap_or_default().to_string_lossy().to_string();
+        } else {
+            copie = "échec".to_string();
+        }
+    }
+
+    // 2) triage: heat tiers and due deadlines (read-only)
+    let (mut chaud, mut frais, mut actif, mut dormant, mut froid) = (0usize, 0usize, 0usize, 0usize, 0usize);
+    for s in &sujets {
+        match anima_core::chaleur::tier_of(&s.last_touch, &today) {
+            "chaud" => chaud += 1,
+            "frais" => frais += 1,
+            "actif" => actif += 1,
+            "dormant" => dormant += 1,
+            "froid" => froid += 1,
+            _ => {}
+        }
+    }
+    let dues = anima_core::chaleur::echeances_dues(&sujets, &today, 0);
+    let vivants = st.vivants().len();
+
+    println!("🌙 nuit — {today}");
+    println!("  réparé   : {chaine} · index reconstruit ({idx_n} faits) · copie {copie}");
+    if sujets.is_empty() {
+        println!("  trié     : — (aucun sujet lu ; --vault ou ANIMA_VAULT attendu)");
+    } else {
+        println!(
+            "  trié     : {} sujet(s) — {chaud} chaud · {frais} frais · {actif} actif · {dormant} dormant · {froid} froid",
+            sujets.len()
+        );
+    }
+    if dues.is_empty() {
+        println!("  à voir   : aucune échéance due · {vivants} fait(s) vivant(s)");
+    } else {
+        println!("  à voir   : {} échéance(s) due(s) · {vivants} fait(s) vivant(s)", dues.len());
+        for (slug, title, ech, days) in &dues {
+            let etat = if *days < 0 { format!("dépassée depuis {} j", -days) } else { format!("dans {} j", days) };
+            println!("      – {title} ({slug}) — {ech} ({etat})");
+        }
+    }
+
+    // 3) one journal line — the night's only footprint; no fact is touched
+    if !has_flag(args, "--sans-journal") {
+        let payload = json!({
+            "today": today,
+            "chaine_ok": chaine_ok,
+            "index": idx_n,
+            "copie": copie,
+            "sujets": sujets.len(),
+            "chaud": chaud,
+            "frais": frais,
+            "actif": actif,
+            "dormant": dormant,
+            "froid": froid,
+            "echeances_dues": dues.len(),
+            "vivants": vivants,
+        });
+        let acteur = flag(args, "--acteur").unwrap_or_else(|| "A-2".to_string());
+        match j.add("nuit", &acteur, None, None, None, payload) {
+            Ok(ev) => println!("  journal  : {} (nuit)", ev.ref_),
+            Err(e) => {
+                eprintln!("anima nuit : journal — {e}");
+                std::process::exit(1);
+            }
+        }
+    }
+}
+
 fn last_cmd(args: &[String]) {
     let h = home::anima_home();
     let sid = match args.first() {
@@ -1064,6 +1161,7 @@ fn main() {
         Some("tiers") => chaleur_cmd("tiers", &args[1..]),
         Some("echeances") => chaleur_cmd("echeances", &args[1..]),
         Some("voyant") => chaleur_cmd("voyant", &args[1..]),
+        Some("nuit") => nuit_cmd(&args[1..]),
         Some("source") => source_cmd(&args[1..]),
         Some("verifier") => verifier_cmd(&args[1..]),
         Some("brief") => brief_cmd(&args[1..]),
