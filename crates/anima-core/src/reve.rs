@@ -41,6 +41,15 @@ pub fn ngrams4(texte: &str) -> HashSet<String> {
     out
 }
 
+fn melange(s: &str) -> u64 {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in s.bytes() {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    h
+}
+
 /// v0 — plain rare-4-gram cross-topic pairs (no context).
 pub fn candidats(st: &Facts, n: usize, max_df: usize) -> Vec<Reve> {
     candidats_v1(st, "", &[], 30, n, max_df)
@@ -142,8 +151,11 @@ pub fn candidats_v2(
             .then_with(|| x.b.cmp(&y.b))
     });
     if lot > 0 && !out.is_empty() {
-        let shift = (lot * n.max(1)) % out.len();
-        out.rotate_left(shift);
+        // Chaque lot réordonne les candidats de façon déterministe (FNV de ids|lot) :
+        // les cycles de la nuit tirent ainsi des paires réellement différentes.
+        // le lot vient en tête de la clé : un lot en fin de chaîne ne changerait
+        // que l'octet final et garderait le même ordre (piège FNV rencontré).
+        out.sort_by_key(|r| melange(&format!("{}|{}|{}", lot, r.a, r.b)));
     }
     // Diversity: at most 2 incubated pairs, then the best rescue, the best
     // recent pair, then fill by score — incubation alone would eat every slot.
