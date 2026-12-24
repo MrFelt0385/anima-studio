@@ -158,10 +158,20 @@ pub fn build_sujets(st: &Facts, sujets_vault: &[crate::sujets::Sujet], today: &s
         for (nom, fs) in groupes.iter().take(sujet_n) {
             let dernier = &fs[0];
             let premier = fs[fs.len() - 1];
+            let remp = if !dernier.remplace.is_empty() {
+                st.facts
+                    .iter()
+                    .find(|f| f.id == dernier.remplace)
+                    .map(|o| format!(" · ⟵ « {} » ({})", coupe(&o.texte, cap), o.valide_du))
+                    .unwrap_or_default()
+            } else {
+                String::new()
+            };
             lines.push(format!(
-                "- {nom} : dernier {} ({}) · premier {} « {} » [{}] · {} faits",
+                "- {nom} : dernier {} ({}){} · premier {} « {} » [{}] · {} faits",
                 dernier.valide_du,
                 jour_j(today, &dernier.valide_du),
+                remp,
                 premier.valide_du,
                 coupe(&premier.texte, cap),
                 premier.id,
@@ -271,6 +281,22 @@ mod tests {
         assert_eq!(budget_de(Palier::S), 450);
         assert_eq!(budget_de(Palier::M), 550);
         assert_eq!(budget_de(Palier::L), 700);
+    }
+
+    #[test]
+    fn wake_montre_le_remplacement() {
+        let j = tmp_journal("remplace");
+        let a = add(&j, "anima", "Les widgets sont sans animation.", "2026-12-21");
+        let mut n = NewFact::default();
+        n.sujet = "anima".into();
+        n.texte = "Finalement les widgets sont avec animation.".into();
+        n.valide_du = "2026-12-22".into();
+        n.remplace = a.clone();
+        create(&j, &n).unwrap();
+        let st = Facts::from_events(&j.read_all().unwrap());
+        let w = build(&st, "2026-12-22", 450, None);
+        assert!(w.text.contains("⟵"), "{}", w.text);
+        assert!(w.text.contains("sans animation"), "{}", w.text);
     }
 
     #[test]

@@ -25,6 +25,7 @@ fn usage() {
     println!("  anima lint | compteur | acteurs [init | modele A-2 <modele>]");
     println!("  anima wake | brief [--budget N] [--vault <vault>] · resume <sujet>");
     println!("  anima janus [sujet] [--json] — lecture arrière : d'où vient un sujet (pivot + trace)");
+    println!("  anima dossier [sujet] [--json] — le dossier de preuves : faits vivants, chaîne ancien → nouveau, contestations");
     println!("  anima sujet <touch|next|echeance|absence> <sujet> <texte|date> [--ref] [--deduit] [--vault <vault>]");
     println!("  anima mini <sujet> [\"<question>\"] [--vault] · rappel [--vault]");
     println!("  anima hot | tiers | echeances [--horizon N] [--today] · voyant <sujet>  [--vault]");
@@ -379,6 +380,62 @@ fn janus_cmd(args: &[String]) {
         }
         if let Some((id, d)) = &j.pivot {
             println!("  ↳ pivot : [{}] {}", d, id);
+        }
+        println!();
+    }
+}
+
+/// Le dossier de preuves d'un sujet : les faits vivants, du plus récent au plus ancien,
+/// avec la chaîne ancien → nouveau (remplace) et les contestations.
+fn dossier_cmd(args: &[String]) {
+    use anima_core::facts::Statut;
+    let h = home::anima_home();
+    let (_, st) = etat(&h);
+    let filtre = args.iter().find(|a| !a.starts_with("--")).map(|s| s.as_str());
+    let out_json = args.iter().any(|a| a == "--json");
+    let mut sujets: Vec<String> = st.facts.iter().filter(|f| f.statut == Statut::Vive).map(|f| f.sujet.clone()).collect();
+    sujets.sort();
+    sujets.dedup();
+    let mut bloc = Vec::new();
+    for s in sujets.iter().filter(|s| filtre.map(|f| f == s.as_str()).unwrap_or(true)) {
+        let mut fs: Vec<_> = st.facts.iter().filter(|f| &f.sujet == s && f.statut == Statut::Vive).collect();
+        fs.sort_by(|a, b| (b.valide_du.as_str(), b.id.as_str()).cmp(&(a.valide_du.as_str(), a.id.as_str())));
+        bloc.push((s.clone(), fs));
+    }
+    if out_json {
+        let v: Vec<_> = bloc
+            .iter()
+            .map(|(s, fs)| {
+                json!({
+                    "sujet": s,
+                    "faits": fs.iter().map(|f| {
+                        let old = st.facts.iter().find(|x| x.id == f.remplace);
+                        json!({
+                            "id": f.id, "date": f.valide_du, "texte": f.texte,
+                            "remplace": if f.remplace.is_empty() { None } else { Some(f.remplace.clone()) },
+                            "ancien": old.map(|o| json!({"id": o.id, "date": o.valide_du, "texte": o.texte})),
+                            "contestations": f.contestations.len(),
+                        })
+                    }).collect::<Vec<_>>(),
+                })
+            })
+            .collect();
+        println!("{}", serde_json::to_string(&v).unwrap_or_else(|_| "[]".into()));
+        return;
+    }
+    for (s, fs) in &bloc {
+        println!("## {} — {} fait(s) vivant(s)", s, fs.len());
+        for f in fs {
+            println!("- [{}] {} [{}]", f.valide_du, f.texte.replace('\n', " "), f.id);
+            if !f.remplace.is_empty() {
+                match st.facts.iter().find(|x| x.id == f.remplace) {
+                    Some(o) => println!("   ⟵ remplace [{}] {} [{}]", o.valide_du, o.texte.replace('\n', " "), o.id),
+                    None => println!("   ⟵ remplace [{}]", f.remplace),
+                }
+            }
+            if !f.contestations.is_empty() {
+                println!("   ⚠ contesté ({} contestation(s))", f.contestations.len());
+            }
         }
         println!();
     }
@@ -1081,6 +1138,7 @@ fn main() {
         Some("--help") | Some("-h") | None => usage(),
         Some("wake") => wake_cmd(&args[1..]),
         Some("janus") => janus_cmd(&args[1..]),
+        Some("dossier") => dossier_cmd(&args[1..]),
         Some("journal") => journal_cmd(&args[1..]),
         Some("fait") => fait_cmd(&args[1..]),
         Some("index") => index_cmd(&args[1..]),
