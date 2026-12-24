@@ -67,6 +67,7 @@ Oracle context upper bound: **0.858** (429/500). Baseline simple pipeline: 0.472
 | E1-11 | two-pass reading — call 1 writes an EVIDENCE TABLE (date | speaker | verbatim quote | value | status), call 2 answers from the table + the E1-10 context | **s42: +6.9 pts** (0.881 vs 0.811; t=3.05, p=0.003; majority 11↑/2↓, p=0.023) — **s7: +6.1 pts** (0.839 vs 0.778; t=2.74, p=0.007; 11↑/2↓) | confirmed on both samples | the models' #1 mechanism works: making the reader write its own evidence rows before answering. vs E1-10 alone: +2.6 (p=0.12). All six types up |
 | E1-12 | question-type routing — the 2nd-pass prompt switches by detected type (count / preference / time / update), regex router | **−3.3 pts** vs E1-11 (0.847 vs 0.881; t=−1.87, p=0.064) | regex router agrees with the gold type only 58% (pref) and 75% (time) | dead — the router mis-routes |
 | E1-12b | same routing with the ORACLE type label (upper bound) | **−0.3 pts** vs E1-11 (0.878 vs 0.881; p=0.89) | — | dead — even perfect routing adds nothing on top of the two-pass table |
+| E1-13 | exhaustive sweep for counting questions — every user line of all 48 sessions matching a question term, dated, in a BALAYAGE block (47 questions tagged) | **−0.3 pts** vs E1-11 (0.878 vs 0.881; p = 0.84) | swept questions 0.88→0.84, others 0.88→0.90 | dead — more evidence did not fix miscounting on top of the table |
 
 **Lessons.** (1) The selector can get better without the final answer getting better: the
 reading side is the bottleneck. (2) Cheap wins came from *what the reader sees* (verbatim
