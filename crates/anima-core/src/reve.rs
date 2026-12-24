@@ -58,6 +58,20 @@ pub fn candidats_v1(
     n: usize,
     max_df: usize,
 ) -> Vec<Reve> {
+    candidats_v2(st, today, sujets_jour, age_dormant, n, max_df, 0)
+}
+
+/// v2 — v1 with a `lot` index (0 = first cycle of the night). Each lot rotates
+/// the candidate list so the successive cycles draw different pairs.
+pub fn candidats_v2(
+    st: &Facts,
+    today: &str,
+    sujets_jour: &[String],
+    age_dormant: i64,
+    n: usize,
+    max_df: usize,
+    lot: usize,
+) -> Vec<Reve> {
     let faits: Vec<&Fact> = st.vivants();
     let sets: Vec<HashSet<String>> = faits.iter().map(|f| ngrams4(&f.texte)).collect();
     let mut df: HashMap<String, usize> = HashMap::new();
@@ -127,6 +141,10 @@ pub fn candidats_v1(
             .then_with(|| x.a.cmp(&y.a))
             .then_with(|| x.b.cmp(&y.b))
     });
+    if lot > 0 && !out.is_empty() {
+        let shift = (lot * n.max(1)) % out.len();
+        out.rotate_left(shift);
+    }
     // Diversity: at most 2 incubated pairs, then the best rescue, the best
     // recent pair, then fill by score — incubation alone would eat every slot.
     if n == 0 || out.is_empty() {

@@ -354,8 +354,9 @@ fn lint_cmd() {
 }
 
 /// One line in the wake for the night's illuminated dreams (read-only, best-effort).
+/// Source: ~/.anima/eclairages.json (accumulated across the night's lots).
 fn ligne_carnet(h: &std::path::Path, today: &str) -> Option<String> {
-    let txt = std::fs::read_to_string(h.join("carnet_reve.json")).ok()?;
+    let txt = std::fs::read_to_string(h.join("eclairages.json")).ok()?;
     let v: serde_json::Value = serde_json::from_str(&txt).ok()?;
     let date = v.get("date").and_then(|d| d.as_str()).unwrap_or("");
     if !date.is_empty() && date != today {
@@ -844,7 +845,9 @@ fn reve_cmd(args: &[String]) {
             jour.push(s.topic.clone());
         }
     }
-    let cands = anima_core::reve::candidats_v1(&st, &today, &jour, 30, n, max_df);
+    let lot: usize = flag(args, "--lot").and_then(|x| x.parse().ok()).unwrap_or(0);
+    let lots: usize = flag(args, "--lots").and_then(|x| x.parse().ok()).unwrap_or(1);
+    let cands = anima_core::reve::candidats_v2(&st, &today, &jour, 30, n, max_df, lot);
     let contexte: Vec<serde_json::Value> = sujets
         .iter()
         .filter(|s| {
@@ -860,14 +863,14 @@ fn reve_cmd(args: &[String]) {
             })
         })
         .collect();
-    let carnet = serde_json::json!({"date": today, "pairs": cands, "contexte": contexte});
+    let carnet = serde_json::json!({"date": today, "lot": lot, "lots": lots, "pairs": cands, "contexte": contexte});
     let path = h.join("carnet_nuit.json");
     let _ = std::fs::write(&path, serde_json::to_string_pretty(&carnet).unwrap_or_default());
     if has_flag(args, "--json") {
         println!("{}", serde_json::to_string_pretty(&cands).unwrap_or_default());
         return;
     }
-    println!("🌙 Carnet de la nuit — {} rapprochement(s) — incubation : {}", cands.len(), if jour.is_empty() { "—".to_string() } else { jour.join(", ") });
+    println!("🌙 Carnet de la nuit — lot {}/{} — {} rapprochement(s) — incubation : {}", lot + 1, lots, cands.len(), if jour.is_empty() { "—".to_string() } else { jour.join(", ") });
     for (i, r) in cands.iter().enumerate() {
         let quoi = if r.raisons.is_empty() { String::new() } else { format!(" [{}]", r.raisons.join(" · ")) };
         println!(
