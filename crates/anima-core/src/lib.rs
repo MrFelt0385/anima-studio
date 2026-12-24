@@ -17,7 +17,6 @@ pub mod mini;
 pub mod parite;
 pub mod projection;
 pub mod refs;
-pub mod reve;
 pub mod source;
 pub mod sujets;
 pub mod session;

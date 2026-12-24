@@ -18,38 +18,11 @@ use crate::RefKind;
 pub const KINDS: &[&str] = &[
     "sujet_cree", "sujet_maj", "fait_cree", "fait_supplante", "fait_ecarte", "fait_dormant",
     "decision", "correction", "echec", "observation_session", "validation", "alias", "archivage",
-    "preuve_apportee", "nuit",
+    "preuve_apportee",
 ];
 
 pub fn is_known_kind(k: &str) -> bool {
     KINDS.contains(&k)
-}
-
-/// One-line digest of the most recent `nuit` event, when it is from today or
-/// yesterday (the night that just ended). None otherwise.
-pub fn nuit_ligne(evs: &[Event], today: &str) -> Option<String> {
-    let ev = evs.iter().rev().find(|e| e.kind == "nuit")?;
-    let d = ev.ts.get(..10)?;
-    let td = chrono::NaiveDate::parse_from_str(today, "%Y-%m-%d").ok()?;
-    let dd = chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d").ok()?;
-    let age = (td - dd).num_days();
-    if !(0..=1).contains(&age) {
-        return None;
-    }
-    let p = &ev.payload;
-    let n = |k: &str| p.get(k).and_then(|v| v.as_u64()).unwrap_or(0);
-    let chaine = if p.get("chaine_ok").and_then(|v| v.as_bool()).unwrap_or(false) { "chaîne OK" } else { "chaîne KO" };
-    let ech = n("echeances_dues");
-    let ech_txt = match ech {
-        0 => "aucune échéance due".to_string(),
-        1 => "1 échéance due".to_string(),
-        x => format!("{x} échéances dues"),
-    };
-    let heure = ev.ts.get(11..16).unwrap_or("");
-    Some(format!(
-        "🌙 Dernière nuit ({d} {heure}) : {chaine} · index {} faits · {} sujets ({} chaud · {} frais · {} actif · {} dormant · {} froid) · {ech_txt}",
-        n("index"), n("sujets"), n("chaud"), n("frais"), n("actif"), n("dormant"), n("froid")
-    ))
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
