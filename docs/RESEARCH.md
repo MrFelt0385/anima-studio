@@ -61,11 +61,12 @@ Oracle context upper bound: **0.858** (429/500). Baseline simple pipeline: 0.472
 | E1-6 | reader-written SQL over the raw haystack (FTS5 + LIKE, ≤3 rounds) | **−2.5 pts** (95/120), 2.3 queries/q | p = 0.720 | not confirmed — loses on assistant-recall questions (−45 pts there), gains on preference (+20) and temporal (+10) |
 | E1-7 | reader prompt v2 — explicit counting, latest-date arbitration, preference answers, time arithmetic (from the v37 failure autopsy) | **0.0 pt** (98/120), 3 gained / 3 lost | p = 1.000 | not confirmed — the reader does not follow added method rules |
 | E1-8 | evidence-pieces block: the 20 BM25-top lines of the haystack, dated and role-tagged, appended newest→oldest | **+1.9 pts** (mean 0.825 vs 0.806, 3 passes each) | t = 1.12, McNemar p = 0.45 | not confirmed — gains on multi-session (+10) and preference (+8), loses on temporal (−10) |
+| E1-9 | E1-8 + every date annotated with its day ordinal `[jN]` (date arithmetic = integer subtraction) | **+2.8 pts** (0.833 vs 0.806, 3 passes) | t = 1.63, p = 0.105; majority McNemar 7↑/1↓, p = 0.070 | signal, below the +4 pt bar — temporal recovered 0.67→0.80; preference fell back 0.75→0.67 |
 
 **Lessons.** (1) The selector can get better without the final answer getting better: the
 reading side is the bottleneck. (2) Cheap wins came from *what the reader sees* (verbatim
 anchors, dates), not from *how many sessions* are retrieved. (3) A free stage 0 is worth
-running before paying for stage 1, but it does not predict stage 1: of seven stage-1
+running before paying for stage 1, but it does not predict stage 1: of eight stage-1
 hypotheses, zero passed. (4) Letting the reader write its own SQL over the raw haystack
 (the recursive-language-model idea) does not beat the fixed context: −2.5 pts (p = 0.72).
 It helps on preference (+20) and temporal (+10) questions and loses on assistant-recall
