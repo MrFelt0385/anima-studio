@@ -63,12 +63,13 @@ Oracle context upper bound: **0.858** (429/500). Baseline simple pipeline: 0.472
 | E1-8 | evidence-pieces block: the 20 BM25-top lines of the haystack, dated and role-tagged, appended newest→oldest | **+1.9 pts** (mean 0.825 vs 0.806, 3 passes each) | t = 1.12, McNemar p = 0.45 | not confirmed — gains on multi-session (+10) and preference (+8), loses on temporal (−10) |
 | E1-9 | E1-8 + every date annotated with its day ordinal `[jN]` (date arithmetic = integer subtraction) | **+1.5 pts** over 6 passes vs 6 (0.826 vs 0.811) | t = 1.03, p = 0.307 (question-level); pass-level p = 0.126 | not confirmed — 3-pass reading was +2.8 (p=0.105); the gain shrank with more passes. Temporal recovered in 3-pass reading only |
 | E1-10 | E1-9 + reader prompt v2 (count aloud, latest date wins, preference answer, write the subtraction) — and PASSES THE BAR | **+4.3 pts** over 6 passes vs 6 (0.854 vs 0.811) | t = 2.46, p = 0.015 (question-level); pass-level t = 4.32, p = 0.0015; majority McNemar 7↑/2↓ (p = 0.18) | **stage-1 pass** — all six types up except single-session-user (flat); temporal 0.79→0.83, multi-session 0.60→0.69, preference 0.68→0.76, knowledge-update 0.83→0.87. Next: confirmation on a fresh sample |
+| E1-10 (confirmation) | fresh sample seed 7, 120 questions, 3+3 passes — observations rebuilt | **+2.2 pts** (0.800 vs 0.778; p = 0.319) | pooled 240 questions (s42 + s7): **+3.3 pts, t = 2.31, p = 0.022** | partially confirmed — direction holds in both samples (+4.3 then +2.2); the effect is real but nearer +2–3 pts than +4 |
 
 **Lessons.** (1) The selector can get better without the final answer getting better: the
 reading side is the bottleneck. (2) Cheap wins came from *what the reader sees* (verbatim
 anchors, dates), not from *how many sessions* are retrieved. (3) A free stage 0 is worth
 running before paying for stage 1, but it does not predict stage 1: of nine stage-1
-hypotheses, one passed the bar (E1-10, pending confirmation). (4) Letting the reader write its own SQL over the raw haystack
+hypotheses, one passed the bar (E1-10); confirmation on a fresh sample: +2.2 pts (p=0.32), pooled +3.3 pts (p=0.022) — real but modest. (4) Letting the reader write its own SQL over the raw haystack
 (the recursive-language-model idea) does not beat the fixed context: −2.5 pts (p = 0.72).
 It helps on preference (+20) and temporal (+10) questions and loses on assistant-recall
 questions (−45) — the fixed blocks (observations, recent sessions) carry what a bare
