@@ -46,7 +46,7 @@ pub struct Wake {
     pub refs: Vec<String>,
 }
 
-fn jour_j(today: &str, date: &str) -> String {
+pub fn jour_j(today: &str, date: &str) -> String {
     let d = |s: &str| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok();
     match (d(today), d(date)) {
         (Some(t), Some(x)) => format!("J-{}", (t - x).num_days()),
@@ -55,6 +55,12 @@ fn jour_j(today: &str, date: &str) -> String {
 }
 
 /// Numero de jour absolu (jours depuis le 1970-01-01) : l'ecart en jours entre deux dates = j2 - j1.
+/// Ecart en jours entre deux dates (a - b) : le calcul sort du lecteur.
+pub fn ecart_jours(a: &str, b: &str) -> Option<i64> {
+    let d = |s: &str| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok();
+    Some((d(a)? - d(b)?).num_days())
+}
+
 pub fn jour_n(date: &str) -> String {
     match chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d") {
         Ok(d) => {
@@ -178,8 +184,10 @@ pub fn build_sujets(st: &Facts, sujets_vault: &[crate::sujets::Sujet], today: &s
             } else {
                 String::new()
             };
+            let nc = fs.iter().filter(|f| !f.contestations.is_empty()).count();
+            let flag_c = if nc > 0 { format!(" · ⚠ {} contesté(s)", nc) } else { String::new() };
             lines.push(format!(
-                "- {nom} : dernier {} ({}, {}){} · premier {} « {} » [{}] · {} faits",
+                "- {nom} : dernier {} ({}, {}){} · premier {} « {} » [{}] · {} faits{}",
                 dernier.valide_du,
                 jour_j(today, &dernier.valide_du),
                 jour_n(&dernier.valide_du),
@@ -187,7 +195,8 @@ pub fn build_sujets(st: &Facts, sujets_vault: &[crate::sujets::Sujet], today: &s
                 premier.valide_du,
                 coupe(&premier.texte, cap),
                 premier.id,
-                fs.len()
+                fs.len(),
+                flag_c
             ));
         }
         if groupes.is_empty() && !sujets_vault.is_empty() {
@@ -201,7 +210,8 @@ pub fn build_sujets(st: &Facts, sujets_vault: &[crate::sujets::Sujet], today: &s
         for f in recents.iter().take(voix_n) {
             let niv = if f.preuve == crate::facts::Preuve::Etabli { String::new() } else { format!(" ({})", f.preuve.libelle()) };
             let ty = if f.r#type.as_str() == "fait" { String::new() } else { format!(" ({})", f.r#type.as_str()) };
-            lines.push(format!("- [{}] ({}, {}) {} [{}]{}{}", f.valide_du, jour_j(today, &f.valide_du), jour_n(&f.valide_du), coupe(&f.texte, cap.max(120)), f.id, niv, ty));
+            let cc = if f.contestations.is_empty() { String::new() } else { " ⚠ contesté".to_string() };
+            lines.push(format!("- [{}] ({}, {}) {} [{}]{}{}{}", f.valide_du, jour_j(today, &f.valide_du), jour_n(&f.valide_du), coupe(&f.texte, cap.max(120)), f.id, niv, ty, cc));
         }
         if ancres_n > 0 {
             let ancres: Vec<&crate::facts::Fact> = recents

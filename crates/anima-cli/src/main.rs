@@ -26,6 +26,7 @@ fn usage() {
     println!("  anima wake | brief [--budget N] [--vault <vault>] · resume <sujet>");
     println!("  anima janus [sujet] [--json] — lecture arrière : d'où vient un sujet (pivot + trace)");
     println!("  anima dossier [sujet] [--json] — le dossier de preuves : faits vivants, chaîne ancien → nouveau, contestations");
+    println!("  anima jours <AAAA-MM-JJ> [AAAA-MM-JJ] — écart en jours entre deux dates (ou depuis aujourd'hui)");
     println!("  anima sujet <touch|next|echeance|absence> <sujet> <texte|date> [--ref] [--deduit] [--vault <vault>]");
     println!("  anima mini <sujet> [\"<question>\"] [--vault] · rappel [--vault]");
     println!("  anima hot | tiers | echeances [--horizon N] [--today] · voyant <sujet>  [--vault]");
@@ -391,12 +392,29 @@ fn jour_n_cli(date: &str) -> String {
     anima_core::wake::jour_n(date)
 }
 
+fn jours_cmd(args: &[String]) {
+    let ds: Vec<&str> = args.iter().filter(|a| !a.starts_with("--")).map(|s| s.as_str()).collect();
+    let today = anima_core::facts::today();
+    match ds.len() {
+        0 => println!("usage : anima jours <AAAA-MM-JJ> [AAAA-MM-JJ]"),
+        1 => match anima_core::wake::ecart_jours(&today, ds[0]) {
+            Some(n) => println!("{} → {} : {} jours ({} = {})", ds[0], today, n, ds[0], anima_core::wake::jour_n(ds[0])),
+            None => println!("date invalide : {}", ds[0]),
+        },
+        _ => match anima_core::wake::ecart_jours(ds[1], ds[0]) {
+            Some(n) => println!("{} → {} : {} jours", ds[0], ds[1], n),
+            None => println!("date invalide"),
+        },
+    }
+}
+
 fn dossier_cmd(args: &[String]) {
     use anima_core::facts::Statut;
     let h = home::anima_home();
     let (_, st) = etat(&h);
     let filtre = args.iter().find(|a| !a.starts_with("--")).map(|s| s.as_str());
     let out_json = args.iter().any(|a| a == "--json");
+    let today = anima_core::facts::today();
     let mut sujets: Vec<String> = st.facts.iter().filter(|f| f.statut == Statut::Vive).map(|f| f.sujet.clone()).collect();
     sujets.sort();
     sujets.dedup();
@@ -431,7 +449,7 @@ fn dossier_cmd(args: &[String]) {
         println!("## {} — {} fait(s) vivant(s)", s, fs.len());
         for f in fs {
             let ty = if f.r#type.as_str() == "fait" { String::new() } else { format!(" ({})", f.r#type.as_str()) };
-            println!("- [{} {}]{} {} [{}]", f.valide_du, jour_n_cli(&f.valide_du), ty, f.texte.replace('\n', " "), f.id);
+            println!("- [{}, {} {}]{} {} [{}]", f.valide_du, anima_core::wake::jour_j(&today, &f.valide_du), jour_n_cli(&f.valide_du), ty, f.texte.replace('\n', " "), f.id);
             if !f.remplace.is_empty() {
                 match st.facts.iter().find(|x| x.id == f.remplace) {
                     Some(o) => println!("   ⟵ remplace [{} {}] {} [{}]", o.valide_du, jour_n_cli(&o.valide_du), o.texte.replace('\n', " "), o.id),
@@ -1144,6 +1162,7 @@ fn main() {
         Some("wake") => wake_cmd(&args[1..]),
         Some("janus") => janus_cmd(&args[1..]),
         Some("dossier") => dossier_cmd(&args[1..]),
+        Some("jours") => jours_cmd(&args[1..]),
         Some("journal") => journal_cmd(&args[1..]),
         Some("fait") => fait_cmd(&args[1..]),
         Some("index") => index_cmd(&args[1..]),
