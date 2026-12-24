@@ -54,6 +54,17 @@ fn jour_j(today: &str, date: &str) -> String {
     }
 }
 
+/// Numero de jour absolu (jours depuis le 1970-01-01) : l'ecart en jours entre deux dates = j2 - j1.
+pub fn jour_n(date: &str) -> String {
+    match chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d") {
+        Ok(d) => {
+            let e = chrono::NaiveDate::from_ymd_opt(1970, 1, 1).unwrap();
+            format!("j{}", (d - e).num_days())
+        }
+        Err(_) => "j?".to_string(),
+    }
+}
+
 fn coupe(s: &str, max: usize) -> String {
     let n = s.chars().count();
     if n <= max {
@@ -168,9 +179,10 @@ pub fn build_sujets(st: &Facts, sujets_vault: &[crate::sujets::Sujet], today: &s
                 String::new()
             };
             lines.push(format!(
-                "- {nom} : dernier {} ({}){} · premier {} « {} » [{}] · {} faits",
+                "- {nom} : dernier {} ({}, {}){} · premier {} « {} » [{}] · {} faits",
                 dernier.valide_du,
                 jour_j(today, &dernier.valide_du),
+                jour_n(&dernier.valide_du),
                 remp,
                 premier.valide_du,
                 coupe(&premier.texte, cap),
@@ -188,7 +200,7 @@ pub fn build_sujets(st: &Facts, sujets_vault: &[crate::sujets::Sujet], today: &s
         lines.push("## VOIX FINE — DERNIERS FAITS".to_string());
         for f in recents.iter().take(voix_n) {
             let niv = if f.preuve == crate::facts::Preuve::Etabli { String::new() } else { format!(" ({})", f.preuve.libelle()) };
-            lines.push(format!("- [{}] ({}) {} [{}]{}", f.valide_du, jour_j(today, &f.valide_du), coupe(&f.texte, cap.max(120)), f.id, niv));
+            lines.push(format!("- [{}] ({}, {}) {} [{}]{}", f.valide_du, jour_j(today, &f.valide_du), jour_n(&f.valide_du), coupe(&f.texte, cap.max(120)), f.id, niv));
         }
         if ancres_n > 0 {
             let ancres: Vec<&crate::facts::Fact> = recents

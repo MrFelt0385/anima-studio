@@ -387,6 +387,10 @@ fn janus_cmd(args: &[String]) {
 
 /// Le dossier de preuves d'un sujet : les faits vivants, du plus récent au plus ancien,
 /// avec la chaîne ancien → nouveau (remplace) et les contestations.
+fn jour_n_cli(date: &str) -> String {
+    anima_core::wake::jour_n(date)
+}
+
 fn dossier_cmd(args: &[String]) {
     use anima_core::facts::Statut;
     let h = home::anima_home();
@@ -426,10 +430,10 @@ fn dossier_cmd(args: &[String]) {
     for (s, fs) in &bloc {
         println!("## {} — {} fait(s) vivant(s)", s, fs.len());
         for f in fs {
-            println!("- [{}] {} [{}]", f.valide_du, f.texte.replace('\n', " "), f.id);
+            println!("- [{} {}] {} [{}]", f.valide_du, jour_n_cli(&f.valide_du), f.texte.replace('\n', " "), f.id);
             if !f.remplace.is_empty() {
                 match st.facts.iter().find(|x| x.id == f.remplace) {
-                    Some(o) => println!("   ⟵ remplace [{}] {} [{}]", o.valide_du, o.texte.replace('\n', " "), o.id),
+                    Some(o) => println!("   ⟵ remplace [{} {}] {} [{}]", o.valide_du, jour_n_cli(&o.valide_du), o.texte.replace('\n', " "), o.id),
                     None => println!("   ⟵ remplace [{}]", f.remplace),
                 }
             }
