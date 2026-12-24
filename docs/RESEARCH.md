@@ -75,6 +75,8 @@ Oracle context upper bound: **0.858** (429/500). Baseline simple pipeline: 0.472
 | E1-18 | two clocks — relative dates resolved against the message date and annotated inline (yesterday → yesterday(2023-05-19)) | −0.8 pts (0.872 vs 0.881; t=−0.65, p = 0.52) | — | no effect |
 | E1-19 | answer from the evidence table ONLY (no context) — DeepSeek « autour de la réponse, pas de l'archive » | −2.5 pts (0.856 vs 0.881; t=−1.38, p = 0.17) | — | the context is still needed; but a pass costs 0.09 $ |
 | E1-20 | verdict per row — the table adds a verdict column (INCLUS / PERIME / DOUBLON / PLAN / HORS-SUJET) and a RETENU: N line | −1.7 pts (0.864 vs 0.881; t=−1.42, p = 0.16) | — | no effect |
+| E1-21 | quote extended to 40 words (format tweak of E1-11) | −2.2 pts (0.858 vs 0.881; t=−1.38, p = 0.17) | — | worse |
+| E1-22 | status extended to 4 values (FAIT / PLAN / HYPOTHETIQUE / CORRIGE) | −0.9 pts (0.872 vs 0.881; p = 0.44) | — | no effect |
 
 **Lessons.** (1) The selector can get better without the final answer getting better: the
 reading side is the bottleneck. (2) Cheap wins came from *what the reader sees* (verbatim
