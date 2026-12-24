@@ -70,7 +70,7 @@ Oracle context upper bound: **0.858** (429/500). Baseline simple pipeline: 0.472
 reading side is the bottleneck. (2) Cheap wins came from *what the reader sees* (verbatim
 anchors, dates), not from *how many sessions* are retrieved. (3) A free stage 0 is worth
 running before paying for stage 1, but it does not predict stage 1: of nine stage-1
-hypotheses, one passed the bar (E1-10); confirmation on a fresh sample: +2.2 pts (p=0.32), pooled +3.3 pts (p=0.022) — real but modest. (4) Letting the reader write its own SQL over the raw haystack
+hypotheses, one passed the bar (E1-10); confirmation on a fresh sample: +2.2 pts (p=0.32), pooled +3.3 pts (p=0.022) — real but modest. Ten tested now: E1-11 (two-pass evidence table written by the reader) is the clear winner, +6.9 and +6.1 pts on the two samples. (4) Letting the reader write its own SQL over the raw haystack
 (the recursive-language-model idea) does not beat the fixed context: −2.5 pts (p = 0.72).
 It helps on preference (+20) and temporal (+10) questions and loses on assistant-recall
 questions (−45) — the fixed blocks (observations, recent sessions) carry what a bare
