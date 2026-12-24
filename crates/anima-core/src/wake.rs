@@ -159,10 +159,12 @@ pub fn build_sujets(st: &Facts, sujets_vault: &[crate::sujets::Sujet], today: &s
             let dernier = &fs[0];
             let premier = fs[fs.len() - 1];
             lines.push(format!(
-                "- {nom} : dernier {} ({}) · premier {} · {} faits",
+                "- {nom} : dernier {} ({}) · premier {} « {} » [{}] · {} faits",
                 dernier.valide_du,
                 jour_j(today, &dernier.valide_du),
                 premier.valide_du,
+                coupe(&premier.texte, cap),
+                premier.id,
                 fs.len()
             ));
         }
@@ -367,5 +369,18 @@ mod tests {
     fn days_counter_works() {
         assert_eq!(jour_j("2026-12-22", "2026-12-22"), "J-0");
         assert_eq!(jour_j("2026-12-22", "2026-12-19"), "J-3");
+    }
+
+    #[test]
+    fn wake_dit_dou_vient_le_sujet() {
+        let j = tmp_journal("janus");
+        let a = add(&j, "anima", "Le fait fondateur : la cible est la mémoire vivante.", "2026-12-20");
+        add(&j, "anima", "Le fait récent.", "2026-12-22");
+        let st = Facts::from_events(&j.read_all().unwrap());
+        let w = build(&st, "2026-12-22", 450, None);
+        assert!(w.text.contains("premier 2026-12-20 «"), "{}", w.text);
+        assert!(w.text.contains("Le fait fondateur"), "{}", w.text);
+        assert!(w.text.contains(&a), "{}", w.text);
+        assert!(w.tokens <= 450, "tokens={}", w.tokens);
     }
 }

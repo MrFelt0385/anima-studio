@@ -24,6 +24,7 @@ fn usage() {
     println!("  anima index rebuild | search <mots…>");
     println!("  anima lint | compteur | acteurs [init | modele A-2 <modele>]");
     println!("  anima wake | brief [--budget N] [--vault <vault>] · resume <sujet>");
+    println!("  anima janus [sujet] [--json] — lecture arrière : d'où vient un sujet (pivot + trace)");
     println!("  anima sujet <touch|next|echeance|absence> <sujet> <texte|date> [--ref] [--deduit] [--vault <vault>]");
     println!("  anima mini <sujet> [\"<question>\"] [--vault] · rappel [--vault]");
     println!("  anima hot | tiers | echeances [--horizon N] [--today] · voyant <sujet>  [--vault]");
@@ -348,6 +349,38 @@ fn lint_cmd() {
             println!("  - {p}");
         }
         std::process::exit(1);
+    }
+}
+
+/// Lecture arrière — le point de Janus : d'où vient un sujet, du plus ancien au plus récent.
+fn janus_cmd(args: &[String]) {
+    let h = home::anima_home();
+    let (_, st) = etat(&h);
+    let filtre = args.iter().find(|a| !a.starts_with("--")).map(|s| s.as_str());
+    let js = anima_core::janus::par_sujet(&st, filtre);
+    if args.iter().any(|a| a == "--json") {
+        let v: Vec<_> = js
+            .iter()
+            .map(|j| {
+                json!({
+                    "sujet": j.sujet,
+                    "pivot": j.pivot,
+                    "trace": j.trace.iter().map(|(d, i, t)| json!({"date": d, "id": i, "texte": t})).collect::<Vec<_>>(),
+                })
+            })
+            .collect();
+        println!("{}", serde_json::to_string(&v).unwrap_or_else(|_| "[]".into()));
+        return;
+    }
+    for j in &js {
+        println!("## {} — d'où ça vient ({} fait(s))", j.sujet, j.trace.len());
+        for (d, i, t) in &j.trace {
+            println!("- [{}] {} [{}]", d, t.replace('\n', " "), i);
+        }
+        if let Some((id, d)) = &j.pivot {
+            println!("  ↳ pivot : [{}] {}", d, id);
+        }
+        println!();
     }
 }
 
@@ -1047,6 +1080,7 @@ fn main() {
         Some("--version") | Some("-V") => println!("anima {}", anima_core::VERSION),
         Some("--help") | Some("-h") | None => usage(),
         Some("wake") => wake_cmd(&args[1..]),
+        Some("janus") => janus_cmd(&args[1..]),
         Some("journal") => journal_cmd(&args[1..]),
         Some("fait") => fait_cmd(&args[1..]),
         Some("index") => index_cmd(&args[1..]),

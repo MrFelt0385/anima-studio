@@ -12,6 +12,7 @@ pub mod chaleur;
 pub mod facts;
 pub mod home;
 pub mod index;
+pub mod janus;
 pub mod journal;
 pub mod mini;
 pub mod parite;
