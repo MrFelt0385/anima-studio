@@ -70,6 +70,7 @@ Oracle context upper bound: **0.858** (429/500). Baseline simple pipeline: 0.472
 | E1-13 | exhaustive sweep for counting questions — every user line of all 48 sessions matching a question term, dated, in a BALAYAGE block (47 questions tagged) | **−0.3 pts** vs E1-11 (0.878 vs 0.881; p = 0.84) | swept questions 0.88→0.84, others 0.88→0.90 | dead — more evidence did not fix miscounting on top of the table |
 | E1-14 | wider selection k=8 sessions (on top of E1-11) | +0.8 pts (0.889 vs 0.881; t=0.65, p=0.515) | — | no effect |
 | E1-15 | verification pass — a third call re-checks the answer against the table (count, latest date, subtraction) | −0.6 pts (0.875 vs 0.881; p = 0.75) | — | no effect |
+| E1-16 | role-aware packing — assistant turns truncated to 250 chars in ECHOS (on top of E1-11) | −1.9 pts (0.861 vs 0.881; t=−1.54, p=0.127) | — | negative, not kept |
 
 **Lessons.** (1) The selector can get better without the final answer getting better: the
 reading side is the bottleneck. (2) Cheap wins came from *what the reader sees* (verbatim
