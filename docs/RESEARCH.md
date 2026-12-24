@@ -73,6 +73,8 @@ Oracle context upper bound: **0.858** (429/500). Baseline simple pipeline: 0.472
 | E1-16 | role-aware packing — assistant turns truncated to 250 chars in ECHOS (on top of E1-11) | −1.9 pts (0.861 vs 0.881; t=−1.54, p=0.127) | — | negative, not kept |
 | E1-17 | pre-computed count/date table — the core counts the evidence-table rows and dates and hands the numbers to the reader | −0.3 pts (0.878 vs 0.881; p = 0.76) | — | no effect |
 | E1-18 | two clocks — relative dates resolved against the message date and annotated inline (yesterday → yesterday(2023-05-19)) | −0.8 pts (0.872 vs 0.881; t=−0.65, p = 0.52) | — | no effect |
+| E1-19 | answer from the evidence table ONLY (no context) — DeepSeek « autour de la réponse, pas de l'archive » | −2.5 pts (0.856 vs 0.881; t=−1.38, p = 0.17) | — | the context is still needed; but a pass costs 0.09 $ |
+| E1-20 | verdict per row — the table adds a verdict column (INCLUS / PERIME / DOUBLON / PLAN / HORS-SUJET) and a RETENU: N line | −1.7 pts (0.864 vs 0.881; t=−1.42, p = 0.16) | — | no effect |
 
 **Lessons.** (1) The selector can get better without the final answer getting better: the
 reading side is the bottleneck. (2) Cheap wins came from *what the reader sees* (verbatim
