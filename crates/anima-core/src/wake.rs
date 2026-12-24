@@ -233,6 +233,9 @@ pub fn build_sujets(st: &Facts, sujets_vault: &[crate::sujets::Sujet], today: &s
                 }
             }
         }
+        lines.push("## PROTOCOLE — DEUX PASSES".to_string());
+        lines.push("1) Écris le TABLEAU DE PREUVES : une ligne par mention — date | citation | valeur | statut.".to_string());
+        lines.push("2) Réponds du tableau : compte les lignes, la date la plus récente gagne, écart = j2 − j1.".to_string());
         let text = lines.join("\n");
         let tokens = est_tokens(&text);
         if tokens <= budget {
