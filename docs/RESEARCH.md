@@ -68,6 +68,7 @@ Oracle context upper bound: **0.858** (429/500). Baseline simple pipeline: 0.472
 | E1-12 | question-type routing — the 2nd-pass prompt switches by detected type (count / preference / time / update), regex router | **−3.3 pts** vs E1-11 (0.847 vs 0.881; t=−1.87, p=0.064) | regex router agrees with the gold type only 58% (pref) and 75% (time) | dead — the router mis-routes |
 | E1-12b | same routing with the ORACLE type label (upper bound) | **−0.3 pts** vs E1-11 (0.878 vs 0.881; p=0.89) | — | dead — even perfect routing adds nothing on top of the two-pass table |
 | E1-13 | exhaustive sweep for counting questions — every user line of all 48 sessions matching a question term, dated, in a BALAYAGE block (47 questions tagged) | **−0.3 pts** vs E1-11 (0.878 vs 0.881; p = 0.84) | swept questions 0.88→0.84, others 0.88→0.90 | dead — more evidence did not fix miscounting on top of the table |
+| E1-14 | wider selection k=8 sessions (on top of E1-11) | +0.8 pts (0.889 vs 0.881; t=0.65, p=0.515) | — | no effect |
 
 **Lessons.** (1) The selector can get better without the final answer getting better: the
 reading side is the bottleneck. (2) Cheap wins came from *what the reader sees* (verbatim
