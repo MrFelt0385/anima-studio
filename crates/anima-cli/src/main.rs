@@ -353,6 +353,36 @@ fn lint_cmd() {
     }
 }
 
+/// One line in the wake for the night's illuminated dreams (read-only, best-effort).
+fn ligne_carnet(h: &std::path::Path, today: &str) -> Option<String> {
+    let txt = std::fs::read_to_string(h.join("carnet_reve.json")).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&txt).ok()?;
+    let date = v.get("date").and_then(|d| d.as_str()).unwrap_or("");
+    if !date.is_empty() && date != today {
+        return None;
+    }
+    let lum = v.get("lumieres")?.as_array()?;
+    let lum: Vec<&serde_json::Value> = lum
+        .iter()
+        .filter(|l| l.get("tri").and_then(|t| t.as_str()) != Some("écarter"))
+        .collect();
+    if lum.is_empty() {
+        return None;
+    }
+    let mut lignes = vec![format!("🌙 Éclairé cette nuit : {} rêve(s)", lum.len())];
+    for l in lum.iter().take(3) {
+        let terme = l.get("terme").and_then(|x| x.as_str()).unwrap_or("");
+        let comp = l
+            .get("eclairage")
+            .and_then(|e| e.get("comprendre"))
+            .and_then(|x| x.as_str())
+            .unwrap_or("");
+        let comp: String = comp.chars().take(140).collect();
+        lignes.push(format!("  · {terme} — {comp}"));
+    }
+    Some(lignes.join("\n"))
+}
+
 fn wake_cmd(args: &[String]) {
     let h = home::anima_home();
     let (j, st) = etat(&h);
@@ -377,6 +407,9 @@ fn wake_cmd(args: &[String]) {
     let mut texte = w.text.clone();
     if let Some(n) = anima_core::journal::nuit_ligne(&evs, &today) {
         texte = format!("{texte}\n\n{n}");
+    }
+    if let Some(l) = ligne_carnet(&h, &today) {
+        texte = format!("{texte}\n\n{l}");
     }
     println!("{texte}");
     eprintln!("— {} tokens (budget {}), {} fait(s) référencé(s)", w.tokens, budget, w.refs.len());
@@ -812,7 +845,22 @@ fn reve_cmd(args: &[String]) {
         }
     }
     let cands = anima_core::reve::candidats_v1(&st, &today, &jour, 30, n, max_df);
-    let carnet = serde_json::json!({"date": today, "pairs": cands});
+    let contexte: Vec<serde_json::Value> = sujets
+        .iter()
+        .filter(|s| {
+            jour.contains(&s.topic)
+                || cands.iter().any(|c| c.sujet_a == s.topic || c.sujet_b == s.topic)
+        })
+        .map(|s| {
+            serde_json::json!({
+                "topic": s.topic,
+                "cible": s.cible,
+                "prochain_pas": s.prochain_pas,
+                "intention": s.intention
+            })
+        })
+        .collect();
+    let carnet = serde_json::json!({"date": today, "pairs": cands, "contexte": contexte});
     let path = h.join("carnet_nuit.json");
     let _ = std::fs::write(&path, serde_json::to_string_pretty(&carnet).unwrap_or_default());
     if has_flag(args, "--json") {
