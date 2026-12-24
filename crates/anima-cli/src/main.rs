@@ -354,7 +354,7 @@ fn lint_cmd() {
 
 fn wake_cmd(args: &[String]) {
     let h = home::anima_home();
-    let (_, st) = etat(&h);
+    let (j, st) = etat(&h);
     let palier = flag(args, "--palier")
         .and_then(|s| match s.trim().to_uppercase().as_str() {
             "S" => Some(anima_core::wake::Palier::S),
@@ -372,7 +372,12 @@ fn wake_cmd(args: &[String]) {
         .map(|v| anima_core::sujets::charger_sujets(&std::path::Path::new(&v).join("2-Chantiers")))
         .unwrap_or_default();
     let w = anima_core::wake::build_sujets(&st, &sujets, &today, budget, identite.as_deref());
-    println!("{}", w.text);
+    let evs = j.read_all().unwrap_or_default();
+    let mut texte = w.text.clone();
+    if let Some(n) = anima_core::journal::nuit_ligne(&evs, &today) {
+        texte = format!("{texte}\n\n{n}");
+    }
+    println!("{texte}");
     eprintln!("— {} tokens (budget {}), {} fait(s) référencé(s)", w.tokens, budget, w.refs.len());
 }
 
