@@ -799,7 +799,19 @@ fn reve_cmd(args: &[String]) {
     let n: usize = flag(args, "--n").and_then(|x| x.parse().ok()).unwrap_or(5);
     let max_df: usize = flag(args, "--max-df").and_then(|x| x.parse().ok()).unwrap_or(3);
     let today = flag(args, "--today").unwrap_or_else(anima_core::facts::today);
-    let cands = anima_core::reve::candidats(&st, n, max_df);
+    let vault = flag(args, "--vault").or_else(|| std::env::var("ANIMA_VAULT").ok());
+    let sujets = vault
+        .as_ref()
+        .map(|v| anima_core::sujets::charger_sujets(&std::path::Path::new(v).join("2-Chantiers")))
+        .unwrap_or_default();
+    // Incubation: topics touched today; fallback to the most recently touched one.
+    let mut jour: Vec<String> = sujets.iter().filter(|s| s.last_touch == today).map(|s| s.topic.clone()).collect();
+    if jour.is_empty() {
+        if let Some(s) = sujets.iter().filter(|s| !s.last_touch.is_empty()).max_by(|a, b| a.last_touch.cmp(&b.last_touch)) {
+            jour.push(s.topic.clone());
+        }
+    }
+    let cands = anima_core::reve::candidats_v1(&st, &today, &jour, 30, n, max_df);
     let carnet = serde_json::json!({"date": today, "pairs": cands});
     let path = h.join("carnet_nuit.json");
     let _ = std::fs::write(&path, serde_json::to_string_pretty(&carnet).unwrap_or_default());
@@ -807,11 +819,12 @@ fn reve_cmd(args: &[String]) {
         println!("{}", serde_json::to_string_pretty(&cands).unwrap_or_default());
         return;
     }
-    println!("🌙 Carnet de la nuit — {} rapprochement(s)", cands.len());
+    println!("🌙 Carnet de la nuit — {} rapprochement(s) — incubation : {}", cands.len(), if jour.is_empty() { "—".to_string() } else { jour.join(", ") });
     for (i, r) in cands.iter().enumerate() {
+        let quoi = if r.raisons.is_empty() { String::new() } else { format!(" [{}]", r.raisons.join(" · ")) };
         println!(
-            "{}. {} ({}) × {} ({}) — score {:.1} — communs : {}",
-            i + 1, r.a, r.sujet_a, r.b, r.sujet_b, r.score, r.communs.join(" ")
+            "{}. {} ({}) × {} ({}) — score {:.1}{} — communs : {}",
+            i + 1, r.a, r.sujet_a, r.b, r.sujet_b, r.score, quoi, r.communs.join(" ")
         );
         println!("   A : {}", r.texte_a.chars().take(160).collect::<String>());
         println!("   B : {}", r.texte_b.chars().take(160).collect::<String>());
