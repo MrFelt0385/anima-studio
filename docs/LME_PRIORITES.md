@@ -69,3 +69,13 @@ Cumulative 407 + 12 + 19 + 4 = **442/500 = 88.4 % projected**.
 Caveat: these are failure-only re-runs, so the sums are an upper-bound estimate, not a
 measured score. The honest measure is a full 500-question re-run with the wide context
 (~$2.3) — to do once the levers are settled.
+
+## v61 — full 500 with the wide context (measured, 25 Dec 21:52)
+
+**430/500 = 86.0 %** (v57: 407/500 = 81.4 %, +4.6 pts). Cost $2.47.
+By type: single-session-assistant 56/56 · user 69/70 (98.6 %) · knowledge-update 73/78 (93.6 %) ·
+temporal 108/133 (81.2 %) · preference 23/30 (76.7 %) · multi-session 101/133 (75.9 %).
+
+The projected 87.6 % was close; the true measure is 86.0 %. Every type is better than or equal
+to v57 (preference 21→23, multi 90→101, temporal 103→108, update 69→73); the wide context
+breaks nothing.
