@@ -59,3 +59,13 @@ pieces 20 → 50, observation cap 3056 → 4000. Run on the 81 failures left aft
 Cumulative: 407 + 12 + 19 = **438/500 = 87.6 % projected**. Cost $0.43.
 This confirms it: the dominant bottleneck is retrieval recall, not reasoning.
 Run alone (not cumulative with the v58 remedies yet — next step is combining both).
+
+## v60 — wide context + remedies together (25 Dec)
+
+The 62 failures left after v58 and v59, re-run with the wide context **and** the remedies
+(`logs_combo_v60.jsonl`): 4 recovered (multi 1/28, temporal 2/24, assistant 1/1).
+Cumulative 407 + 12 + 19 + 4 = **442/500 = 88.4 % projected**.
+
+Caveat: these are failure-only re-runs, so the sums are an upper-bound estimate, not a
+measured score. The honest measure is a full 500-question re-run with the wide context
+(~$2.3) — to do once the levers are settled.
