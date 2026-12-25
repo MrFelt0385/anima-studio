@@ -95,6 +95,7 @@ yes/no judge, temperature 0. Public protocol and full log in [`docs/RESEARCH.md`
 |---|---|
 | Simple pipeline (v0) | **0.472** |
 | SEL5+T — selector `b + 0.5·dense`, top-5 sessions, temporal prompt | **0.772** |
+| Two-pass reading — the reader writes an evidence table, then answers from it (E1-11) | **0.814** (407/500) |
 | Oracle context (upper bound) | 0.858 |
 
 What the measurements showed, and what they destroyed:
@@ -107,7 +108,14 @@ What the measurements showed, and what they destroyed:
   constellation **+1.7** (n.s.), session drawers **−2.5**, 4-gram retrieval **0.0** (the
   +3.0 coverage gain did not convert into accuracy).
 - **What did work:** verbatim anchors (+24 pts), a one-line temporal instruction (+4.4),
-  and a two-stage selector (BM25 + dense max, weight 0.5).
+  a two-stage selector (BM25 + dense max, weight 0.5), and the **evidence table**: making the
+  reader write one dated row per mention before answering (+6.9 / +6.1 pts on two 120-question
+  samples, confirmed). Everything stacked on top of it (routing, wider selection, verification,
+  a second pass, an ingestion ledger) measured neutral or negative — 20+ hypotheses, one win.
+- **Where the two-pass run stands (407/500):** single-session 98–99 %, knowledge-update 88.5 %,
+  temporal 77.4 %, preference 70.0 %, multi-session 67.7 %. Published systems read with frontier
+  models (Zep 90.2 % / gpt-5.4, Mastra 94.87 % / gpt-5-mini, ContextStream 96.8 % / Opus 5.5);
+  the full-context baseline is 60.2 % (GPT-4o).
 
 The whole log — including the failures — is in [`docs/RESEARCH.md`](docs/RESEARCH.md) and in the French working journal `JOURNAL_DEV.md`.
 
