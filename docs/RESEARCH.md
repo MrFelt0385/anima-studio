@@ -82,6 +82,7 @@ Oracle context upper bound: **0.858** (429/500). Baseline simple pipeline: 0.472
 | E1-25 | substring gate — drop evidence rows whose quote is not a substring of the context | −0.3 pts (0.878 vs 0.881; p = 0.76) | 0.05 rows dropped per question | rejected (the reader copies verbatim anyway) |
 | E1-26 | ingestion LEDGER (entity \| attribute \| value \| event_date \| kind \| quote \| session_date, one line per mention, 1 flash call per 60k-char chunk) and the question's dossier replaces THEME | −3.9 pts (0.842 vs 0.881; t=−2.00, p = 0.047) | multi −0.15, temporal −0.07 | rejected — the ledger duplicates items ("acoustic guitar" vs "Yamaha FG800 acoustic guitar") so counting gets worse |
 | E1-27 | same ledger dossier ADDED next to THEME instead of replacing it | −1.4 pts (0.867 vs 0.881; p = 0.46) | multi −0.12, knowledge +0.05 | rejected |
+| E1-28 | cleaned ledger dossier — dedup by (entity, attribute, value, session_date) + values merged when one is a substring of another, cap 30, still replaces THEME | −3.1 pts (0.850 vs 0.881; t=−1.58, p = 0.12) | — | rejected — cleaning did not rescue the ledger |
 
 **Lessons.** (1) The selector can get better without the final answer getting better: the
 reading side is the bottleneck. (2) Cheap wins came from *what the reader sees* (verbatim
@@ -130,3 +131,13 @@ Configuration: the E1-11 two-pass pipeline (evidence table then answer), reader 
 | multi-session | 133 | 0.677 |
 
 Reference points (published, different readers/judges): full-context baseline 60.2% (GPT-4o); Zep 90.2% (gpt-5.4 reader and judge) / 71.2% (independent, GPT-4o); Mastra OM 94.87% (gpt-5-mini); supermemory 94.0% (Sonnet 5.5); Mem0 94.4%; ContextStream 96.8% (Opus 5.5); agentmemory 96.2%; ByteRover 92.8%.
+
+## State after the « étoiles » cycle (25/12)
+
+Full LongMemEval-S, n=500, E1-11 two-pass pipeline, reader deepseek-v4.1-flash, official judge prompt with the same model: **407/500 = 81.4%** (single-session-user 98.6 · assistant 98.2 · knowledge-update 88.5 · temporal 77.4 · preference 70.0 · multi-session 67.7).
+
+Everything tried on top of E1-11 since (routing, sweep, k=8, verification, role packing, pre-computed counts, two clocks, table-only, verdict per row, quote 40 words, 4 status values, GOÛTS block, [jN]-only subtraction, substring gate, ingestion ledger replace/add/cleaned) was neutral or negative. Only E1-11 pays; the ledger path (E1-26/27/28) fails because the extraction injects duplicates on counting questions.
+
+Threshold used during the « étoiles » cycle (« polishing »): any positive effect is kept. Under it the only candidate is the GOÛTS block: +0.3 pt overall (0.883 vs 0.881, p = 0.84), preference subset 0.75 → 0.82 (n=20).
+
+Not kept: ingestion ledger; call-1 sharding (6–10 $ per run for an expected +2 pts); anticipatory cards; frontier reader (out of budget).
