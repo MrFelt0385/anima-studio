@@ -60,7 +60,6 @@ global must fail **open** in the packaged app, never hide content silently.
 
 ## P3 — polish
 
-- The app icon (manga avatar) does not match the S + diamond + leaves logo used elsewhere.
 - The chrono text column can contain very long payloads: clamp to 3 lines with expand.
 - The footer date (`2026-12-22` in the old snapshot) is the snapshot date, not the real date:
   label it "snapshot du …".
