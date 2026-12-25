@@ -140,12 +140,13 @@ textarea.champ{resize:vertical;min-height:54px;font-family:inherit}
   <aside class="rail">
     <div class="marque"><b>ANIMA</b><span>Studio</span></div>
     <nav class="nav" id="nav">
-      <button data-v="reveil"><i>01</i>Réveil</button>
-      <button data-v="faits"><i>02</i>Faits</button>
-      <button data-v="sujets"><i>03</i>Sujets</button>
-      <button data-v="chrono"><i>04</i>Chronologie</button>
-      <button data-v="acteurs"><i>05</i>Acteurs</button>
-      <button data-v="echeances"><i>06</i>Échéances</button>
+      <button data-v="reveil"><i>01</i><span data-i18n="nav_reveil">Réveil</span></button>
+      <button data-v="faits"><i>02</i><span data-i18n="nav_faits">Faits</span></button>
+      <button data-v="sujets"><i>03</i><span data-i18n="nav_sujets">Sujets</span></button>
+      <button data-v="chrono"><i>04</i><span data-i18n="nav_chrono">Chronologie</span></button>
+      <button data-v="acteurs"><i>05</i><span data-i18n="nav_acteurs">Acteurs</span></button>
+      <button data-v="echeances"><i>06</i><span data-i18n="nav_echeances">Échéances</span></button>
+      <button data-v="preferences"><i>07</i><span data-i18n="nav_pref">Préférences</span></button>
     </nav>
     <div class="pied-rail">
       <div class="jstat"><span class="point" id="pt-j"></span><span id="msg-j">journal…</span></div>
@@ -157,14 +158,14 @@ textarea.champ{resize:vertical;min-height:54px;font-family:inherit}
   <main class="main">
     <!-- RÉVEIL -->
     <section class="vue" id="v-reveil">
-      <h1>Réveil</h1>
-      <div class="sous">Le paquet servi à l'agent au premier tour — tel quel.</div>
+      <h1 data-i18n="h_reveil">Réveil</h1>
+      <div class="sous" data-i18n="s_reveil">Le paquet servi à l'agent au premier tour — tel quel.</div>
       <div class="reveil-grille">
         <pre class="paquet" id="paquet"></pre>
         <div>
           <div class="jauge-box">
-            <div class="jauge-t">Budget du paquet</div>
-            <div class="jauge-n"><span id="tok-n">—</span> <small>tokens / 700</small></div>
+            <div class="jauge-t" data-i18n="budget">Budget du paquet</div>
+            <div class="jauge-n"><span id="tok-n">—</span> <small data-i18n="budget_u">tokens / 700</small></div>
             <div class="jauge"><div id="jauge-bar" style="width:0"></div></div>
             <ul class="mini-liste" id="refs-liste"></ul>
           </div>
@@ -174,42 +175,42 @@ textarea.champ{resize:vertical;min-height:54px;font-family:inherit}
 
     <!-- FAITS -->
     <section class="vue" id="v-faits">
-      <h1>Faits</h1>
-      <div class="sous"><span id="nb-faits"></span> — la vérité datée, avec sa preuve.</div>
+      <h1 data-i18n="h_faits">Faits</h1>
+      <div class="sous"><span id="nb-faits"></span> — <span data-i18n="s_faits">la vérité datée, avec sa preuve.</span></div>
       <div class="barre">
-        <input class="champ" id="q-faits" placeholder="Filtrer : mots, sujet, F-…">
-        <button class="puce" data-p="" aria-pressed="true">Tous</button>
-        <button class="puce" data-p="etabli" aria-pressed="false">Établi</button>
-        <button class="puce" data-p="demontre" aria-pressed="false">Démontré</button>
-        <button class="puce" data-p="rapporte" aria-pressed="false">Rapporté</button>
-        <button class="puce" data-p="conteste" aria-pressed="false">Contesté</button>
-        <button class="btn prim" id="btn-nouveau">＋ Nouveau fait</button>
+        <input class="champ" id="q-faits" data-i18n-ph="ph_filtre" placeholder="Filtrer : mots, sujet, F-…">
+        <button class="puce p-preuve" data-p="" aria-pressed="true" data-i18n="f_tous">Tous</button>
+        <button class="puce p-preuve" data-p="etabli" aria-pressed="false" data-i18n="lib_etabli">Établi</button>
+        <button class="puce p-preuve" data-p="demontre" aria-pressed="false" data-i18n="lib_demontre">Démontré</button>
+        <button class="puce p-preuve" data-p="rapporte" aria-pressed="false" data-i18n="lib_rapporte">Rapporté</button>
+        <button class="puce p-preuve" data-p="conteste" aria-pressed="false" data-i18n="lib_conteste">Contesté</button>
+        <button class="btn prim" id="btn-nouveau" data-i18n="btn_nouveau">＋ Nouveau fait</button>
       </div>
       <div class="panneau" id="panneau-nouveau" hidden>
-        <h2>Nouveau fait</h2>
+        <h2 data-i18n="h_nouveau">Nouveau fait</h2>
         <div class="form">
-          <label>Sujet
+          <label><span data-i18n="l_sujet">Sujet</span>
             <input class="champ" id="nf-sujet" list="sujets-liste" placeholder="ex. bf3-app" autocomplete="off">
             <datalist id="sujets-liste"></datalist>
           </label>
-          <label>Preuve
+          <label><span data-i18n="l_preuve">Preuve</span>
             <select class="champ" id="nf-preuve">
-              <option value="etabli">Établi</option>
-              <option value="demontre">Démontré</option>
-              <option value="rapporte">Rapporté</option>
-              <option value="conteste">Contesté</option>
+              <option value="etabli" data-i18n="lib_etabli">Établi</option>
+              <option value="demontre" data-i18n="lib_demontre">Démontré</option>
+              <option value="rapporte" data-i18n="lib_rapporte">Rapporté</option>
+              <option value="conteste" data-i18n="lib_conteste">Contesté</option>
             </select>
           </label>
-          <label class="large">Texte
-            <textarea class="champ" id="nf-texte" rows="2" placeholder="Le fait, en une phrase claire."></textarea>
+          <label class="large"><span data-i18n="l_texte">Texte</span>
+            <textarea class="champ" id="nf-texte" rows="2" data-i18n-ph="ph_texte" placeholder="Le fait, en une phrase claire."></textarea>
           </label>
-          <label class="large">Source (facultatif)
-            <input class="champ" id="nf-source" placeholder="chemin, URL, référence…">
+          <label class="large"><span data-i18n="l_source">Source (facultatif)</span>
+            <input class="champ" id="nf-source" data-i18n-ph="ph_source" placeholder="chemin, URL, référence…">
           </label>
         </div>
         <div class="actions">
-          <button class="btn prim" id="nf-valider">Créer le fait</button>
-          <button class="btn" id="nf-annuler">Annuler</button>
+          <button class="btn prim" id="nf-valider" data-i18n="btn_creer">Créer le fait</button>
+          <button class="btn" id="nf-annuler" data-i18n="btn_annuler">Annuler</button>
         </div>
       </div>
       <div class="message" id="message-action" hidden></div>
@@ -221,30 +222,67 @@ textarea.champ{resize:vertical;min-height:54px;font-family:inherit}
 
     <!-- SUJETS -->
     <section class="vue" id="v-sujets">
-      <h1>Sujets</h1>
-      <div class="sous">Les notes humaines du vault — lues, jamais réécrites.</div>
+      <h1 data-i18n="h_sujets">Sujets</h1>
+      <div class="sous" data-i18n="s_sujets">Les notes humaines du vault — lues, jamais réécrites.</div>
       <div class="grille-cartes" id="grille-sujets"></div>
     </section>
 
     <!-- CHRONOLOGIE -->
     <section class="vue" id="v-chrono">
-      <h1>Chronologie</h1>
-      <div class="sous">Le journal, du plus récent au plus ancien.</div>
+      <h1 data-i18n="h_chrono">Chronologie</h1>
+      <div class="sous" data-i18n="s_chrono">Le journal, du plus récent au plus ancien.</div>
       <div id="chrono"></div>
     </section>
 
     <!-- ACTEURS -->
     <section class="vue" id="v-acteurs">
-      <h1>Acteurs</h1>
-      <div class="sous">Qui parle, qui écrit, qui décide.</div>
+      <h1 data-i18n="h_acteurs">Acteurs</h1>
+      <div class="sous" data-i18n="s_acteurs">Qui parle, qui écrit, qui décide.</div>
       <table class="tab" id="tab-acteurs"></table>
     </section>
 
     <!-- ÉCHÉANCES -->
     <section class="vue" id="v-echeances">
-      <h1>Échéances</h1>
-      <div class="sous">Les dates des sujets, du plus proche au plus lointain.</div>
+      <h1 data-i18n="h_echeances">Échéances</h1>
+      <div class="sous" data-i18n="s_echeances">Les dates des sujets, du plus proche au plus lointain.</div>
       <table class="tab" id="tab-echeances"></table>
+    </section>
+
+    <!-- PRÉFÉRENCES -->
+    <section class="vue" id="v-preferences">
+      <h1 data-i18n="h_pref">Préférences</h1>
+      <div class="sous" data-i18n="s_pref">Langue, branchements et nouveautés.</div>
+
+      <div class="panneau">
+        <h2 data-i18n="pref_lang">Langue de l'interface</h2>
+        <div class="barre">
+          <button class="puce lang" data-lang="fr" aria-pressed="true">Français</button>
+          <button class="puce lang" data-lang="en" aria-pressed="false">English</button>
+        </div>
+      </div>
+
+      <div class="panneau">
+        <h2 data-i18n="pref_mcp">Brancher un agent (MCP)</h2>
+        <div class="sous" data-i18n="pref_mcp_s">Le serveur MCP d'ANIMA parle stdio (JSON-RPC 2.0), en lecture seule par défaut. Ajoutez-le à Claude Code, Cursor ou Claude Desktop avec :</div>
+        <pre class="paquet" id="mcp-cmd">claude mcp add anima -- anima mcp --vault ~/path/to/vault</pre>
+        <div class="actions"><button class="btn" id="btn-copier" data-i18n="btn_copier">Copier</button>
+        <span class="compte" id="copier-msg"></span></div>
+      </div>
+
+      <div class="panneau">
+        <h2 data-i18n="pref_news">Nouveautés (vague 1)</h2>
+        <ul class="mini-liste news">
+          <li><b>anima why &lt;REF|question&gt;</b> — <span data-i18n="news_why">la preuve d'un fait : citation, date, source, chaîne ancien → nouveau, journal.</span></li>
+          <li><b>anima import chatgpt|claude|claude-code</b> — <span data-i18n="news_import">importer un historique (assertions humaines datées, sourcées, FR + EN).</span></li>
+          <li><b>anima mcp</b> — <span data-i18n="news_mcp">serveur MCP stdio : anima_wake, anima_dossier, anima_search, anima_why (+ anima_fact avec --allow-write).</span></li>
+          <li><b>install</b> — <span data-i18n="news_install">une ligne : curl … scripts/install.sh | sh</span></li>
+        </ul>
+      </div>
+
+      <div class="panneau">
+        <h2 data-i18n="pref_about">À propos</h2>
+        <table class="meta" id="pref-meta"></table>
+      </div>
     </section>
   </main>
 </div>
@@ -256,6 +294,113 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&
 let SNAP = null;
 const EN_TAURI = !!(window.__TAURI__ && window.__TAURI__.core);
 
+/* ---------- i18n (FR / EN) ---------- */
+const I18N = {
+  fr: {
+    nav_reveil:"Réveil", nav_faits:"Faits", nav_sujets:"Sujets", nav_chrono:"Chronologie",
+    nav_acteurs:"Acteurs", nav_echeances:"Échéances", nav_pref:"Préférences",
+    h_reveil:"Réveil", s_reveil:"Le paquet servi à l'agent au premier tour — tel quel.",
+    budget:"Budget du paquet", budget_u:"tokens / 700",
+    h_faits:"Faits", s_faits:"la vérité datée, avec sa preuve.",
+    ph_filtre:"Filtrer : mots, sujet, F-…", f_tous:"Tous",
+    lib_etabli:"Établi", lib_demontre:"Démontré", lib_rapporte:"Rapporté", lib_conteste:"Contesté",
+    lib_vive:"Vive", lib_suppl:"Suppl.ée", lib_ecartee:"Écartée", lib_dormante:"Dormante",
+    lib_fait:"Fait", lib_recit:"Récit",
+    btn_nouveau:"＋ Nouveau fait", h_nouveau:"Nouveau fait",
+    l_sujet:"Sujet", l_preuve:"Preuve", l_texte:"Texte", ph_texte:"Le fait, en une phrase claire.",
+    l_source:"Source (facultatif)", ph_source:"chemin, URL, référence…",
+    btn_creer:"Créer le fait", btn_annuler:"Annuler",
+    h_sujets:"Sujets", s_sujets:"Les notes humaines du vault — lues, jamais réécrites.",
+    h_chrono:"Chronologie", s_chrono:"Le journal, du plus récent au plus ancien.",
+    h_acteurs:"Acteurs", s_acteurs:"Qui parle, qui écrit, qui décide.",
+    h_echeances:"Échéances", s_echeances:"Les dates des sujets, du plus proche au plus lointain.",
+    h_pref:"Préférences", s_pref:"Langue, branchements et nouveautés.",
+    pref_lang:"Langue de l'interface",
+    pref_mcp:"Brancher un agent (MCP)",
+    pref_mcp_s:"Le serveur MCP d'ANIMA parle stdio (JSON-RPC 2.0), en lecture seule par défaut. Ajoutez-le à Claude Code, Cursor ou Claude Desktop avec :",
+    btn_copier:"Copier",
+    pref_news:"Nouveautés (vague 1)",
+    news_why:"la preuve d'un fait : citation, date, source, chaîne ancien → nouveau, journal.",
+    news_import:"importer un historique (assertions humaines datées, sourcées, FR + EN).",
+    news_mcp:"serveur MCP stdio : anima_wake, anima_dossier, anima_search, anima_why (+ anima_fact avec --allow-write).",
+    news_install:"une ligne : curl … scripts/install.sh | sh",
+    pref_about:"À propos",
+    today:"aujourd'hui",
+    vide_paquet:"(paquet vide)",
+    write_reserved:"Écriture réservée à l'application ANIMA Studio.",
+    error_prefix:"Erreur : ",
+    statut:"Statut", validite:"Validité", source:"Source", acteur:"Acteur", remplace:"Remplace",
+    remplace_par:"Remplacé par", reserves:"Réserves", origines:"Origines",
+    contestations:"CONTESTATIONS", journal_liens:"JOURNAL", non_vu:"non vu", pour:"pour",
+    btn_ecarter:"Écarter", btn_dormir:"Dormir", btn_preuve:"Ajouter la preuve",
+    plus_action:"— plus d'action possible.",
+    cible:"Cible", intention:"Intention", prochain_pas:"Prochain pas", echeance:"Échéance",
+    th_ref:"Réf.", th_nom:"Nom", th_role:"Rôle", th_modele:"Modèle", th_portee:"Portée", th_autorite:"Autorité",
+    th_date:"Date", th_jour:"Jour", th_sujet:"Sujet", th_prochain_pas:"Prochain pas",
+    aucune_echeance:"Aucune échéance dans les sujets.",
+    aucun_fait_correspond:"Aucun fait ne correspond.", aucun_fait:"Aucun fait.",
+    copie_ok:"copié", copie_ko:"copie impossible",
+    ph_source_up:"ref R-… (facultatif)", ph_motif:"motif (facultatif)"
+  },
+  en: {
+    nav_reveil:"Wake", nav_faits:"Facts", nav_sujets:"Topics", nav_chrono:"Timeline",
+    nav_acteurs:"Actors", nav_echeances:"Deadlines", nav_pref:"Preferences",
+    h_reveil:"Wake", s_reveil:"The packet served to the agent at the first turn — verbatim.",
+    budget:"Packet budget", budget_u:"tokens / 700",
+    h_faits:"Facts", s_faits:"dated truth, with its proof.",
+    ph_filtre:"Filter: words, topic, F-…", f_tous:"All",
+    lib_etabli:"Established", lib_demontre:"Demonstrated", lib_rapporte:"Reported", lib_conteste:"Contested",
+    lib_vive:"Live", lib_suppl:"Sups.", lib_ecartee:"Rejected", lib_dormante:"Dormant",
+    lib_fait:"Fact", lib_recit:"Account",
+    btn_nouveau:"＋ New fact", h_nouveau:"New fact",
+    l_sujet:"Topic", l_preuve:"Proof", l_texte:"Text", ph_texte:"The fact, in one clear sentence.",
+    l_source:"Source (optional)", ph_source:"path, URL, reference…",
+    btn_creer:"Create the fact", btn_annuler:"Cancel",
+    h_sujets:"Topics", s_sujets:"The vault's human notes — read, never rewritten.",
+    h_chrono:"Timeline", s_chrono:"The journal, newest first.",
+    h_acteurs:"Actors", s_acteurs:"Who speaks, who writes, who decides.",
+    h_echeances:"Deadlines", s_echeances:"Topic deadlines, soonest first.",
+    h_pref:"Preferences", s_pref:"Language, connections and what's new.",
+    pref_lang:"Interface language",
+    pref_mcp:"Connect an agent (MCP)",
+    pref_mcp_s:"ANIMA's MCP server speaks stdio (JSON-RPC 2.0), read-only by default. Add it to Claude Code, Cursor or Claude Desktop with:",
+    btn_copier:"Copy",
+    pref_news:"What's new (wave 1)",
+    news_why:"the proof of a fact: quote, date, source, old → new chain, journal.",
+    news_import:"import a history (dated, sourced human assertions; FR + EN).",
+    news_mcp:"stdio MCP server: anima_wake, anima_dossier, anima_search, anima_why (+ anima_fact with --allow-write).",
+    news_install:"one line: curl … scripts/install.sh | sh",
+    pref_about:"About",
+    today:"today",
+    vide_paquet:"(empty packet)",
+    write_reserved:"Writing is reserved to the ANIMA Studio app.",
+    error_prefix:"Error: ",
+    statut:"Status", validite:"Validity", source:"Source", acteur:"Actor", remplace:"Replaces",
+    remplace_par:"Replaced by", reserves:"Reservations", origines:"Origins",
+    contestations:"CONTESTATIONS", journal_liens:"JOURNAL", non_vu:"not seen", pour:"for",
+    btn_ecarter:"Reject", btn_dormir:"Sleep", btn_preuve:"Add the proof",
+    plus_action:"— no further action.",
+    cible:"Goal", intention:"Intent", prochain_pas:"Next step", echeance:"Deadline",
+    th_ref:"Ref.", th_nom:"Name", th_role:"Role", th_modele:"Model", th_portee:"Scope", th_autorite:"Authority",
+    th_date:"Date", th_jour:"Day", th_sujet:"Topic", th_prochain_pas:"Next step",
+    aucune_echeance:"No deadline in the topics.",
+    aucun_fait_correspond:"No fact matches.", aucun_fait:"No fact.",
+    copie_ok:"copied", copie_ko:"copy failed",
+    ph_source_up:"ref R-… (optional)", ph_motif:"reason (optional)"
+  }
+};
+let LANG = localStorage.getItem("anima.lang") || "fr";
+if (LANG !== "fr" && LANG !== "en") LANG = "fr";
+function t(k) { return (I18N[LANG] && I18N[LANG][k]) || I18N.fr[k] || k; }
+const L = (fr, en) => LANG === "en" ? en : fr;
+
+function appliquerStatique() {
+  document.documentElement.lang = LANG;
+  document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll("[data-i18n-ph]").forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+  document.querySelectorAll(".lang").forEach(b => b.setAttribute("aria-pressed", b.dataset.lang === LANG ? "true" : "false"));
+}
+
 function messageAction(ok, txt) {
   const m = $("#message-action");
   m.hidden = false;
@@ -263,13 +408,13 @@ function messageAction(ok, txt) {
   m.textContent = txt;
 }
 async function action(cmd, args) {
-  if (!EN_TAURI) { messageAction(false, "Écriture réservée à l'application ANIMA Studio."); return null; }
+  if (!EN_TAURI) { messageAction(false, t("write_reserved")); return null; }
   try {
     const r = await window.__TAURI__.core.invoke(cmd, args);
     messageAction(!!r.ok, r.message || "");
     if (r.snapshot) { SNAP = r.snapshot; rafraichir(); }
     return r;
-  } catch (e) { messageAction(false, "Erreur : " + e); }
+  } catch (e) { messageAction(false, t("error_prefix") + e); }
 }
 
 async function charger() {
@@ -295,12 +440,12 @@ function jours(dateStr) {
 function jlabel(dateStr) {
   const d = jours(dateStr);
   if (d === null) return "";
-  if (d === 0) return "aujourd'hui";
+  if (d === 0) return t("today");
   return d > 0 ? "J+" + d : "J" + d;
 }
-const LIB = {etabli:"Établi", demontre:"Démontré", rapporte:"Rapporté", conteste:"Contesté",
-  vive:"Vive", supplantee:"Suppl.ée", ecartee:"Écartée", dormante:"Dormante", fait:"Fait", recit:"Récit"};
-const lib = (k) => LIB[k] || k;
+const LIBK = {etabli:"lib_etabli", demontre:"lib_demontre", rapporte:"lib_rapporte", conteste:"lib_conteste",
+  vive:"lib_vive", supplantee:"lib_suppl", ecartee:"lib_ecartee", dormante:"lib_dormante", fait:"lib_fait", recit:"lib_recit"};
+const lib = (k) => LIBK[k] ? t(LIBK[k]) : k;
 function txtPayload(p) {
   if (!p) return "";
   return p.texte || p.raison || p.motif || p.note || p.type || "";
@@ -309,7 +454,7 @@ function txtPayload(p) {
 /* ---------- rendus ---------- */
 function rendreReveil() {
   const w = SNAP.wake || {};
-  $("#paquet").textContent = w.text || "(paquet vide)";
+  $("#paquet").textContent = w.text || t("vide_paquet");
   $("#tok-n").textContent = w.tokens ?? "—";
   $("#jauge-bar").style.width = Math.min(100, Math.round(((w.tokens || 0) / 700) * 100)) + "%";
   $("#refs-liste").innerHTML = (w.refs || []).map(r => `<li>${esc(r)}</li>`).join("");
@@ -326,49 +471,53 @@ function rendreFaits() {
     }
     return true;
   });
-  $("#nb-faits").textContent = `${(SNAP.faits || []).length} faits au journal — ${faits.length} affichés`;
+  const tot = (SNAP.faits || []).length;
+  $("#nb-faits").textContent = L(`${tot} faits au journal — ${faits.length} affichés`, `${tot} facts in the journal — ${faits.length} shown`);
   $("#liste-faits").innerHTML = faits.length ? faits.map(f => `
     <button class="ligne-fait" data-id="${esc(f.id)}" ${f.id === faitSel ? 'aria-current="true"' : ""}>
       <span class="id">${esc(f.id)}</span>
       <span class="txt">${esc(f.texte)}<span class="suj">${esc(f.sujet)} · ${esc(lib(f.preuve))}${f.statut !== "vive" ? " · " + esc(lib(f.statut)) : ""}</span></span>
-    </button>`).join("") : `<div class="vide">Aucun fait ne correspond.</div>`;
+    </button>`).join("") : `<div class="vide">${esc(t("aucun_fait_correspond"))}</div>`;
   rendreFiche();
 }
 function rendreFiche() {
   const f = (SNAP.faits || []).find(x => x.id === faitSel) || (SNAP.faits || [])[0];
-  if (!f) { $("#fiche").innerHTML = `<div class="vide">Aucun fait.</div>`; return; }
+  if (!f) { $("#fiche").innerHTML = `<div class="vide">${esc(t("aucun_fait"))}</div>`; return; }
   faitSel = f.id;
   const lignes = [
-    ["Sujet", f.sujet], ["Statut", f.statut], ["Validité", [f.valide_du, f.valide_jusqu_a].filter(Boolean).join(" → ")],
-    ["Source", f.source], ["Acteur", f.acteur + (f.pour_le_compte_de ? " (pour " + f.pour_le_compte_de + ")" : "")],
-    ["Remplace", f.remplace], ["Remplacé par", f.remplace_par],
-    ["Réserves", (f.reserves || []).join(" · ")], ["Origines", (f.origines || []).join(" · ")],
+    [t("l_sujet"), f.sujet], [t("statut"), lib(f.statut)], [t("validite"), [f.valide_du, f.valide_jusqu_a].filter(Boolean).join(" → ")],
+    [t("source"), f.source], [t("acteur"), f.acteur + (f.pour_le_compte_de ? " (" + t("pour") + " " + f.pour_le_compte_de + ")" : "")],
+    [t("remplace"), f.remplace], [t("remplace_par"), f.remplace_par],
+    [t("reserves"), (f.reserves || []).join(" · ")], [t("origines"), (f.origines || []).join(" · ")],
   ].filter(([, v]) => v);
   const contest = (f.contestations || []).map(c => `<li>${esc(c.par || "?")} : ${esc(c.texte)}${c.date ? " (" + esc(c.date) + ")" : ""}</li>`).join("");
+  const evs = (SNAP.evenements || []).filter(e => e.objet === f.id).slice(-6);
+  const historique = evs.length ? `<div style="margin-top:14px"><div class="compte">${esc(t("journal_liens"))}</div><ul class="mini-liste">${evs.map(e => `<li>${esc(e.ref)} · ${esc(e.kind)} · ${esc((e.ts || "").replace("T", " ").slice(0, 16))}</li>`).join("")}</ul></div>` : "";
   $("#fiche").innerHTML = `
     <h2>${esc(f.texte)}</h2>
     <div class="id-ligne">${esc(f.id)} · ${esc(lib(f.type || "fait"))}</div>
     <div class="badges">
       <span class="badge b-${esc(f.preuve)}">${esc(lib(f.preuve))}</span>
       <span class="badge b-${esc(f.statut)}">${esc(lib(f.statut))}</span>
-      ${f.vu === false ? '<span class="badge b-dormante">non vu</span>' : ""}
+      ${f.vu === false ? `<span class="badge b-dormante">${esc(t("non_vu"))}</span>` : ""}
     </div>
     <table class="meta">${lignes.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>
-    ${contest ? `<div style="margin-top:14px"><div class="compte">CONTESTATIONS</div><ul class="mini-liste">${contest}</ul></div>` : ""}
+    ${contest ? `<div style="margin-top:14px"><div class="compte">${esc(t("contestations"))}</div><ul class="mini-liste">${contest}</ul></div>` : ""}
+    ${historique}
     ${f.statut === "vive" ? `<div class="actions">
-      <button class="btn" data-fact-act="ecarter" title="Écarter ce fait (il reste au journal)">Écarter</button>
-      <input class="champ petit" id="ec-motif" placeholder="motif (facultatif)">
-      <button class="btn" data-fact-act="dormir" title="Mettre en sommeil">Dormir</button>
+      <button class="btn" data-fact-act="ecarter" title="Écarter ce fait (il reste au journal)">${esc(t("btn_ecarter"))}</button>
+      <input class="champ petit" id="ec-motif" placeholder="${esc(t("ph_motif"))}">
+      <button class="btn" data-fact-act="dormir" title="Mettre en sommeil">${esc(t("btn_dormir"))}</button>
       <span class="sep"></span>
       <select class="champ petit" id="up-preuve" title="Niveau de preuve">
-        <option value="demontre">Démontré</option>
-        <option value="etabli">Établi</option>
-        <option value="rapporte">Rapporté</option>
-        <option value="conteste">Contesté</option>
+        <option value="demontre">${esc(t("lib_demontre"))}</option>
+        <option value="etabli">${esc(t("lib_etabli"))}</option>
+        <option value="rapporte">${esc(t("lib_rapporte"))}</option>
+        <option value="conteste">${esc(t("lib_conteste"))}</option>
       </select>
-      <input class="champ petit" id="up-source" placeholder="ref R-… (facultatif)">
-      <button class="btn" data-fact-act="preuve">Ajouter la preuve</button>
-    </div>` : `<div class="compte" style="margin-top:14px">Fait ${esc(lib(f.statut).toLowerCase())} — plus d'action possible.</div>`}`;
+      <input class="champ petit" id="up-source" placeholder="${esc(t("ph_source_up"))}">
+      <button class="btn" data-fact-act="preuve">${esc(t("btn_preuve"))}</button>
+    </div>` : `<div class="compte" style="margin-top:14px">${esc(t("lib_" + ({vive:"vive",supplantee:"suppl",ecartee:"ecartee",dormante:"dormante"}[f.statut] || "fait")))} ${esc(t("plus_action"))}</div>`}`;
 }
 
 function rendreSujets() {
@@ -377,10 +526,10 @@ function rendreSujets() {
     <div class="carte">
       <h3>${esc(s.title || s.topic)}</h3>
       <div class="st">${esc(s.topic)} · ${esc(s.status || "—")}${s.last_touch ? " · " + esc(s.last_touch) : ""}</div>
-      ${s.cible ? `<p><b>Cible</b>${esc(s.cible)}</p>` : ""}
-      ${s.intention ? `<p><b>Intention</b>${esc(s.intention)}</p>` : ""}
-      ${s.prochain_pas ? `<p><b>Prochain pas</b>${esc(s.prochain_pas)}</p>` : ""}
-      ${s.echeance ? `<p><b>Échéance</b>${esc(s.echeance)} ${esc(jlabel(s.echeance))}</p>` : ""}
+      ${s.cible ? `<p><b>${esc(t("cible"))}</b>${esc(s.cible)}</p>` : ""}
+      ${s.intention ? `<p><b>${esc(t("intention"))}</b>${esc(s.intention)}</p>` : ""}
+      ${s.prochain_pas ? `<p><b>${esc(t("prochain_pas"))}</b>${esc(s.prochain_pas)}</p>` : ""}
+      ${s.echeance ? `<p><b>${esc(t("echeance"))}</b>${esc(s.echeance)} ${esc(jlabel(s.echeance))}</p>` : ""}
     </div>`).join("");
 }
 
@@ -397,7 +546,7 @@ function rendreChrono() {
 
 function rendreActeurs() {
   const a = SNAP.acteurs || [];
-  $("#tab-acteurs").innerHTML = `<thead><tr><th>Réf.</th><th>Nom</th><th>Rôle</th><th>Modèle</th><th>Portée</th><th>Autorité</th></tr></thead>
+  $("#tab-acteurs").innerHTML = `<thead><tr><th>${esc(t("th_ref"))}</th><th>${esc(t("th_nom"))}</th><th>${esc(t("th_role"))}</th><th>${esc(t("th_modele"))}</th><th>${esc(t("th_portee"))}</th><th>${esc(t("th_autorite"))}</th></tr></thead>
     <tbody>${a.map(x => `<tr>
       <td><code>${esc(x.ref)}</code></td><td>${esc(x.nom)}</td><td>${esc(x.role)}</td>
       <td>${esc(x.modele || "—")}${x.modele_depuis ? " <span class='compte'>(" + esc(x.modele_depuis) + ")</span>" : ""}</td>
@@ -407,10 +556,26 @@ function rendreActeurs() {
 function rendreEcheances() {
   const avec = (SNAP.sujets || []).filter(s => s.echeance).map(s => ({...s, d: jours(s.echeance)}))
     .sort((a, b) => (a.d ?? 9999) - (b.d ?? 9999));
-  $("#tab-echeances").innerHTML = avec.length ? `<thead><tr><th>Date</th><th>Jour</th><th>Sujet</th><th>Prochain pas</th></tr></thead>
+  $("#tab-echeances").innerHTML = avec.length ? `<thead><tr><th>${esc(t("th_date"))}</th><th>${esc(t("th_jour"))}</th><th>${esc(t("th_sujet"))}</th><th>${esc(t("th_prochain_pas"))}</th></tr></thead>
     <tbody>${avec.map(s => `<tr><td><code>${esc(s.echeance)}</code></td><td>${esc(jlabel(s.echeance))}</td>
       <td>${esc(s.title || s.topic)}</td><td>${esc(s.prochain_pas)}</td></tr>`).join("")}</tbody>`
-    : `<div class="vide">Aucune échéance dans les sujets.</div>`;
+    : `<div class="vide">${esc(t("aucune_echeance"))}</div>`;
+}
+
+function rendrePrefs() {
+  const rows = [
+    [t("pref_about"), ""],
+  ];
+  const meta = [
+    ["version", SNAP.version || "?"],
+    ["home", SNAP.home || "—"],
+    ["vault", SNAP.vault || "—"],
+    ["today", SNAP.today || "—"],
+    ["journal", SNAP.journal_msg || "—"],
+  ];
+  $("#pref-meta").innerHTML = meta.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("");
+  const cmd = `claude mcp add anima -- anima mcp --vault ${SNAP.vault || "~/path/to/vault"}`;
+  $("#mcp-cmd").textContent = cmd;
 }
 
 /* ---------- navigation ---------- */
@@ -420,7 +585,26 @@ function montrer(v) {
   history.replaceState(null, "", "#" + v);
 }
 
+function changerLangue(l) {
+  LANG = l;
+  localStorage.setItem("anima.lang", LANG);
+  appliquerStatique();
+  if (SNAP) rafraichir();
+}
+
+function rafraichir() {
+  if (!SNAP) return;
+  $("#pt-j").classList.toggle("ko", !SNAP.journal_ok);
+  $("#msg-j").textContent = SNAP.journal_msg || "";
+  $("#pied-today").textContent = SNAP.today || "";
+  $("#pied-ver").textContent = "v" + (SNAP.version || "?") + " · " + (SNAP.faits || []).length + " faits" + (SNAP.gen_ms != null ? " · " + SNAP.gen_ms + " ms" : "");
+  const dl = $("#sujets-liste");
+  if (dl) dl.innerHTML = (SNAP.sujets || []).map(s => `<option value="${esc(s.topic)}">`).join("");
+  rendreReveil(); rendreFaits(); rendreSujets(); rendreChrono(); rendreActeurs(); rendreEcheances(); rendrePrefs();
+}
+
 (function init() {
+  appliquerStatique();
   $("#nav").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-v]"); if (b) montrer(b.dataset.v);
   });
@@ -436,11 +620,18 @@ function montrer(v) {
     faitSel = b.dataset.id; rendreFaits();
   });
   $("#q-faits").addEventListener("input", (e) => { filtreQ = e.target.value.trim(); rendreFaits(); });
-  document.querySelectorAll(".puce").forEach(p => p.addEventListener("click", () => {
+  document.querySelectorAll(".p-preuve").forEach(p => p.addEventListener("click", () => {
     filtrePreuve = p.dataset.p;
-    document.querySelectorAll(".puce").forEach(x => x.setAttribute("aria-pressed", x === p ? "true" : "false"));
+    document.querySelectorAll(".p-preuve").forEach(x => x.setAttribute("aria-pressed", x === p ? "true" : "false"));
     rendreFaits();
   }));
+  document.querySelectorAll(".lang").forEach(b => b.addEventListener("click", () => changerLangue(b.dataset.lang)));
+  const bc = $("#btn-copier");
+  if (bc) bc.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText($("#mcp-cmd").textContent); $("#copier-msg").textContent = t("copie_ok"); }
+    catch (e) { $("#copier-msg").textContent = t("copie_ko"); }
+    setTimeout(() => { $("#copier-msg").textContent = ""; }, 1800);
+  });
   if (!EN_TAURI) document.body.classList.add("sans-ecriture");
   $("#btn-nouveau").addEventListener("click", () => {
     const p = $("#panneau-nouveau"); p.hidden = !p.hidden;
@@ -466,20 +657,9 @@ function montrer(v) {
     if (act === "dormir") await action("dormir_fait", { id: faitSel });
     if (act === "preuve") await action("ajouter_preuve", { id: faitSel, niveau: $("#up-preuve").value, source: ($("#up-source") || {}).value || "" });
   });
-  charger().then(s => { SNAP = s; rafraichir(); montrer((location.hash || "#reveil").slice(1)); })
+  charger().then(s => { SNAP = s; rafraichir(); appliquerStatique(); montrer((location.hash || "#reveil").slice(1)); })
     .catch(e => { $("#msg-j").textContent = "snapshot illusoire : " + e; });
 })();
-
-function rafraichir() {
-  if (!SNAP) return;
-  $("#pt-j").classList.toggle("ko", !SNAP.journal_ok);
-  $("#msg-j").textContent = SNAP.journal_msg || "";
-  $("#pied-today").textContent = SNAP.today || "";
-  $("#pied-ver").textContent = "v" + (SNAP.version || "?") + " · " + (SNAP.faits || []).length + " faits" + (SNAP.gen_ms != null ? " · " + SNAP.gen_ms + " ms" : "");
-  const dl = $("#sujets-liste");
-  if (dl) dl.innerHTML = (SNAP.sujets || []).map(s => `<option value="${esc(s.topic)}">`).join("");
-  rendreReveil(); rendreFaits(); rendreSujets(); rendreChrono(); rendreActeurs(); rendreEcheances();
-}
 </script>
 </body>
 </html>
