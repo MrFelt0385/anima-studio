@@ -73,16 +73,36 @@ And an **ingestion ledger** — one line per mention, extracted once, then a per
 
 Keeping the failures is not humility, it is a map: names of what NOT to try, with prices attached.
 
-## Try it in four commands
+## New: it speaks MCP, explains itself, and imports your history
+
+**`anima mcp`** — a Model Context Protocol server over stdio (newline-delimited JSON-RPC 2.0), read-only by default. Four tools: `anima_wake` (the wake packet), `anima_dossier` (living facts, with the old → new chain), `anima_search`, `anima_why`. A fifth, `anima_fact`, appears only with `--allow-write`. It is the exact handshake Claude Code, Cursor and Claude Desktop send:
 
 ```bash
-cargo build --release
-target/release/anima --help
-target/release/anima wake --vault <path-to-vault>        # print a wake packet
-target/release/anima-bench lme longmemeval_s_cleaned.json  # BM25, 500 q, no key
+claude mcp add anima -- anima mcp --vault ~/path/to/vault
 ```
 
-The Rust bench is deterministic, needs no key and prints the stage-0 numbers in seconds. `cargo test` is green (86 tests).
+**`anima why <ref|question>`** — the proof record. Quote, date, source, proof level, the full supersession chain (old → new), contests, journal events. "Why do you believe this?" is now a command, not a promise.
+
+**`anima import`** — bring an existing life: a ChatGPT export, a Claude export, Claude Code transcripts (JSONL) or a facts file. Only human messages are kept, dated by their own timestamp; durable assertions are extracted deterministically (no LLM — questions, requests and secrets are dropped), filed under a topic named after the conversation, and submitted to the arbiter with `source = s:<format>:<conversation id>`. Duplicates are ignored, provenance is always there. Both French and English patterns are covered.
+
+**Install in one line:**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/MrFelt0385/anima-studio/main/scripts/install.sh | sh
+```
+
+Prebuilt binaries for macOS (arm64, x86_64) and Linux x86_64 are attached to the GitHub release.
+
+**Try it in four commands**
+
+```bash
+anima --help
+anima wake --vault <path-to-vault>              # print a wake packet
+anima why <REF|question>                        # the proof behind a fact
+anima-bench lme longmemeval_s_cleaned.json      # BM25, 500 q, no key
+```
+
+The Rust bench is deterministic, needs no key and prints the stage-0 numbers in seconds. `cargo test` is green (101 tests), and `sh scripts/dogfood.sh` replays a full session plus a 9/9 MCP handshake against a throw-away home.
 
 https://github.com/MrFelt0385/anima-studio
 
