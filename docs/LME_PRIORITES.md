@@ -92,3 +92,17 @@ By type: user 62/70 (88.6 %) · ku 66/78 (84.6 %) · preference 24/30 (80.0 %) �
 Gap to the bench = 12 pts. Retrieval finds the good session 94.8 % of the time, so the loss is
 inside the session: the 60k-char cap spreads ~5k chars per session (head only), and the bench
 also had the dense-embedding component in the session selection (core: BM25 only).
+
+## v64 iterations (same night) — closing the gap to the bench
+
+- v64a (lines = ~240-char segments kept whole, sessions share the rest of 80k chars): **385/500 = 77.0 %**.
+- v64b (+ REPERES block: first/last date in jN; the 2 most recent sessions always joined): **394/500 = 78.8 %**.
+  Stage 0 (retrieval alone) 488/500 = 97.6 %.
+
+By type v64b: ku 76/78 (97.4 %) · user 68/70 (97.1 %) · assistant 55/56 (98.2 %) · preference 21/30
+(70.0 %) · multi 88/133 (66.2 %) · temporal 86/133 (64.7 %).
+
+What the bench context still has and the core's `contexte --large` does not: the OBSERVATIONS block
+(an LLM-distilled note per question, from the ingestion pass, capped at 4 000 chars), plus the
+landmark / recent-voice / echo blocks. Session selection in the bench also combines dense
+embeddings with BM25 (core: BM25 only). These are the two levers left for the last ~7 points.
