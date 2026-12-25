@@ -226,6 +226,15 @@ The export bundle carries the whole hash-chained journal with its head (`format`
 the file: it checks continuous seq, `prev` = previous hash, recomputed hash, unique refs.
 Change one character in a payload and it fails.
 
+## Memory health
+
+```bash
+anima sante --vault ~/path/to/vault [--jours 30] [--json]
+```
+
+One read-only report: facts by status, journal chain, orphan facts (a topic the vault does
+not know), contested facts, overdue deadlines, topics idle for N days, topics with no fact.
+
 ## Forget — the right to be forgotten
 
 ```bash

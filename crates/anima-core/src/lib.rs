@@ -23,6 +23,7 @@ pub mod projection;
 pub mod refs;
 pub mod source;
 pub mod sujets;
+pub mod sante;
 pub mod session;
 pub mod sessions;
 pub mod veille;

@@ -43,6 +43,7 @@ fn usage() {
     println!("  anima veille [--vault <vault>] — détecte les éditions humaines des notes du vault → événements sujet_maj");
     println!("  anima export --format journal --out <fichier> — journal complet + tête de chaîne (vérifiable hors ligne)");
     println!("  anima verify <fichier> — vérifie une chaîne exportée : seq, prev, hash, refs uniques");
+    println!("  anima sante [--vault <vault>] [--jours 30] [--json] — santé mémoire : orphelins, contestés, échéances, inactifs");
     println!("  anima import <faits.json> [--source s:…] — réimporte des faits (format de `anima export --format json`)");
     println!("  anima import chatgpt|claude <conversations.json> [--sujet S] · claude-code <fichier|dossier> — importe un historique");
     println!("  anima --version");
@@ -1742,6 +1743,57 @@ fn verify_cmd(args: &[String]) {
     }
 }
 
+/// `anima sante [--vault <vault>] [--jours 30] [--json]` — santé mémoire, lecture seule.
+fn sante_cmd(args: &[String]) {
+    let h = home::anima_home();
+    let (_, st) = etat(&h);
+    let vault = flag(args, "--vault")
+        .or_else(|| std::env::var("ANIMA_VAULT").ok())
+        .unwrap_or_default();
+    let sujets_v = if vault.is_empty() {
+        Vec::new()
+    } else {
+        anima_core::sujets::charger_sujets(&std::path::Path::new(&vault).join("2-Chantiers"))
+    };
+    let today = anima_core::sante::aujourd_hui();
+    let seuil: u32 = flag(args, "--jours").and_then(|s| s.parse().ok()).unwrap_or(30);
+    let j = Journal::in_home(&h);
+    let journal_msg = match j.verify() {
+        Ok(n) => format!("{n} événement(s), chaîne valide"),
+        Err(e) => format!("ÉCHEC — {e}"),
+    };
+    let s = anima_core::sante::rapport(&st, &sujets_v, &today, seuil);
+    if has_flag(args, "--json") {
+        println!("{}", serde_json::to_string_pretty(&s.to_json(seuil, &journal_msg)).unwrap_or_default());
+        return;
+    }
+    println!(
+        "santé mémoire — {} faits ({} vives, {} suppl., {} écartées, {} dormantes) · {} sujets · journal : {}",
+        s.faits, s.vives, s.supplantees, s.ecartees, s.dormantes, s.sujets, journal_msg
+    );
+    if vault.is_empty() {
+        println!("(sans --vault ni ANIMA_VAULT : pas de sujets chargés — orphelins/échéances/inactivité non calculés)");
+    }
+    let ligne = |titre: &str, items: Vec<String>| {
+        if items.is_empty() {
+            println!("  {titre} : aucun");
+        } else {
+            println!("  {titre} ({}) :", items.len());
+            for i in items.iter().take(15) {
+                println!("    - {i}");
+            }
+            if items.len() > 15 {
+                println!("    … et {} de plus", items.len() - 15);
+            }
+        }
+    };
+    ligne("orphelins", s.orphelins.iter().map(|(id, s2)| format!("{id} — sujet inconnu « {s2} »")).collect());
+    ligne("contestés", s.contestes.clone());
+    ligne("échéances dépassées", s.echeances_depassees.iter().map(|(t, d)| format!("{t} — {d}")).collect());
+    ligne(&format!("sujets sans activité depuis {seuil} j"), s.sans_activite.iter().map(|(t, d)| format!("{t} — {d}")).collect());
+    ligne("sujets sans fait", s.sans_fait.clone());
+}
+
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     match args.first().map(String::as_str) {
@@ -1788,6 +1840,7 @@ fn main() {
         Some("oublie") => oublie_cmd(&args[1..]),
         Some("veille") => veille_cmd(&args[1..]),
         Some("verify") => verify_cmd(&args[1..]),
+        Some("sante") => sante_cmd(&args[1..]),
         Some(cmd) => {
             eprintln!("anima : commande inconnue « {cmd} » (voir anima --help)");
             std::process::exit(2);
