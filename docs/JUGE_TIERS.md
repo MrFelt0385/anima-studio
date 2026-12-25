@@ -62,3 +62,25 @@ is removed.
 The table still helps, but the +6.9 pts measured on the 120-question sample shrinks to
 +1.6–3.0 on 500. That is the honest effect size. Files:
 `bench_v57_full.sans_tableau.jsonl` and its `.juge_claude-sonnet-5.6.jsonl`.
+
+
+## DeepSeek family check (25 Dec, evening)
+
+Same 500 answers, same official prompt, other DeepSeek versions as judge:
+
+| Judge | Score | Agreement with reader-judge |
+|---|---|---|
+| deepseek-v4.1-flash-1214 (reader-judge) | 407/500 = 81.4 % | — |
+| deepseek-v4.1-flash-1017 | 410/500 = 82.0 % | 99.0 % |
+| deepseek-v4.1-flash | 406/500 = 81.2 % | 99.0 % |
+| deepseek-v4-flash-0731 | 373/500 = 74.6 % | 92.8 % |
+| deepseek-v4-pro | 378/500 = 75.6 % | — |
+| deepseek-v3.2 | 380/500 = 76.0 % | — |
+| Claude Sonnet 5.6 | 379/500 = 75.8 % | 94.4 % |
+| Gemini 4 Neon | 387/500 = 77.4 % | 95.6 % |
+
+Two camps appear, and the line is the 4.1-flash family, not DeepSeek: the three 4.1-flash
+snapshots agree with the reader-judge on 99 % of items and land at 81–82 %; the older
+v4-flash-0731, v4-pro and v3.2 land at 75–76 %, exactly where Claude and Gemini are. So the
+81.4 % is not a DeepSeek advantage — it is a 4.1-flash judge leniency. Broad consensus
+across families is 75–77 %. Cost of the five extra judge runs: $0.38.
