@@ -133,6 +133,37 @@ pub const PROTOCOLE: &str = "\nPROTOCOLE — DEUX PASSES\n1) Écris le TABLEAU D
 /// Le contexte LARGE : les sessions datées (conversations) choisies par BM25 sur leurs
 /// tours, puis les lignes retenues, avec [jN] et le protocole. C'est le protocole que le
 /// banc a mesuré (v59) : 12 sessions, 80 lignes.
+
+/// Annote chaque date ISO du texte avec son numéro de jour : 2023-05-20[j20157].
+fn annoter_dates(s: &str) -> String {
+    let c: Vec<char> = s.chars().collect();
+    let est_date = |k: &[char]| -> bool {
+        k.len() == 10
+            && k[0] == '2'
+            && k[1] == '0'
+            && k[4] == '-'
+            && k[7] == '-'
+            && k.iter().enumerate().all(|(i, ch)| match i {
+                4 | 7 => *ch == '-',
+                _ => ch.is_ascii_digit(),
+            })
+    };
+    let mut out = String::with_capacity(s.len() + 256);
+    let mut i = 0;
+    while i < c.len() {
+        if i + 10 <= c.len() && est_date(&c[i..i + 10]) {
+            let d: String = c[i..i + 10].iter().collect();
+            out.push_str(&d);
+            out.push_str(&format!("[j{}]", jour_absolu(&d)));
+            i += 10;
+        } else {
+            out.push(c[i]);
+            i += 1;
+        }
+    }
+    out
+}
+
 /// Découpe un texte en segments d'environ 240 caractères (paragraphes et phrases).
 fn decouper(t: &str) -> Vec<String> {
     let mut v = Vec::new();
@@ -167,11 +198,11 @@ pub fn contexte_large(
         return contexte(evs, question, today, k_lignes);
     }
     // une ligne par segment de tour (paragraphe ou phrase), pas un tour entier
-    let mut lignes: Vec<Ligne> = Vec::new();
+    let mut segs: Vec<Ligne> = Vec::new();
     for s in &sess {
         for t in s.tours.iter() {
             for seg in decouper(&t.texte) {
-                lignes.push(Ligne {
+                segs.push(Ligne {
                     date: s.date.clone(),
                     sujet: s.titre.clone(),
                     texte: seg,
@@ -181,10 +212,10 @@ pub fn contexte_large(
             }
         }
     }
-    let picks = bm25(&lignes, question, k_lignes);
+    let picks = bm25(&segs, question, k_lignes);
     let mut compte: HashMap<String, usize> = HashMap::new();
     for &i in &picks {
-        *compte.entry(lignes[i].repere.clone()).or_insert(0) += 1;
+        *compte.entry(segs[i].repere.clone()).or_insert(0) += 1;
     }
     let mut top: Vec<&conversations::Session> =
         sess.iter().filter(|s| compte.contains_key(&s.id)).collect();
@@ -219,12 +250,31 @@ pub fn contexte_large(
         ));
     }
 
+    // OBSERVATIONS — ce que le cœur a retenu (faits + occurrences datées), avant les sessions
+    let souvenirs = lignes(evs);
+    if !souvenirs.is_empty() {
+        let mut o = bm25(&souvenirs, question, 25);
+        o.sort_by(|a, b| souvenirs[*a].date.cmp(&souvenirs[*b].date));
+        out.push_str("### OBSERVATIONS (faits et occurrences datées — ce que le cœur a retenu)\n");
+        for i in &o {
+            let l = &souvenirs[*i];
+            out.push_str(&format!(
+                "- [{}] (j{}) {} — {}\n",
+                l.date,
+                jour_absolu(&l.date),
+                l.sujet,
+                l.texte
+            ));
+        }
+        out.push('\n');
+    }
+
     // Les lignes retenues, en entier (elles portent l'essentiel de la preuve).
     out.push_str("### LIGNES RETENUES (de la plus ancienne à la plus récente)\n");
     let mut idx: Vec<usize> = picks.clone();
-    idx.sort_by(|a, b| lignes[*a].date.cmp(&lignes[*b].date));
+    idx.sort_by(|a, b| segs[*a].date.cmp(&segs[*b].date));
     for i in idx {
-        let l = &lignes[i];
+        let l = &segs[i];
         out.push_str(&format!(
             "- [{}] (J-{}, j{}) {}\n",
             l.date,
@@ -255,7 +305,7 @@ pub fn contexte_large(
     out.push_str(
         "\nPROTOCOLE — DEUX PASSES\n1) Écris le TABLEAU DE PREUVES : une ligne par mention — date | citation | valeur | statut.\n2) Réponds du tableau : compte les lignes, la date la plus récente gagne, écart = j2 − j1.\n",
     );
-    out
+    annoter_dates(&out)
 }
 
 #[cfg(test)]

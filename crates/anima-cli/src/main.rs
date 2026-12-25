@@ -1958,13 +1958,14 @@ fn contexte_cmd(args: &[String]) {
     let j = Journal::in_home(&h);
     let evs = j.read_all().unwrap_or_default();
     let k: usize = flag(&args[1..], "--k").and_then(|s| s.parse().ok()).unwrap_or(60);
+    let today: String = flag(&args[1..], "--today").unwrap_or_else(anima_core::facts::today);
     if has_flag(args, "--large") {
         let ks: usize = flag(&args[1..], "--sessions").and_then(|s| s.parse().ok()).unwrap_or(12);
         let kl: usize = flag(&args[1..], "--k").and_then(|s| s.parse().ok()).unwrap_or(80);
-        println!("{}", anima_core::lecture::contexte_large(&evs, &question, &anima_core::facts::today(), ks, kl));
+        println!("{}", anima_core::lecture::contexte_large(&evs, &question, &today, ks, kl));
         return;
     }
-    println!("{}", anima_core::lecture::contexte(&evs, &question, &anima_core::facts::today(), k));
+    println!("{}", anima_core::lecture::contexte(&evs, &question, &today, k));
 }
 
 fn conv_session_cmd(args: &[String]) {
