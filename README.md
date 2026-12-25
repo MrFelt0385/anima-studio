@@ -246,6 +246,18 @@ NÉGOCIABLE` heading placed at the top — whatever the budget and however many 
 compete. The pin is an event (`fait_contrat`) like everything else: dated, hash-chained,
 reversible.
 
+## Occurrence registry — the dated list of what happened
+
+```bash
+anima registre add 2026-03-05 plantes "bought a snake plant" --citation "I got a snake plant" --source s:conv1
+anima registre --sujet plantes --du 2026-03-01 --au 2026-03-31 [--json]
+```
+
+One occurrence = date | topic | what | status (`fait` / `plan`) | verbatim quote | source.
+Stored as journal events (`occurrence_cree`), the registry is rebuilt from them, sorted by
+date; the core filters by topic and date range and counts. The reader copies the count
+instead of recounting from memory.
+
 ## Memory health
 
 ```bash

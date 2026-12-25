@@ -44,6 +44,8 @@ fn usage() {
     println!("  anima export --format journal --out <fichier> — journal complet + tête de chaîne (vérifiable hors ligne)");
     println!("  anima verify <fichier> — vérifie une chaîne exportée : seq, prev, hash, refs uniques");
     println!("  anima sante [--vault <vault>] [--jours 30] [--json] — santé mémoire : orphelins, contestés, échéances, inactifs");
+    println!("  anima registre add <AAAA-MM-JJ> <sujet> <quoi> [--statut fait|plan] [--citation \"…\"] [--source s:…] — registre des occurrences");
+    println!("  anima registre [--sujet S] [--du AAAA-MM-JJ] [--au AAAA-MM-JJ] [--statut fait|plan] [--json] — liste datée");
     println!("  anima fait contrat <REF> [--off] — contrat de preuve : ce fait est toujours servi dans le wake");
     println!("  anima import <faits.json> [--source s:…] — réimporte des faits (format de `anima export --format json`)");
     println!("  anima import chatgpt|claude <conversations.json> [--sujet S] · claude-code <fichier|dossier> — importe un historique");
@@ -1817,6 +1819,51 @@ fn sante_cmd(args: &[String]) {
     ligne("sujets sans fait", s.sans_fait.clone());
 }
 
+fn registre_cmd(args: &[String]) {
+    let h = home::anima_home();
+    let j = Journal::in_home(&h);
+    if args.first().map(String::as_str) == Some("add") {
+        let pos = positionals(&args[1..], &["--statut", "--citation", "--source"]);
+        if pos.len() < 3 {
+            eprintln!(
+                "usage : anima registre add <AAAA-MM-JJ> <sujet> <quoi> [--statut fait|plan] [--citation \"…\"] [--source s:…]"
+            );
+            std::process::exit(2);
+        }
+        let statut = flag(args, "--statut").unwrap_or_default();
+        let citation = flag(args, "--citation").unwrap_or_default();
+        let source = flag(args, "--source").unwrap_or_default();
+        match anima_core::registre::ajouter(&j, &pos[0], &pos[1], &pos[2], &statut, &citation, &source) {
+            Ok(ev) => println!("occurrence {} — {} · {} · {}", ev.ref_, pos[0], pos[1], pos[2]),
+            Err(e) => {
+                eprintln!("anima registre add : {e}");
+                std::process::exit(1);
+            }
+        }
+        return;
+    }
+    let f = anima_core::registre::Filtre {
+        sujet: flag(args, "--sujet"),
+        du: flag(args, "--du"),
+        au: flag(args, "--au"),
+        statut: flag(args, "--statut"),
+    };
+    let evs = j.read_all().unwrap_or_default();
+    let reg = anima_core::registre::Registre::from_events(&evs);
+    let items = reg.filtrer(&f);
+    if has_flag(args, "--json") {
+        println!("{}", serde_json::to_string_pretty(&json!({"count": items.len(), "occurrences": items})).unwrap_or_default());
+        return;
+    }
+    println!("registre : {} occurrence(s)", items.len());
+    for o in &items {
+        println!("  {} · {} · {} · {} [{}]", o.date, o.sujet, o.quoi, o.statut, o.repere);
+    }
+    for p in &reg.problems {
+        println!("  ! {p}");
+    }
+}
+
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     match args.first().map(String::as_str) {
@@ -1864,6 +1911,7 @@ fn main() {
         Some("veille") => veille_cmd(&args[1..]),
         Some("verify") => verify_cmd(&args[1..]),
         Some("sante") => sante_cmd(&args[1..]),
+        Some("registre") => registre_cmd(&args[1..]),
         Some(cmd) => {
             eprintln!("anima : commande inconnue « {cmd} » (voir anima --help)");
             std::process::exit(2);
