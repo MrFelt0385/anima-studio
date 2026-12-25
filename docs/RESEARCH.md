@@ -108,3 +108,20 @@ The Rust bench is a faithful port of the Python Stage-0 scripts (`bench-publics/
 kept in the French working repository): same stop words, same NFD→ASCII tokenization,
 same BM25 (k1=1.2, b=0.75, 5-term expansion), same top-30 lines. Both produce identical
 digits.
+
+## Full LongMemEval-S run (25/12, n=500)
+
+Configuration: the E1-11 two-pass pipeline (evidence table then answer), reader = deepseek-v4.1-flash, official judge prompt with the same model, observations built for all 500 questions (`diag_full/obs`).
+
+**407 / 500 = 81.4%**
+
+| type | n | acc |
+|---|---|---|
+| single-session-assistant | 56 | 0.982 |
+| single-session-user | 70 | 0.986 |
+| knowledge-update | 78 | 0.885 |
+| temporal-reasoning | 133 | 0.774 |
+| single-session-preference | 30 | 0.700 |
+| multi-session | 133 | 0.677 |
+
+Reference points (published, different readers/judges): full-context baseline 60.2% (GPT-4o); Zep 90.2% (gpt-5.4 reader and judge) / 71.2% (independent, GPT-4o); Mastra OM 94.87% (gpt-5-mini); supermemory 94.0% (Sonnet 5.5); Mem0 94.4%; ContextStream 96.8% (Opus 5.5); agentmemory 96.2%; ByteRover 92.8%.
