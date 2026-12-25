@@ -80,6 +80,8 @@ Oracle context upper bound: **0.858** (429/500). Baseline simple pipeline: 0.472
 | E1-23 | GOÛTS block — deterministic regex on user turns (like / love / prefer…), injected for suggestion questions, plus "never answer no record" | +0.3 pts (0.883 vs 0.881; p = 0.84) | preference subset 0.75→0.82 (n=20) | rejected globally; the preference subset moves only |
 | E1-24 | [jN] subtraction only — tell the reader to subtract the two day integers, never calendar dates | −1.4 pts (0.867 vs 0.881; p = 0.13) | temporal 0.87→0.83 | rejected |
 | E1-25 | substring gate — drop evidence rows whose quote is not a substring of the context | −0.3 pts (0.878 vs 0.881; p = 0.76) | 0.05 rows dropped per question | rejected (the reader copies verbatim anyway) |
+| E1-26 | ingestion LEDGER (entity \| attribute \| value \| event_date \| kind \| quote \| session_date, one line per mention, 1 flash call per 60k-char chunk) and the question's dossier replaces THEME | −3.9 pts (0.842 vs 0.881; t=−2.00, p = 0.047) | multi −0.15, temporal −0.07 | rejected — the ledger duplicates items ("acoustic guitar" vs "Yamaha FG800 acoustic guitar") so counting gets worse |
+| E1-27 | same ledger dossier ADDED next to THEME instead of replacing it | −1.4 pts (0.867 vs 0.881; p = 0.46) | multi −0.12, knowledge +0.05 | rejected |
 
 **Lessons.** (1) The selector can get better without the final answer getting better: the
 reading side is the bottleneck. (2) Cheap wins came from *what the reader sees* (verbatim
