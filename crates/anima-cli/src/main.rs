@@ -46,6 +46,8 @@ fn usage() {
     println!("  anima sante [--vault <vault>] [--jours 30] [--json] — santé mémoire : orphelins, contestés, échéances, inactifs");
     println!("  anima registre add <AAAA-MM-JJ> <sujet> <quoi> [--statut fait|plan] [--citation \"…\"] [--source s:…] — registre des occurrences");
     println!("  anima registre [--sujet S] [--du AAAA-MM-JJ] [--au AAAA-MM-JJ] [--statut fait|plan] [--json] — liste datée");
+    println!("  anima registre import <fichier.jsonl> — import en lot d'occurrences");
+    println!("  anima contexte \"<question>\" [--k N] — contexte daté + TOTAL + protocole deux passes");
     println!("  anima fait contrat <REF> [--off] — contrat de preuve : ce fait est toujours servi dans le wake");
     println!("  anima import <faits.json> [--source s:…] — réimporte des faits (format de `anima export --format json`)");
     println!("  anima import chatgpt|claude <conversations.json> [--sujet S] · claude-code <fichier|dossier> — importe un historique");
@@ -1350,6 +1352,7 @@ fn mcp_tool_defs(allow_write: bool) -> Value {
         json!({"name": "anima_dossier", "description": "The proof dossier of living facts per topic: dates, chain old -> new, contests.", "inputSchema": {"type": "object", "properties": {"sujet": {"type": "string", "description": "Only this topic (optional)"}}}}),
         json!({"name": "anima_search", "description": "Lexical (BM25) search over the facts.", "inputSchema": {"type": "object", "properties": {"query": {"type": "string"}, "limit": {"type": "number"}}, "required": ["query"]}}),
         json!({"name": "anima_why", "description": "Why ANIMA believes this: quote, date, source, proof level, supersession chain, journal events. Takes a ref (F-...) or a question.", "inputSchema": {"type": "object", "properties": {"ref": {"type": "string"}}, "required": ["ref"]}}),
+        json!({"name": "anima_contexte", "description": "The dated reading context for a question: the relevant facts and occurrences sorted from oldest to newest, with day ages and ordinals, a TOTAL line, then the two-pass reading protocol.", "inputSchema": {"type": "object", "properties": {"question": {"type": "string"}, "k": {"type": "number"}}, "required": ["question"]}}),
     ];
     if allow_write {
         tools.push(json!({"name": "anima_fact", "description": "Add a fact to the journal (write). Refused if the same claim already exists.", "inputSchema": {"type": "object", "properties": {"sujet": {"type": "string"}, "texte": {"type": "string"}, "preuve": {"type": "string", "enum": ["etabli", "demontre", "rapporte", "conteste"]}, "type": {"type": "string"}, "remplace": {"type": "string"}, "source": {"type": "string"}}, "required": ["sujet", "texte"]}}));
@@ -1384,6 +1387,16 @@ fn mcp_call(h: &std::path::Path, vault: Option<&str>, allow_write: bool, name: &
                 Ok(t) => (t, false),
                 Err(e) => (format!("error: {e}"), true),
             }
+        }
+        "anima_contexte" => {
+            let q = s("question").unwrap_or_default();
+            if q.trim().is_empty() {
+                return ("question is required".to_string(), true);
+            }
+            let k = a.get("k").and_then(|v| v.as_u64()).unwrap_or(60) as usize;
+            let j = Journal::in_home(h);
+            let evs = j.read_all().unwrap_or_default();
+            (anima_core::lecture::contexte(&evs, &q, &anima_core::facts::today(), k), false)
         }
         "anima_fact" if allow_write => {
             let sujet = s("sujet").unwrap_or_default();

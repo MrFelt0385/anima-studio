@@ -178,6 +178,7 @@ with 4-grams) in a few seconds.
 | `anima_dossier` | the proof dossier of living facts, with the old → new chain and contests |
 | `anima_search` | BM25 search over the facts |
 | `anima_why` | why ANIMA believes something: quote, date, source, proof level, supersession chain, journal events. Takes a ref (`F-…`) or a question |
+| `anima_contexte` | the dated reading context for a question: relevant facts and occurrences, oldest → newest, day ages and ordinals, `TOTAL: N`, then the two-pass protocol |
 | `anima_fact` | **write** — only with `--allow-write`: add a fact to the journal |
 
 Claude Code:
