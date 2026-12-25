@@ -148,27 +148,37 @@ impl Journal {
     /// Verifies the chain: continuous seq (1, 2, …), `prev` = previous hash, recomputed hash, unique refs.
     pub fn verify(&self) -> Result<usize, String> {
         let evs = self.read_all().map_err(|e| e.to_string())?;
-        let mut prev = String::new();
-        let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
-        for (i, ev) in evs.iter().enumerate() {
-            let want_seq = (i as u64) + 1;
-            if ev.seq != want_seq {
-                return Err(format!("seq {} attendu à la ligne {}, trouvé {}", want_seq, i + 1, ev.seq));
-            }
-            if ev.prev != prev {
-                return Err(format!("chaîne rompue au seq {} : prev inattendu", ev.seq));
-            }
-            let h = compute_hash(ev);
-            if h != ev.hash {
-                return Err(format!("hash invalide au seq {}", ev.seq));
-            }
-            if !seen.insert(ev.ref_.clone()) {
-                return Err(format!("référence dupliquée {}", ev.ref_));
-            }
-            prev = ev.hash.clone();
-        }
-        Ok(evs.len())
+        verifier_evenements(&evs)
     }
+}
+
+/// Current local timestamp, ISO 8601 (seconds).
+pub fn maintenant() -> String {
+    chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false)
+}
+
+/// Verifies any list of events (the live journal, or an export file): same rules as `verify()`.
+pub fn verifier_evenements(evs: &[Event]) -> Result<usize, String> {
+    let mut prev = String::new();
+    let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for (i, ev) in evs.iter().enumerate() {
+        let want_seq = (i as u64) + 1;
+        if ev.seq != want_seq {
+            return Err(format!("seq {} attendu à la ligne {}, trouvé {}", want_seq, i + 1, ev.seq));
+        }
+        if ev.prev != prev {
+            return Err(format!("chaîne rompue au seq {} : prev inattendu", ev.seq));
+        }
+        let h = compute_hash(ev);
+        if h != ev.hash {
+            return Err(format!("hash invalide au seq {}", ev.seq));
+        }
+        if !seen.insert(ev.ref_.clone()) {
+            return Err(format!("référence dupliquée {}", ev.ref_));
+        }
+        prev = ev.hash.clone();
+    }
+    Ok(evs.len())
 }
 
 /// Dossier of a reference: the event itself or the events pointing to it (`objet`).

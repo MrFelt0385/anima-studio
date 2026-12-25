@@ -213,6 +213,19 @@ and submits each one to the arbiter with `source = s:<format>:<conversation id>`
 ignored and nothing appears without provenance. Tool results, sidechains and assistant turns are skipped.
 The run prints: conversations, human messages, assertions, created / already present / refused.
 
+## Export & verify
+
+```bash
+anima export --format journal --out journal-2026-12-25.json
+anima verify journal-2026-12-25.json
+# verify ok — 42 événement(s), chaîne valide
+```
+
+The export bundle carries the whole hash-chained journal with its head (`format`,
+`exported_at`, `count`, `head`, `events`). `verify` needs no home, no app, no network — only
+the file: it checks continuous seq, `prev` = previous hash, recomputed hash, unique refs.
+Change one character in a payload and it fails.
+
 ## Forget — the right to be forgotten
 
 ```bash

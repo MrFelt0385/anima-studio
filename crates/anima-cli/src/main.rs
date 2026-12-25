@@ -41,6 +41,8 @@ fn usage() {
     println!("  anima mcp [--vault <vault>] [--allow-write] — serveur MCP (Model Context Protocol) sur stdio");
     println!("  anima oublie <REF> | --sujet <sujet> | --tout [--oui] — purge explicite (rechaîne le journal, écrit l'événement efface)");
     println!("  anima veille [--vault <vault>] — détecte les éditions humaines des notes du vault → événements sujet_maj");
+    println!("  anima export --format journal --out <fichier> — journal complet + tête de chaîne (vérifiable hors ligne)");
+    println!("  anima verify <fichier> — vérifie une chaîne exportée : seq, prev, hash, refs uniques");
     println!("  anima import <faits.json> [--source s:…] — réimporte des faits (format de `anima export --format json`)");
     println!("  anima import chatgpt|claude <conversations.json> [--sujet S] · claude-code <fichier|dossier> — importe un historique");
     println!("  anima --version");
@@ -1050,6 +1052,20 @@ fn export_cmd(args: &[String]) {
     let (_, st) = etat(&h);
     let format = flag(args, "--format").unwrap_or_else(|| "md".to_string());
     let contenu = match format.as_str() {
+        "journal" => {
+            let j = Journal::in_home(&h);
+            let evs = j.read_all().unwrap_or_default();
+            let head = evs.last().map(|e| e.hash.clone()).unwrap_or_default();
+            serde_json::to_string_pretty(&serde_json::json!({
+                "format": "anima-journal",
+                "version": 1,
+                "exported_at": anima_core::journal::maintenant(),
+                "count": evs.len(),
+                "head": head,
+                "events": evs,
+            }))
+            .unwrap_or_default()
+        }
         "json" => serde_json::to_string_pretty(&st.facts).unwrap_or_default(),
         _ => {
             let mut sujets: Vec<String> = st.facts.iter().map(|f| f.sujet.clone()).collect();
@@ -1694,6 +1710,38 @@ fn veille_cmd(args: &[String]) {
     }
 }
 
+/// `anima verify <fichier>` — vérifie une chaîne exportée (ou un journal brut) sans le home.
+fn verify_cmd(args: &[String]) {
+    use anima_core::journal::{verifier_evenements, Event};
+    let chemin = match args.first() {
+        Some(c) if !c.starts_with("--") => c.clone(),
+        _ => {
+            eprintln!("anima verify : fichier d'export attendu (anima export --format journal --out <fichier>)");
+            std::process::exit(2);
+        }
+    };
+    let txt = match std::fs::read_to_string(&chemin) {
+        Ok(t) => t,
+        Err(e) => { eprintln!("anima verify : {e}"); std::process::exit(1); }
+    };
+    let evs: Vec<Event> = match serde_json::from_str::<serde_json::Value>(&txt) {
+        Ok(serde_json::Value::Array(a)) => serde_json::from_value(serde_json::Value::Array(a)).unwrap_or_default(),
+        Ok(serde_json::Value::Object(o)) if o.get("events").is_some() => {
+            serde_json::from_value(o["events"].clone()).unwrap_or_default()
+        }
+        _ => txt.lines().filter(|l| !l.trim().is_empty())
+            .filter_map(|l| serde_json::from_str::<Event>(l).ok()).collect(),
+    };
+    if evs.is_empty() {
+        eprintln!("anima verify : aucun événement lisible dans {chemin}");
+        std::process::exit(1);
+    }
+    match verifier_evenements(&evs) {
+        Ok(n) => println!("verify ok — {n} événement(s), chaîne valide ({chemin})"),
+        Err(e) => { eprintln!("verify ÉCHEC — {e}"); std::process::exit(1); }
+    }
+}
+
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     match args.first().map(String::as_str) {
@@ -1739,6 +1787,7 @@ fn main() {
         Some("import") => import_cmd(&args[1..]),
         Some("oublie") => oublie_cmd(&args[1..]),
         Some("veille") => veille_cmd(&args[1..]),
+        Some("verify") => verify_cmd(&args[1..]),
         Some(cmd) => {
             eprintln!("anima : commande inconnue « {cmd} » (voir anima --help)");
             std::process::exit(2);
