@@ -73,7 +73,7 @@ Oracle context upper bound: **0.858** (429/500). Baseline simple pipeline: 0.472
 | E1-16 | role-aware packing — assistant turns truncated to 250 chars in ECHOS (on top of E1-11) | −1.9 pts (0.861 vs 0.881; t=−1.54, p=0.127) | — | negative, not kept |
 | E1-17 | pre-computed count/date table — the core counts the evidence-table rows and dates and hands the numbers to the reader | −0.3 pts (0.878 vs 0.881; p = 0.76) | — | no effect |
 | E1-18 | two clocks — relative dates resolved against the message date and annotated inline (yesterday → yesterday(2023-05-19)) | −0.8 pts (0.872 vs 0.881; t=−0.65, p = 0.52) | — | no effect |
-| E1-19 | answer from the evidence table ONLY (no context) — DeepSeek « autour de la réponse, pas de l'archive » | −2.5 pts (0.856 vs 0.881; t=−1.38, p = 0.17) | — | the context is still needed; but a pass costs 0.09 $ |
+| E1-19 | answer from the evidence table ONLY (no context) — the reader "around the answer, not the archive" | −2.5 pts (0.856 vs 0.881; t=−1.38, p = 0.17) | — | the context is still needed; but a pass costs 0.09 $ |
 | E1-20 | verdict per row — the table adds a verdict column (INCLUS / PERIME / DOUBLON / PLAN / HORS-SUJET) and a RETENU: N line | −1.7 pts (0.864 vs 0.881; t=−1.42, p = 0.16) | — | no effect |
 | E1-21 | quote extended to 40 words (format tweak of E1-11) | −2.2 pts (0.858 vs 0.881; t=−1.38, p = 0.17) | — | worse |
 | E1-22 | status extended to 4 values (FAIT / PLAN / HYPOTHETIQUE / CORRIGE) | −0.9 pts (0.872 vs 0.881; p = 0.44) | — | no effect |
@@ -132,12 +132,12 @@ Configuration: the E1-11 two-pass pipeline (evidence table then answer), reader 
 
 Reference points (published, different readers/judges): full-context baseline 60.2% (GPT-4o); Zep 90.2% (gpt-5.4 reader and judge) / 71.2% (independent, GPT-4o); Mastra OM 94.87% (gpt-5-mini); supermemory 94.0% (Sonnet 5.5); Mem0 94.4%; ContextStream 96.8% (Opus 5.5); agentmemory 96.2%; ByteRover 92.8%.
 
-## State after the « étoiles » cycle (25/12)
+## State after the « stars » cycle (25/12)
 
 Full LongMemEval-S, n=500, E1-11 two-pass pipeline, reader deepseek-v4.1-flash, official judge prompt with the same model: **407/500 = 81.4%** (single-session-user 98.6 · assistant 98.2 · knowledge-update 88.5 · temporal 77.4 · preference 70.0 · multi-session 67.7).
 
 Everything tried on top of E1-11 since (routing, sweep, k=8, verification, role packing, pre-computed counts, two clocks, table-only, verdict per row, quote 40 words, 4 status values, GOÛTS block, [jN]-only subtraction, substring gate, ingestion ledger replace/add/cleaned) was neutral or negative. Only E1-11 pays; the ledger path (E1-26/27/28) fails because the extraction injects duplicates on counting questions.
 
-Threshold used during the « étoiles » cycle (« polishing »): any positive effect is kept. Under it the only candidate is the GOÛTS block: +0.3 pt overall (0.883 vs 0.881, p = 0.84), preference subset 0.75 → 0.82 (n=20).
+Threshold used during the « stars » cycle (« polishing »): any positive effect is kept. Under it the only candidate is the GOÛTS block: +0.3 pt overall (0.883 vs 0.881, p = 0.84), preference subset 0.75 → 0.82 (n=20).
 
 Not kept: ingestion ledger; call-1 sharding (6–10 $ per run for an expected +2 pts); anticipatory cards; frontier reader (out of budget).

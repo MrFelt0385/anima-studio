@@ -89,7 +89,7 @@ Reminder: the plugin stays wired to `mem.py` until the "status" column no longer
 
 ## Update 2026-12-23 — what really stays in Python
 
-The Hermès plugin is loaded by the gateway as a Python module (`register(ctx)` → hooks):
+The Hermes plugin is loaded by the gateway as a Python module (`register(ctx)` → hooks):
 it cannot be a Rust binary. What is viable is a **minimal Python shell + all the logic in
 Rust**. Status verified in the code:
 

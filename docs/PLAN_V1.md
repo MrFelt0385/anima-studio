@@ -57,14 +57,14 @@ anima-studio/
 - **Done**: Q15 bench replayed — arbiter 8/8, dead references 12/12 (against 0/12 without), counter gap 0.
 
 ### Step 5 — Actors and attribution (P1–P5)
-- `acteurs.json` (`A-1` François human all authorities, `A-2` Hermès anima-test, `A-3` ephemeral sub-agent outside the registry, `A-4` crons/veille, `A-5` other bots); fields `de`, `pour_le_compte_de`, `acteurs[]`; provenance `{ref, message, de, citation}`.
+- `acteurs.json` (`A-1` François human all authorities, `A-2` Hermes anima-test, `A-3` ephemeral sub-agent outside the registry, `A-4` crons/veille, `A-5` other bots); fields `de`, `pour_le_compte_de`, `acteurs[]`; provenance `{ref, message, de, citation}`.
 - Authority: only `A-1`'s targets and intentions are authoritative; the lint flags any target without an `A-1` author.
 - Search and views by actor ("spoken by", "written by", "decided by").
 - **Done**: actors bench replayed — A 12/12; 0 target without `A-1`; cost ≤ 3 t per mention, 0 in single-actor mode.
 
-### Step 6 — `anima` CLI, `mem` façade, Hermès capture
+### Step 6 — `anima` CLI, `mem` façade, Hermes capture
 - Sub-commands: `wake`, `pull`, `ref`, `search`, `fait`, `acteurs`, `lint`, `index`, `sessions`, `export`, `bench`; `mem` stays underneath.
-- Wire the Hermès plugin `anima-memory` to the JSONL journal (adapter); capture and session note unchanged (R1: originals intact).
+- Wire the Hermes plugin `anima-memory` to the JSONL journal (adapter); capture and session note unchanged (R1: originals intact).
 - **Done**: selftest 15/15, épreuve 64/64, gate 1 replayed (3 sessions, 10/10, 0 secret); `anima` covers what `mem` did.
 
 ### Step 7 — Markdown projection of the vault

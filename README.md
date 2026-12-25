@@ -41,9 +41,9 @@ system *decided*. ANIMA Studio takes the opposite bet:
    deterministic Rust. No API key is needed to run ANIMA Studio.
 
 The friendly name of the first prototype was **ANIMA Memory** (Python); `anima-memory`
-still names the Hermès plugin that talks to the engine. ANIMA Studio is its evolution.
+still names the Hermes plugin that talks to the engine. ANIMA Studio is its evolution.
 
-The Hermès plugin is a thin Python shell written on the **Hermes Plugin SDK** (`hermes_sdk`,
+The Hermes plugin is a thin Python shell written on the **Hermes Plugin SDK** (`hermes_sdk`,
 Hermes 1.1): four typed subscriptions (`turn.before_start`, `turn.reply_ready`,
 `session.compacted`, `turn.end`) and one tool (`anima_mem`). Every decision — wake
 assembly, topic matching, capture, supersession — is a JSON call to the `anima` binary.
@@ -117,7 +117,7 @@ What the measurements showed, and what they destroyed:
   models (Zep 90.2 % / gpt-5.4, Mastra 94.87 % / gpt-5-mini, ContextStream 96.8 % / Opus 5.5);
   the full-context baseline is 60.2 % (GPT-4o).
 
-The whole log — including the failures — is in [`docs/RESEARCH.md`](docs/RESEARCH.md) and in the French working journal `JOURNAL_DEV.md`.
+The whole log — including the failures — is in [`docs/RESEARCH.md`](docs/RESEARCH.md): every hypothesis, its number, its verdict.
 
 ---
 
@@ -157,7 +157,7 @@ with 4-grams) in a few seconds.
 
 - The **engine**, the **CLI**, the **Tauri app** and the **Rust bench** — all tests green
   (`cargo test`).
-- The **Hermès plugin** shell on the Hermes Plugin SDK and its post-upgrade checks
+- The **Hermes plugin** shell on the Hermes Plugin SDK and its post-upgrade checks
   (`scripts/`, 14/14) — installed on all 9 Hermes profiles.
 - The **research record** (what was tested, what failed, exact numbers) in `docs/`.
 - No personal data: the vault and journal used in development are private and excluded.
