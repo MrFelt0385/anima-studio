@@ -175,27 +175,33 @@ pub fn contexte_large(
         top.len(),
         sess.len()
     ));
+    // Plafond de lecture : ~15 000 tokens, partagé entre les sessions retenues.
+    const MAX_CHARS: usize = 60_000;
+    let par = MAX_CHARS / top.len().max(1);
     for s in &top {
+        let corps = conversations::texte(s);
+        let corps: String = corps.chars().take(par.saturating_sub(120)).collect();
         out.push_str(&format!(
             "### SESSION {} (j{}) [{}] {}\n{}\n\n",
             s.date,
             jour_absolu(&s.date),
             s.id,
             s.titre,
-            conversations::texte(s)
+            corps
         ));
     }
     out.push_str("### LIGNES RETENUES (de la plus ancienne à la plus récente)\n");
     let mut idx: Vec<usize> = picks.clone();
     idx.sort_by(|a, b| lignes[*a].date.cmp(&lignes[*b].date));
-    for i in idx {
+    for i in idx.into_iter().take(60) {
         let l = &lignes[i];
+        let texte: String = l.texte.replace('\n', " ").chars().take(300).collect();
         out.push_str(&format!(
             "- [{}] (J-{}, j{}) {}\n",
             l.date,
             age_days(&l.date, today).unwrap_or(0),
             jour_absolu(&l.date),
-            l.texte.replace('\n', " ")
+            texte
         ));
     }
     out.push_str(&format!("TOTAL: {}\n", picks.len()));

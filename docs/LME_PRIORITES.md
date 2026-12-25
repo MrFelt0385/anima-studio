@@ -79,3 +79,16 @@ temporal 108/133 (81.2 %) · preference 23/30 (76.7 %) · multi-session 101/133 
 The projected 87.6 % was close; the true measure is 86.0 %. Every type is better than or equal
 to v57 (preference 21→23, multi 90→101, temporal 103→108, update 69→73); the wide context
 breaks nothing.
+
+## v64 — the core's own wide context, read (25 Dec, late night)
+
+`anima contexte --large` (sessions in the journal, BM25 over turns, 12 sessions, 60k chars cap,
+60 lines) + the v61 two-pass reader and judge. Stage 0 (retrieval alone): 474/500 = 94.8 %.
+
+**Result: 370/500 = 74.0 %** (bench v61: 430/500 = 86.0 %), cost $2.19.
+By type: user 62/70 (88.6 %) · ku 66/78 (84.6 %) · preference 24/30 (80.0 %) · assistant 44/56
+(78.6 %) · multi 89/133 (66.9 %) · temporal 85/133 (63.9 %).
+
+Gap to the bench = 12 pts. Retrieval finds the good session 94.8 % of the time, so the loss is
+inside the session: the 60k-char cap spreads ~5k chars per session (head only), and the bench
+also had the dense-embedding component in the session selection (core: BM25 only).
