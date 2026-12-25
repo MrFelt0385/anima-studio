@@ -118,6 +118,13 @@ What the measurements showed, and what they destroyed:
   models (Zep 90.2 % / gpt-5.4, Mastra 94.87 % / gpt-5-mini, ContextStream 96.8 % / Opus 5.5);
   the full-context baseline is 60.2 % (GPT-4o).
 
+**Third-party judge (25 Dec).** The 81.4 % is self-judged — reader and judge are the same model.
+Re-scored with the same official prompt by two independent judges, the same 500 answers give
+**75.8 % (Claude Sonnet 5.6)** and **77.4 % (Gemini 4 Neon)**; strict three-judge consensus
+**75.0 %**. Without the evidence table, the same reader scores 79.8 % (reader-judge) / 72.8 %
+(Claude): the table is worth +1.6 to +3.0 pts on 500 questions. Details:
+[`docs/JUGE_TIERS.md`](docs/JUGE_TIERS.md).
+
 The whole log — including the failures — is in [`docs/RESEARCH.md`](docs/RESEARCH.md): every hypothesis, its number, its verdict.
 
 ---
