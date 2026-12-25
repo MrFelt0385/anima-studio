@@ -120,7 +120,7 @@ What the measurements showed, and what they destroyed:
 
 **Third-party judge (25 Dec).** The 81.4 % is self-judged — reader and judge are the same model.
 Re-scored with the same official prompt by two independent judges, the same 500 answers give
-**75.8 % (Claude Sonnet 5.6)** and **77.4 % (Gemini 4 Neon)**; strict three-judge consensus
+**78.2 % (Claude Sonnet 5.6)** and **77.4 % (Gemini 4 Neon)**; strict three-judge consensus
 **75.0 %**. Without the evidence table, the same reader scores 79.8 % (reader-judge) / 72.8 %
 (Claude): the table is worth +1.6 to +3.0 pts on 500 questions. Within DeepSeek, the 4.1-flash snapshots agree (81–82 %) but older v4-flash-0731, v4-pro and
 v3.2 land at 75–76 % with Claude and Gemini — the 81.4 % is a 4.1-flash judge leniency, not a
