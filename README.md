@@ -145,6 +145,8 @@ cargo build --release
 target/release/anima --help                       # CLI
 target/release/anima wake --vault <path-to-vault>  # print a wake packet
 target/release/anima index rebuild                 # rebuild the FTS index from the journal
+target/release/anima why F-XXXX    # why ANIMA believes a fact (quote, date, source, chain)
+target/release/anima import faits.json --source s:import  # import facts (export format, idempotent)
 target/release/anima-bench lme <longmemeval_s_cleaned.json>            # BM25, 500 q
 target/release/anima-bench lme <longmemeval_s_cleaned.json> --ngram    # + 4-grams
 ```

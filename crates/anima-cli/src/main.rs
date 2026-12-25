@@ -39,6 +39,7 @@ fn usage() {
     println!("  anima projeter <dossier>   (Markdown : Faits/, Sujets/, MOC — n'écrit que dans ce dossier)");
     println!("  anima ref <REF> · why <REF|question> — pourquoi ANIMA croit ça (preuve, date, chaîne)");
     println!("  anima mcp [--vault <vault>] [--allow-write] — serveur MCP (Model Context Protocol) sur stdio");
+    println!("  anima import <faits.json> [--source s:…] — réimporte des faits (format de `anima export --format json`)");
     println!("  anima --version");
 }
 
@@ -1411,6 +1412,71 @@ fn mcp_serve(args: &[String]) {
     }
 }
 
+
+/// Import facts from a JSON file (the shape produced by `anima export --format json`).
+/// Each fact goes through the arbiter: no duplicate, no fact without a source.
+fn import_cmd(args: &[String]) {
+    let path = match args.iter().find(|a| !a.starts_with("--")) {
+        Some(p) => p.clone(),
+        None => {
+            eprintln!("anima import : fichier JSON attendu");
+            std::process::exit(2);
+        }
+    };
+    let raw = match std::fs::read_to_string(&path) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("anima import : {e}");
+            std::process::exit(1);
+        }
+    };
+    let v: Value = match serde_json::from_str(&raw) {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("anima import : JSON invalide — {e}");
+            std::process::exit(1);
+        }
+    };
+    let items = match v.as_array() {
+        Some(a) => a,
+        None => {
+            eprintln!("anima import : tableau de faits attendu");
+            std::process::exit(1);
+        }
+    };
+    let source = flag(args, "--source").unwrap_or_else(|| "s:import".to_string());
+    let h = home::anima_home();
+    let _ = home::ensure_home(&h);
+    let j = Journal::in_home(&h);
+    let (mut crees, mut deja, mut refuses) = (0u32, 0u32, 0u32);
+    for it in items {
+        let sujet = it.get("sujet").and_then(|x| x.as_str()).unwrap_or("").to_string();
+        let texte = it.get("texte").and_then(|x| x.as_str()).unwrap_or("").to_string();
+        if sujet.is_empty() || texte.is_empty() {
+            refuses += 1;
+            continue;
+        }
+        let mut nf = NewFact::default();
+        nf.sujet = sujet;
+        nf.texte = texte;
+        nf.preuve = it.get("preuve").and_then(|x| x.as_str()).and_then(Preuve::parse).unwrap_or(Preuve::Etabli);
+        nf.r#type = it.get("type").and_then(|x| x.as_str()).and_then(TypeFait::parse).unwrap_or(TypeFait::Fait);
+        nf.valide_du = it.get("valide_du").and_then(|x| x.as_str()).unwrap_or("").to_string();
+        nf.source = it.get("source").and_then(|x| x.as_str()).filter(|s| !s.is_empty()).unwrap_or(&source).to_string();
+        nf.remplace = it.get("remplace").and_then(|x| x.as_str()).unwrap_or("").to_string();
+        nf.tags = it.get("tags").and_then(|x| x.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect()).unwrap_or_default();
+        nf.origines = it.get("origines").and_then(|x| x.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect()).unwrap_or_default();
+        nf.acteur = "A-2".to_string();
+        nf.vu = true;
+        match anima_core::arbitre::soumettre(&j, &nf) {
+            Ok(anima_core::arbitre::Issue::Cree(_)) => crees += 1,
+            Ok(anima_core::arbitre::Issue::DejaPresent(_)) => deja += 1,
+            Ok(anima_core::arbitre::Issue::Refuse(_)) | Err(_) => refuses += 1,
+        }
+    }
+    println!("import — {crees} créé(s), {deja} déjà présent(s), {refuses} refusé(s) sur {}", items.len());
+}
+
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     match args.first().map(String::as_str) {
@@ -1453,6 +1519,7 @@ fn main() {
         Some("ref") => ref_cmd(&args[1..]),
         Some("why") => why_cmd(&args[1..]),
         Some("mcp") => mcp_serve(&args[1..]),
+        Some("import") => import_cmd(&args[1..]),
         Some(cmd) => {
             eprintln!("anima : commande inconnue « {cmd} » (voir anima --help)");
             std::process::exit(2);

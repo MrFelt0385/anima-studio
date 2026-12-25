@@ -129,3 +129,29 @@ fn why_explains_a_fact_with_its_chain() {
     let out2 = Command::new(bin()).args(["why", "F-ZZZZ9999"]).env("ANIMA_HOME", &h).output().unwrap();
     assert!(!out2.status.success());
 }
+
+#[test]
+fn import_faits_from_json_is_idempotent() {
+    let h = home("import");
+    let f = h.join("faits.json");
+    std::fs::write(&f, r#"[{"sujet": "demo", "texte": "le ciel est bleu", "preuve": "etabli", "valide_du": "2026-01-01"}]"#).unwrap();
+    let run = || {
+        Command::new(bin())
+            .arg("import")
+            .arg(&f)
+            .env("ANIMA_HOME", &h)
+            .output()
+            .unwrap()
+    };
+    let o = run();
+    assert!(o.status.success());
+    let s = String::from_utf8_lossy(&o.stdout);
+    assert!(s.contains("1 créé(s)"), "{s}");
+    let o2 = run();
+    let s2 = String::from_utf8_lossy(&o2.stdout);
+    assert!(s2.contains("0 créé(s)") && s2.contains("1 déjà présent(s)"), "{s2}");
+    let exp = Command::new(bin()).args(["export", "--format", "json"]).env("ANIMA_HOME", &h).output().unwrap();
+    let facts: Vec<Value> = serde_json::from_slice(&exp.stdout).unwrap();
+    assert_eq!(facts.len(), 1);
+    assert_eq!(facts[0]["texte"], "le ciel est bleu");
+}
