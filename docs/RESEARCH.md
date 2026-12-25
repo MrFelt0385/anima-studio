@@ -77,6 +77,9 @@ Oracle context upper bound: **0.858** (429/500). Baseline simple pipeline: 0.472
 | E1-20 | verdict per row — the table adds a verdict column (INCLUS / PERIME / DOUBLON / PLAN / HORS-SUJET) and a RETENU: N line | −1.7 pts (0.864 vs 0.881; t=−1.42, p = 0.16) | — | no effect |
 | E1-21 | quote extended to 40 words (format tweak of E1-11) | −2.2 pts (0.858 vs 0.881; t=−1.38, p = 0.17) | — | worse |
 | E1-22 | status extended to 4 values (FAIT / PLAN / HYPOTHETIQUE / CORRIGE) | −0.9 pts (0.872 vs 0.881; p = 0.44) | — | no effect |
+| E1-23 | GOÛTS block — deterministic regex on user turns (like / love / prefer…), injected for suggestion questions, plus "never answer no record" | +0.3 pts (0.883 vs 0.881; p = 0.84) | preference subset 0.75→0.82 (n=20) | rejected globally; the preference subset moves only |
+| E1-24 | [jN] subtraction only — tell the reader to subtract the two day integers, never calendar dates | −1.4 pts (0.867 vs 0.881; p = 0.13) | temporal 0.87→0.83 | rejected |
+| E1-25 | substring gate — drop evidence rows whose quote is not a substring of the context | −0.3 pts (0.878 vs 0.881; p = 0.76) | 0.05 rows dropped per question | rejected (the reader copies verbatim anyway) |
 
 **Lessons.** (1) The selector can get better without the final answer getting better: the
 reading side is the bottleneck. (2) Cheap wins came from *what the reader sees* (verbatim
