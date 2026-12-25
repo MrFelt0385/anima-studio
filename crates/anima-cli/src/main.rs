@@ -1355,6 +1355,7 @@ fn mcp_tool_defs(allow_write: bool) -> Value {
         json!({"name": "anima_contexte", "description": "The dated reading context for a question: the relevant facts and occurrences sorted from oldest to newest, with day ages and ordinals, a TOTAL line, then the two-pass reading protocol.", "inputSchema": {"type": "object", "properties": {"question": {"type": "string"}, "k": {"type": "number"}}, "required": ["question"]}}),
     ];
     if allow_write {
+        tools.push(json!({"name": "anima_occurrence", "description": "Record one dated occurrence in the registry (write): date (YYYY-MM-DD), topic, what happened, status fait|plan, exact quote, source.", "inputSchema": {"type": "object", "properties": {"date": {"type": "string"}, "sujet": {"type": "string"}, "quoi": {"type": "string"}, "statut": {"type": "string"}, "citation": {"type": "string"}, "source": {"type": "string"}}, "required": ["date", "sujet", "quoi"]}}));
         tools.push(json!({"name": "anima_fact", "description": "Add a fact to the journal (write). Refused if the same claim already exists.", "inputSchema": {"type": "object", "properties": {"sujet": {"type": "string"}, "texte": {"type": "string"}, "preuve": {"type": "string", "enum": ["etabli", "demontre", "rapporte", "conteste"]}, "type": {"type": "string"}, "remplace": {"type": "string"}, "source": {"type": "string"}}, "required": ["sujet", "texte"]}}));
     }
     json!(tools)
@@ -1420,6 +1421,24 @@ fn mcp_call(h: &std::path::Path, vault: Option<&str>, allow_write: bool, name: &
                 Ok(anima_core::arbitre::Issue::DejaPresent(id)) => (format!("already present: {id}"), false),
                 Ok(anima_core::arbitre::Issue::Refuse(m)) => (format!("refused: {m}"), true),
                 Err(e) => (format!("error: {e}"), true),
+            }
+        }
+        "anima_occurrence" if allow_write => {
+            let j = Journal::in_home(h);
+            let date = s("date").unwrap_or_default();
+            let sujet = s("sujet").unwrap_or_default();
+            let quoi = s("quoi").unwrap_or_default();
+            match anima_core::registre::ajouter(
+                &j,
+                &date,
+                &sujet,
+                &quoi,
+                &s("statut").unwrap_or_default(),
+                &s("citation").unwrap_or_default(),
+                &s("source").unwrap_or_default(),
+            ) {
+                Ok(ev) => (format!("occurrence {} recorded", ev.ref_), false),
+                Err(e) => (format!("refused: {e}"), true),
             }
         }
         _ => (format!("unknown tool: {name}"), true),
