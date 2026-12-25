@@ -40,3 +40,22 @@ Reading of the logs: the preference remedy works. The temporal and multi-session
 mostly because the missing evidence is **not in the context** (the wrong or absent date, a
 missing occurrence): the computed block is correct but computes from the wrong date. The next
 lever is recall (wider session/line selection), then counting by code over the registry.
+
+## v59 — the recall lever (25 Dec)
+
+Same v57 prompts (table + answer), wider context only: sessions 5 → 12, BM25 lines 30 → 80,
+pieces 20 → 50, observation cap 3056 → 4000. Run on the 81 failures left after v58
+(`logs_recall_v59.jsonl`).
+
+| Type | Recovered |
+|---|---|
+| multi-session | 11 / 39 |
+| temporal-reasoning | 4 / 28 |
+| knowledge-update | 3 / 8 |
+| single-session-preference | 1 / 4 |
+| user / assistant | 0 / 2 |
+| **Total** | **19 / 81** |
+
+Cumulative: 407 + 12 + 19 = **438/500 = 87.6 % projected**. Cost $0.43.
+This confirms it: the dominant bottleneck is retrieval recall, not reasoning.
+Run alone (not cumulative with the v58 remedies yet — next step is combining both).
