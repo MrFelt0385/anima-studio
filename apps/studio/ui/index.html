@@ -133,6 +133,11 @@ textarea.champ{resize:vertical;min-height:54px;font-family:inherit}
 @media (max-width:1100px){.app{grid-template-columns:1fr}.rail{position:static;height:auto;border-right:none;border-bottom:1px solid var(--filet);
   flex-direction:row;align-items:center;flex-wrap:wrap;padding:14px 18px;gap:14px}.nav{flex-direction:row;flex-wrap:wrap}
   .pied-rail{margin:0}.main{padding:22px 20px 50px}.reveil-grille,.faits-grille{grid-template-columns:1fr}}
+.led{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--filet-fort);margin-right:7px;vertical-align:middle}
+.led.on{background:var(--vert);box-shadow:0 0 0 3px rgba(63,90,58,.18)}
+.led.off{background:var(--rouge);box-shadow:0 0 0 3px rgba(138,42,30,.12)}
+.mcp-stat{display:flex;align-items:center;font-size:13px;color:var(--encre-2);margin:0 0 12px}
+.pref-ligne{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -262,7 +267,19 @@ textarea.champ{resize:vertical;min-height:54px;font-family:inherit}
       </div>
 
       <div class="panneau">
+        <h2 data-i18n="pref_wake">Réveil</h2>
+        <div class="pref-ligne">
+          <label for="pref-budget" data-i18n="pref_budget">Budget du paquet (tokens)</label>
+          <input class="champ petit" id="pref-budget" type="number" min="200" max="4000" step="50" value="700">
+          <button class="btn" id="pref-save" data-i18n="btn_enregistrer">Enregistrer</button>
+          <span class="compte" id="pref-msg"></span>
+        </div>
+        <div class="sous" data-i18n="pref_wake_s">Le paquet de réveil est coupé à ce budget (200 à 4000 tokens).</div>
+      </div>
+
+      <div class="panneau">
         <h2 data-i18n="pref_mcp">Brancher un agent (MCP)</h2>
+        <div class="mcp-stat"><span class="led" id="mcp-led"></span><span id="mcp-txt"></span></div>
         <div class="sous" data-i18n="pref_mcp_s">Le serveur MCP d'ANIMA parle stdio (JSON-RPC 2.0), en lecture seule par défaut. Ajoutez-le à Claude Code, Cursor ou Claude Desktop avec :</div>
         <pre class="paquet" id="mcp-cmd">claude mcp add anima -- anima mcp --vault ~/path/to/vault</pre>
         <div class="actions"><button class="btn" id="btn-copier" data-i18n="btn_copier">Copier</button>
@@ -325,6 +342,11 @@ const I18N = {
     news_mcp:"serveur MCP stdio : anima_wake, anima_dossier, anima_search, anima_why (+ anima_fact avec --allow-write).",
     news_install:"une ligne : curl … scripts/install.sh | sh",
     pref_about:"À propos",
+    pref_wake:"Réveil", pref_budget:"Budget du paquet (tokens)",
+    pref_wake_s:"Le paquet de réveil est coupé à ce budget (200 à 4000 tokens).",
+    btn_enregistrer:"Enregistrer", enregistre_ok:"enregistré",
+    mcp_on:"MCP configuré", mcp_off:"MCP non configuré — ajoutez le serveur à Claude Code / Cursor / Claude Desktop (le binaire anima est requis).",
+    mcp_clients:"Clients :", mcp_bin_present:"binaire anima trouvé", mcp_bin_absent:"binaire anima introuvable",
     today:"aujourd'hui",
     vide_paquet:"(paquet vide)",
     write_reserved:"Écriture réservée à l'application ANIMA Studio.",
@@ -371,6 +393,11 @@ const I18N = {
     news_mcp:"stdio MCP server: anima_wake, anima_dossier, anima_search, anima_why (+ anima_fact with --allow-write).",
     news_install:"one line: curl … scripts/install.sh | sh",
     pref_about:"About",
+    pref_wake:"Wake", pref_budget:"Packet budget (tokens)",
+    pref_wake_s:"The wake packet is cut at this budget (200 to 4000 tokens).",
+    btn_enregistrer:"Save", enregistre_ok:"saved",
+    mcp_on:"MCP configured", mcp_off:"MCP not configured — add the server to Claude Code / Cursor / Claude Desktop (the anima binary is required).",
+    mcp_clients:"Clients:", mcp_bin_present:"anima binary found", mcp_bin_absent:"anima binary not found",
     today:"today",
     vide_paquet:"(empty packet)",
     write_reserved:"Writing is reserved to the ANIMA Studio app.",
@@ -563,9 +590,17 @@ function rendreEcheances() {
 }
 
 function rendrePrefs() {
-  const rows = [
-    [t("pref_about"), ""],
-  ];
+  const b = $("#pref-budget");
+  if (b && SNAP.prefs && SNAP.prefs.wake_budget != null) b.value = SNAP.prefs.wake_budget;
+  const m = SNAP.mcp || {};
+  const led = $("#mcp-led"), txt = $("#mcp-txt");
+  if (led) { led.className = "led " + (m.configured ? "on" : "off"); }
+  if (txt) {
+    let s = m.configured ? t("mcp_on") + (m.clients && m.clients.length ? " — " + t("mcp_clients") + " " + m.clients.join(", ") : "") : t("mcp_off");
+    if (m.binary) s += " · " + t("mcp_bin_present") + " (" + m.binary + ")";
+    else s += " · " + t("mcp_bin_absent");
+    txt.textContent = s;
+  }
   const meta = [
     ["version", SNAP.version || "?"],
     ["home", SNAP.home || "—"],
@@ -590,6 +625,7 @@ function changerLangue(l) {
   localStorage.setItem("anima.lang", LANG);
   appliquerStatique();
   if (SNAP) rafraichir();
+  if (EN_TAURI) { window.__TAURI__.core.invoke("ecrire_prefs", { lang: LANG }).catch(() => {}); }
 }
 
 function rafraichir() {
@@ -626,6 +662,18 @@ function rafraichir() {
     rendreFaits();
   }));
   document.querySelectorAll(".lang").forEach(b => b.addEventListener("click", () => changerLangue(b.dataset.lang)));
+  const ps = $("#pref-save");
+  if (ps) ps.addEventListener("click", async () => {
+    const v = Number($("#pref-budget").value) || 700;
+    if (EN_TAURI) {
+      try {
+        const r = await window.__TAURI__.core.invoke("ecrire_prefs", { lang: LANG, wakeBudget: v });
+        if (r && r.snapshot) { SNAP = r.snapshot; rafraichir(); }
+        $("#pref-msg").textContent = t("enregistre_ok");
+        setTimeout(() => { $("#pref-msg").textContent = ""; }, 1800);
+      } catch (e) { $("#pref-msg").textContent = t("error_prefix") + e; }
+    } else { $("#pref-msg").textContent = t("write_reserved"); }
+  });
   const bc = $("#btn-copier");
   if (bc) bc.addEventListener("click", async () => {
     try { await navigator.clipboard.writeText($("#mcp-cmd").textContent); $("#copier-msg").textContent = t("copie_ok"); }

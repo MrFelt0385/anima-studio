@@ -10,6 +10,42 @@ fn vault() -> PathBuf {
         .unwrap_or_else(|_| PathBuf::from("/Volumes/Stockage/Obsidian/vault/Hermes/Memory"))
 }
 
+
+/// Preferences live in the ANIMA home: `prefs.json`. Defaults when absent.
+fn prefs_path() -> PathBuf {
+    home::anima_home().join("prefs.json")
+}
+fn lire_prefs() -> Value {
+    let d = json!({"lang": "fr", "wake_budget": 700});
+    match std::fs::read_to_string(prefs_path()) {
+        Ok(t) => serde_json::from_str(&t).unwrap_or(d),
+        Err(_) => d,
+    }
+}
+
+/// Is the MCP server declared in a known client config? (Claude Code, Cursor, Claude Desktop)
+fn mcp_status() -> Value {
+    let h = PathBuf::from(std::env::var("HOME").unwrap_or_default());
+    let candidates: Vec<(&str, PathBuf)> = vec![
+        ("Claude Code", h.join(".claude.json")),
+        ("Cursor", h.join(".cursor").join("mcp.json")),
+        ("Claude Desktop", h.join("Library/Application Support/Claude/claude_desktop_config.json")),
+    ];
+    let mut clients: Vec<String> = Vec::new();
+    for (name, path) in &candidates {
+        if let Ok(t) = std::fs::read_to_string(path) {
+            if let Ok(v) = serde_json::from_str::<Value>(&t) {
+                if v.get("mcpServers").and_then(|m| m.get("anima")).is_some() {
+                    clients.push(name.to_string());
+                }
+            }
+        }
+    }
+    let bin = std::process::Command::new("/usr/bin/which").arg("anima").output()
+        .ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
+    json!({"configured": !clients.is_empty(), "clients": clients, "binary": bin})
+}
+
 /// Full read-only snapshot: journal, facts, vault topics, actors, wake.
 fn snapshot_value() -> Value {
     let t0 = std::time::Instant::now();
@@ -20,7 +56,9 @@ fn snapshot_value() -> Value {
     let today = facts::today();
     let sujets_v = sujets::charger_sujets(&vault().join("2-Chantiers"));
     let identite = std::fs::read_to_string(h.join("identity.md")).ok();
-    let w = wake::build_sujets(&st, &sujets_v, &today, 700, identite.as_deref());
+    let prefs = lire_prefs();
+    let budget = prefs.get("wake_budget").and_then(|x| x.as_u64()).unwrap_or(700) as usize;
+    let w = wake::build_sujets(&st, &sujets_v, &today, budget, identite.as_deref());
     let reg = acteurs::charger(&h);
     let verif = j.verify();
     json!({
@@ -37,6 +75,8 @@ fn snapshot_value() -> Value {
         "gen_ms": t0.elapsed().as_millis() as u64,
         "journal_ok": verif.is_ok(),
         "journal_msg": match verif { Ok(n) => format!("{} événement(s), chaîne valide", n), Err(e) => e },
+        "prefs": prefs,
+        "mcp": mcp_status(),
     })
 }
 
@@ -97,6 +137,31 @@ fn ajouter_preuve(id: String, niveau: String, source: String) -> Value {
     apres_ecriture(facts::ajouter_preuve(&j, &id, p, &source, "A-1"), format!("preuve ajoutée à {id}"))
 }
 
+
+#[tauri::command]
+fn prefs() -> Value {
+    json!({ "prefs": lire_prefs(), "mcp": mcp_status() })
+}
+
+#[tauri::command]
+fn ecrire_prefs(lang: String, wake_budget: Option<u64>) -> Value {
+    let mut p = lire_prefs();
+    if lang == "fr" || lang == "en" {
+        p["lang"] = json!(lang);
+    }
+    if let Some(b) = wake_budget {
+        p["wake_budget"] = json!(b.clamp(200, 4000));
+    }
+    let path = prefs_path();
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    match std::fs::write(&path, serde_json::to_string_pretty(&p).unwrap_or_default()) {
+        Ok(_) => json!({ "ok": true, "message": "", "prefs": p, "snapshot": snapshot_value() }),
+        Err(e) => json!({ "ok": false, "message": format!("erreur : {e}") }),
+    }
+}
+
 #[tauri::command]
 fn snapshot() -> Value {
     snapshot_value()
@@ -117,7 +182,7 @@ fn main() {
         return;
     }
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![snapshot, journal_verify, creer_fait, ecarter_fait, dormir_fait, ajouter_preuve])
+        .invoke_handler(tauri::generate_handler![snapshot, journal_verify, creer_fait, ecarter_fait, dormir_fait, ajouter_preuve, prefs, ecrire_prefs])
         .run(tauri::generate_context!())
         .expect("erreur ANIMA Studio");
 }
