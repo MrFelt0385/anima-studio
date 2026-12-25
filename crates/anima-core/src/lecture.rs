@@ -190,14 +190,34 @@ pub fn contexte_large(
         sess.iter().filter(|s| compte.contains_key(&s.id)).collect();
     top.sort_by(|a, b| compte.get(&b.id).cmp(&compte.get(&a.id)));
     top.truncate(k_sessions);
+    // les 2 sessions les plus récentes sont toujours jointes (le présent éclaire le passé)
+    let mut par_date: Vec<&conversations::Session> = sess.iter().collect();
+    par_date.sort_by(|a, b| b.date.cmp(&a.date));
+    for s in par_date.into_iter().take(2) {
+        if !top.iter().any(|x| x.id == s.id) {
+            top.push(s);
+        }
+    }
     top.sort_by(|a, b| a.date.cmp(&b.date));
 
     let mut out = format!("CONTEXTE LARGE — « {question} » · aujourd'hui {today}\n");
     out.push_str(&format!(
-        "{} session(s) retenue(s) sur {} — de la plus ancienne à la plus récente.\n\n",
+        "{} session(s) retenue(s) sur {} — de la plus ancienne à la plus récente.\n",
         top.len(),
         sess.len()
     ));
+    {
+        let mut dates: Vec<&str> = sess.iter().map(|s| s.date.as_str()).collect();
+        dates.sort();
+        out.push_str(&format!(
+            "REPERES — première session {} (j{}), dernière {} (j{}), {} tour(s) au total.\n\n",
+            dates.first().unwrap_or(&"?"),
+            jour_absolu(dates.first().unwrap_or(&"")),
+            dates.last().unwrap_or(&"?"),
+            jour_absolu(dates.last().unwrap_or(&"")),
+            sess.iter().map(|s| s.tours.len()).sum::<usize>()
+        ));
+    }
 
     // Les lignes retenues, en entier (elles portent l'essentiel de la preuve).
     out.push_str("### LIGNES RETENUES (de la plus ancienne à la plus récente)\n");
