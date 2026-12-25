@@ -169,6 +169,9 @@ pub struct Fact {
     pub tags: Vec<String>,
     #[serde(default)]
     pub vu: bool,
+    /// Contrat de preuve : un fait « non négociable » est toujours servi dans le wake.
+    #[serde(default)]
+    pub contractuel: bool,
 }
 
 /// Real ISO date `YYYY-MM-DD`.
@@ -251,6 +254,7 @@ impl Facts {
                         source: p.get("source").and_then(Value::as_str).unwrap_or("").to_string(),
                         tags: str_list(p.get("tags")),
                         vu: p.get("vu").and_then(Value::as_bool).unwrap_or(true),
+                        contractuel: p.get("contractuel").and_then(Value::as_bool).unwrap_or(false),
                     };
                     idx.insert(id, out.facts.len());
                     out.facts.push(f);
@@ -300,6 +304,15 @@ impl Facts {
                         }
                     } else {
                         out.problems.push(format!("{} : preuve pour {} inconnu", ev.ref_, id));
+                    }
+                }
+                "fait_contrat" => {
+                    let id = ev.objet.clone().unwrap_or_default();
+                    let on = p.get("contractuel").and_then(Value::as_bool).unwrap_or(true);
+                    if let Some(&i) = idx.get(&id) {
+                        out.facts[i].contractuel = on;
+                    } else {
+                        out.problems.push(format!("{} : contrat pour {} inconnu", ev.ref_, id));
                     }
                 }
                 _ => {}

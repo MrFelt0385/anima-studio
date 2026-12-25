@@ -233,6 +233,18 @@ The export bundle carries the whole hash-chained journal with its head (`format`
 the file: it checks continuous seq, `prev` = previous hash, recomputed hash, unique refs.
 Change one character in a payload and it fails.
 
+## Proof contract — never-negotiable facts
+
+```bash
+anima fait contrat F-XXXXXXXX        # pin a fact
+anima fait contrat F-XXXXXXXX --off  # release it
+```
+
+A pinned fact is always served in the wake, in full text, under a `## CONTRAT — NON
+NÉGOCIABLE` heading placed at the top — whatever the budget and however many topics
+compete. The pin is an event (`fait_contrat`) like everything else: dated, hash-chained,
+reversible.
+
 ## Memory health
 
 ```bash

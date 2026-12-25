@@ -44,6 +44,7 @@ fn usage() {
     println!("  anima export --format journal --out <fichier> — journal complet + tête de chaîne (vérifiable hors ligne)");
     println!("  anima verify <fichier> — vérifie une chaîne exportée : seq, prev, hash, refs uniques");
     println!("  anima sante [--vault <vault>] [--jours 30] [--json] — santé mémoire : orphelins, contestés, échéances, inactifs");
+    println!("  anima fait contrat <REF> [--off] — contrat de preuve : ce fait est toujours servi dans le wake");
     println!("  anima import <faits.json> [--source s:…] — réimporte des faits (format de `anima export --format json`)");
     println!("  anima import chatgpt|claude <conversations.json> [--sujet S] · claude-code <fichier|dossier> — importe un historique");
     println!("  anima --version");
@@ -256,6 +257,28 @@ fn fait_cmd(args: &[String]) {
                 std::process::exit(1);
             }
         },
+        Some("contrat") => {
+            let pos = positionals(&args[1..], &[]);
+            let id = match pos.first() {
+                Some(x) if st.get(x).is_some() => x.clone(),
+                _ => {
+                    eprintln!("anima fait contrat : ref de fait existante attendue");
+                    std::process::exit(2);
+                }
+            };
+            let on = !has_flag(args, "--off");
+            match j.add("fait_contrat", "A-2", Some(&id), None, None, serde_json::json!({"contractuel": on})) {
+                Ok(ev) => println!(
+                    "{} {id} — contrat {}",
+                    if on { "contractuel" } else { "contrat levé pour" },
+                    ev.ref_
+                ),
+                Err(e) => {
+                    eprintln!("anima fait contrat : {e}");
+                    std::process::exit(1);
+                }
+            }
+        }
         Some("ecarte") => {
             let id = args.get(1).cloned().unwrap_or_default();
             let motif = flag(args, "--motif").unwrap_or_default();

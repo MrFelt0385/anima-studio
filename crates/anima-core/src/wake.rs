@@ -119,6 +119,19 @@ pub fn build_sujets(st: &Facts, sujets_vault: &[crate::sujets::Sujet], today: &s
             }
         }
         lines.push(format!("Aujourd'hui : {today} (les [J-N] comptent en jours avant aujourd'hui ; pour un écart de dates : compte en jours, puis convertis en semaines (÷7) ou en mois (÷30))."));
+        // Contrat de preuve (V2.6) : les faits « non négociables » sont toujours servis,
+        // en tête, en texte intégral, quoi qu'il arrive au budget.
+        let contrats: Vec<&crate::facts::Fact> = st
+            .facts
+            .iter()
+            .filter(|f| f.contractuel && f.statut == Statut::Vive)
+            .collect();
+        if !contrats.is_empty() {
+            lines.push("## CONTRAT — NON NÉGOCIABLE".to_string());
+            for f in &contrats {
+                lines.push(format!("- [{}] {} [{}]", f.valide_du, f.texte.trim().replace('\n', " "), f.id));
+            }
+        }
         lines.push("## THEME — SUJETS ACTIFS".to_string());
         if !sujets_vault.is_empty() {
             let mut sv: Vec<&crate::sujets::Sujet> = sujets_vault
@@ -434,5 +447,23 @@ mod tests {
         assert!(w.text.contains("Le fait fondateur"), "{}", w.text);
         assert!(w.text.contains(&a), "{}", w.text);
         assert!(w.tokens <= 450, "tokens={}", w.tokens);
+    }
+
+    #[test]
+    fn wake_sert_toujours_le_contrat_meme_budget_serre() {
+        let j = tmp_journal("contrat");
+        let id = add(&j, "alpha", "Le contrat : jamais de sortie avant 2030", "2026-01-01");
+        for i in 0..30 {
+            add(&j, &format!("suj{i:02}"), "Fait de remplissage pour saturer le budget du paquet", "2026-01-01");
+        }
+        j.add("fait_contrat", "A-2", Some(&id), None, None, serde_json::json!({"contractuel": true})).unwrap();
+        let st = Facts::from_events(&j.read_all().unwrap());
+        assert!(st.get(&id).unwrap().contractuel, "le fait doit être marqué contractuel");
+        for budget in [120usize, 200, 400, 700] {
+            let w = build(&st, "2026-12-25", budget, None);
+            assert!(w.text.contains(&id), "budget {budget}: le contrat doit être servi — {}", w.text);
+            assert!(w.text.contains("jamais de sortie avant 2030"), "budget {budget}: texte intégral attendu");
+            assert!(w.refs.contains(&id));
+        }
     }
 }
