@@ -56,14 +56,14 @@ dependencies = [
 
 [[package]]
 name = "anima-bench"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.3"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "anima-cli"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.3"
 dependencies = [
  "anima-core",
  "serde_json",
@@ -71,7 +71,7 @@ dependencies = [
 
 [[package]]
 name = "anima-core"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.3"
 dependencies = [
  "chrono",
  "regex",
@@ -83,7 +83,7 @@ dependencies = [
 
 [[package]]
 name = "anima-studio"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.3"
 dependencies = [
  "anima-core",
  "serde",
