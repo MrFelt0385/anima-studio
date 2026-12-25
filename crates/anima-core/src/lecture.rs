@@ -133,6 +133,27 @@ pub const PROTOCOLE: &str = "\nPROTOCOLE — DEUX PASSES\n1) Écris le TABLEAU D
 /// Le contexte LARGE : les sessions datées (conversations) choisies par BM25 sur leurs
 /// tours, puis les lignes retenues, avec [jN] et le protocole. C'est le protocole que le
 /// banc a mesuré (v59) : 12 sessions, 80 lignes.
+/// Découpe un texte en segments d'environ 240 caractères (paragraphes et phrases).
+fn decouper(t: &str) -> Vec<String> {
+    let mut v = Vec::new();
+    for ligne in t.split('\n') {
+        let mut cur = String::new();
+        for mot in ligne.split_whitespace() {
+            if cur.len() + mot.len() + 1 > 240 && !cur.is_empty() {
+                v.push(std::mem::take(&mut cur));
+            }
+            if !cur.is_empty() {
+                cur.push(' ');
+            }
+            cur.push_str(mot);
+        }
+        if !cur.is_empty() {
+            v.push(cur);
+        }
+    }
+    v
+}
+
 pub fn contexte_large(
     evs: &[Event],
     question: &str,
@@ -145,23 +166,25 @@ pub fn contexte_large(
     if sess.is_empty() {
         return contexte(evs, question, today, k_lignes);
     }
+    // une ligne par segment de tour (paragraphe ou phrase), pas un tour entier
     let mut lignes: Vec<Ligne> = Vec::new();
     for s in &sess {
-        for (i, t) in s.tours.iter().enumerate() {
-            lignes.push(Ligne {
-                date: s.date.clone(),
-                sujet: s.titre.clone(),
-                texte: t.texte.clone(),
-                repere: format!("{}#{}", s.id, i),
-                genre: "tour",
-            });
+        for t in s.tours.iter() {
+            for seg in decouper(&t.texte) {
+                lignes.push(Ligne {
+                    date: s.date.clone(),
+                    sujet: s.titre.clone(),
+                    texte: seg,
+                    repere: s.id.clone(),
+                    genre: "tour",
+                });
+            }
         }
     }
     let picks = bm25(&lignes, question, k_lignes);
     let mut compte: HashMap<String, usize> = HashMap::new();
     for &i in &picks {
-        let sid = lignes[i].repere.split('#').next().unwrap_or("").to_string();
-        *compte.entry(sid).or_insert(0) += 1;
+        *compte.entry(lignes[i].repere.clone()).or_insert(0) += 1;
     }
     let mut top: Vec<&conversations::Session> =
         sess.iter().filter(|s| compte.contains_key(&s.id)).collect();
@@ -175,9 +198,27 @@ pub fn contexte_large(
         top.len(),
         sess.len()
     ));
-    // Plafond de lecture : ~15 000 tokens, partagé entre les sessions retenues.
-    const MAX_CHARS: usize = 60_000;
-    let par = MAX_CHARS / top.len().max(1);
+
+    // Les lignes retenues, en entier (elles portent l'essentiel de la preuve).
+    out.push_str("### LIGNES RETENUES (de la plus ancienne à la plus récente)\n");
+    let mut idx: Vec<usize> = picks.clone();
+    idx.sort_by(|a, b| lignes[*a].date.cmp(&lignes[*b].date));
+    for i in idx {
+        let l = &lignes[i];
+        out.push_str(&format!(
+            "- [{}] (J-{}, j{}) {}\n",
+            l.date,
+            age_days(&l.date, today).unwrap_or(0),
+            jour_absolu(&l.date),
+            l.texte
+        ));
+    }
+    out.push_str(&format!("TOTAL: {}\n\n", picks.len()));
+
+    // Le reste du budget va aux sessions, à parts égales (~19 000 tokens au total).
+    const MAX_CHARS: usize = 80_000;
+    let reste = MAX_CHARS.saturating_sub(out.len());
+    let par = reste / top.len().max(1);
     for s in &top {
         let corps = conversations::texte(s);
         let corps: String = corps.chars().take(par.saturating_sub(120)).collect();
@@ -190,22 +231,6 @@ pub fn contexte_large(
             corps
         ));
     }
-    out.push_str("### LIGNES RETENUES (de la plus ancienne à la plus récente)\n");
-    let mut idx: Vec<usize> = picks.clone();
-    idx.sort_by(|a, b| lignes[*a].date.cmp(&lignes[*b].date));
-    for i in idx.into_iter().take(60) {
-        let l = &lignes[i];
-        let texte: String = l.texte.replace('\n', " ").chars().take(300).collect();
-        out.push_str(&format!(
-            "- [{}] (J-{}, j{}) {}\n",
-            l.date,
-            age_days(&l.date, today).unwrap_or(0),
-            jour_absolu(&l.date),
-            texte
-        ));
-    }
-    out.push_str(&format!("TOTAL: {}\n", picks.len()));
-    let _ = &out;
 
     out.push_str(
         "\nPROTOCOLE — DEUX PASSES\n1) Écris le TABLEAU DE PREUVES : une ligne par mention — date | citation | valeur | statut.\n2) Réponds du tableau : compte les lignes, la date la plus récente gagne, écart = j2 − j1.\n",
