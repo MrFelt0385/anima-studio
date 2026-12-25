@@ -701,8 +701,14 @@ function rafraichir() {
   $("#fiche").addEventListener("click", async (e) => {
     const b = e.target.closest("[data-fact-act]"); if (!b || !faitSel) return;
     const act = b.dataset.factAct;
-    if (act === "ecarter") await action("ecarter_fait", { id: faitSel, motif: ($("#ec-motif") || {}).value || "" });
-    if (act === "dormir") await action("dormir_fait", { id: faitSel });
+    if (act === "ecarter") {
+      if (!window.confirm(L("Écarter ce fait ? Il reste au journal (statut écartée).", "Reject this fact? It stays in the journal (status rejected)."))) return;
+      await action("ecarter_fait", { id: faitSel, motif: ($("#ec-motif") || {}).value || "" });
+    }
+    if (act === "dormir") {
+      if (!window.confirm(L("Mettre ce fait en sommeil ?", "Put this fact to sleep?"))) return;
+      await action("dormir_fait", { id: faitSel });
+    }
     if (act === "preuve") await action("ajouter_preuve", { id: faitSel, niveau: $("#up-preuve").value, source: ($("#up-source") || {}).value || "" });
   });
   charger().then(s => { SNAP = s; rafraichir(); appliquerStatique(); montrer((location.hash || "#reveil").slice(1)); })
