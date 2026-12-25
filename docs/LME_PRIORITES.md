@@ -106,3 +106,12 @@ What the bench context still has and the core's `contexte --large` does not: the
 (an LLM-distilled note per question, from the ingestion pass, capped at 4 000 chars), plus the
 landmark / recent-voice / echo blocks. Session selection in the bench also combines dense
 embeddings with BM25 (core: BM25 only). These are the two levers left for the last ~7 points.
+
+## v65/v66/v67 — the core, with the observations block and the reference date fixed
+
+- v65 (+ OBSERVATIONS block from the registre, reusing the occurrence sets of v62): 399/500 = 79.8 %.
+- Diagnosis: the context passed today = the system date (2026-12-25) instead of the question's
+  date; 49 of the 101 failures were temporal. Fix in the core: `anima contexte --today <date>`,
+  and every date in the text carries its day number `[jN]`.
+- Re-pass of the 101 failures with the right day: **38 recovered** ($0.38) →
+  **437/500 = 87.4 %** (estimate; a clean full run was not affordable).
