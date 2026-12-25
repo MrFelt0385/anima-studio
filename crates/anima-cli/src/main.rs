@@ -1842,6 +1842,49 @@ fn registre_cmd(args: &[String]) {
         }
         return;
     }
+    if args.first().map(String::as_str) == Some("import") {
+        let pos = positionals(&args[1..], &[]);
+        let path = match pos.first() {
+            Some(p) => p.clone(),
+            None => {
+                eprintln!("usage : anima registre import <fichier.jsonl>");
+                std::process::exit(2);
+            }
+        };
+        let text = match std::fs::read_to_string(&path) {
+            Ok(t) => t,
+            Err(e) => {
+                eprintln!("anima registre import : {e}");
+                std::process::exit(1);
+            }
+        };
+        let (mut ok, mut bad) = (0u32, 0u32);
+        for line in text.lines() {
+            let line = line.trim();
+            if line.is_empty() {
+                continue;
+            }
+            let v: serde_json::Value = match serde_json::from_str(line) {
+                Ok(v) => v,
+                Err(_) => {
+                    bad += 1;
+                    continue;
+                }
+            };
+            let date = v["date"].as_str().unwrap_or("");
+            let sujet = v["sujet"].as_str().unwrap_or("");
+            let quoi = v["quoi"].as_str().unwrap_or("");
+            let statut = v["statut"].as_str().unwrap_or("");
+            let citation = v["citation"].as_str().unwrap_or("");
+            let source = v["source"].as_str().unwrap_or("");
+            match anima_core::registre::ajouter(&j, date, sujet, quoi, statut, citation, source) {
+                Ok(_) => ok += 1,
+                Err(_) => bad += 1,
+            }
+        }
+        println!("registre import : {ok} occurrence(s) ajoutée(s), {bad} rejetée(s)");
+        return;
+    }
     let f = anima_core::registre::Filtre {
         sujet: flag(args, "--sujet"),
         du: flag(args, "--du"),
@@ -1862,6 +1905,21 @@ fn registre_cmd(args: &[String]) {
     for p in &reg.problems {
         println!("  ! {p}");
     }
+}
+
+fn contexte_cmd(args: &[String]) {
+    let question = match args.first() {
+        Some(q) => q.clone(),
+        None => {
+            eprintln!("anima contexte \"<question>\" [--k N]");
+            std::process::exit(2);
+        }
+    };
+    let h = home::anima_home();
+    let j = Journal::in_home(&h);
+    let evs = j.read_all().unwrap_or_default();
+    let k: usize = flag(&args[1..], "--k").and_then(|s| s.parse().ok()).unwrap_or(60);
+    println!("{}", anima_core::lecture::contexte(&evs, &question, &anima_core::facts::today(), k));
 }
 
 fn main() {
@@ -1912,6 +1970,7 @@ fn main() {
         Some("verify") => verify_cmd(&args[1..]),
         Some("sante") => sante_cmd(&args[1..]),
         Some("registre") => registre_cmd(&args[1..]),
+        Some("contexte") => contexte_cmd(&args[1..]),
         Some(cmd) => {
             eprintln!("anima : commande inconnue « {cmd} » (voir anima --help)");
             std::process::exit(2);

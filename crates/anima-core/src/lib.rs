@@ -22,6 +22,7 @@ pub mod parite;
 pub mod projection;
 pub mod refs;
 pub mod registre;
+pub mod lecture;
 pub mod source;
 pub mod sujets;
 pub mod sante;

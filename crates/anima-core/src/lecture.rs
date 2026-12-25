@@ -1,0 +1,178 @@
+//! Lecture — assemble le contexte daté d'une question (le protocole du banc, dans le cœur).
+//!
+//! Sélectionne par BM25 les lignes datées (faits vivants, occurrences du registre) qui
+//! parlent de la question, les rend de la plus ancienne à la plus récente avec leur âge
+//! en jours ([jN] + jour absolu), puis annonce le protocole deux passes.
+
+use crate::chaleur::age_days;
+use crate::facts::Facts;
+use crate::journal::Event;
+use crate::registre::Registre;
+use std::collections::HashMap;
+
+#[derive(Clone, Debug)]
+pub struct Ligne {
+    pub date: String,
+    pub sujet: String,
+    pub texte: String,
+    pub repere: String,
+    pub genre: &'static str,
+}
+
+fn mots(s: &str) -> Vec<String> {
+    s.to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| w.chars().count() >= 3)
+        .map(|w| w.to_string())
+        .collect()
+}
+
+/// Toutes les lignes datées du magasin : faits vivants + occurrences.
+pub fn lignes(evs: &[Event]) -> Vec<Ligne> {
+    let f = Facts::from_events(evs);
+    let mut out: Vec<Ligne> = f
+        .vivants()
+        .into_iter()
+        .map(|x| Ligne {
+            date: if x.valide_du.is_empty() { "0000-00-00".into() } else { x.valide_du.clone() },
+            sujet: x.sujet.clone(),
+            texte: x.texte.clone(),
+            repere: x.id.clone(),
+            genre: "fait",
+        })
+        .collect();
+    let r = Registre::from_events(evs);
+    for o in &r.occurrences {
+        out.push(Ligne {
+            date: o.date.clone(),
+            sujet: o.sujet.clone(),
+            texte: format!("{} [{}]", o.quoi, o.statut),
+            repere: o.repere.clone(),
+            genre: "occurrence",
+        });
+    }
+    out.sort_by(|a, b| a.date.cmp(&b.date).then(a.repere.cmp(&b.repere)));
+    out
+}
+
+/// Les `k` lignes les plus pertinentes (BM25, sans dépendance).
+pub fn bm25(lignes: &[Ligne], question: &str, k: usize) -> Vec<usize> {
+    let ws = mots(question);
+    if ws.is_empty() || lignes.is_empty() {
+        return Vec::new();
+    }
+    let n = lignes.len() as f64;
+    let dl: Vec<f64> = lignes.iter().map(|l| l.texte.split_whitespace().count().max(1) as f64).collect();
+    let avgdl = dl.iter().sum::<f64>() / n;
+    let mut df: HashMap<&str, f64> = HashMap::new();
+    for w in &ws {
+        let d = lignes
+            .iter()
+            .filter(|l| format!("{} {}", l.sujet, l.texte).to_lowercase().contains(w.as_str()))
+            .count() as f64;
+        df.insert(w.as_str(), d);
+    }
+    let mut scores: Vec<(f64, usize)> = lignes
+        .iter()
+        .enumerate()
+        .filter_map(|(i, l)| {
+            let txt = format!("{} {}", l.sujet, l.texte).to_lowercase();
+            let mut sc = 0.0;
+            for w in &ws {
+                let f = txt.matches(w.as_str()).count() as f64;
+                if f == 0.0 {
+                    continue;
+                }
+                let d = *df.get(w.as_str()).unwrap_or(&0.0);
+                let idf = ((n - d + 0.5) / (d + 0.5) + 1.0).ln();
+                sc += idf * (f * 2.5) / (f + 1.5 * (0.25 + 0.75 * dl[i] / avgdl.max(1.0)));
+            }
+            if sc > 0.0 { Some((sc, i)) } else { None }
+        })
+        .collect();
+    scores.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+    scores.into_iter().take(k).map(|(_, i)| i).collect()
+}
+
+/// Jour absolu depuis l'époque (num_days) — le repère des solutions de continuité.
+fn jour_absolu(date: &str) -> i64 {
+    match (chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d"), chrono::NaiveDate::from_ymd_opt(1970, 1, 1)) {
+        (Ok(d), Some(e)) => (d - e).num_days(),
+        _ => 0,
+    }
+}
+
+/// Le contexte complet prêt à lire : lignes datées (anciennes → récentes) + protocole.
+pub fn contexte(evs: &[Event], question: &str, today: &str, k: usize) -> String {
+    let toutes = lignes(evs);
+    let mut picks = bm25(&toutes, question, k);
+    picks.sort_by(|a, b| toutes[*a].date.cmp(&toutes[*b].date).then(toutes[*a].repere.cmp(&toutes[*b].repere)));
+    let mut out = format!("CONTEXTE — « {question} » · aujourd'hui {today}\n");
+    out.push_str(&format!(
+        "{} ligne(s) retenue(s) sur {} — de la plus ancienne à la plus récente. Chaque ligne : [date] (âge, jour absolu) [réf] texte\n",
+        picks.len(),
+        toutes.len()
+    ));
+    for i in &picks {
+        let l = &toutes[*i];
+        let age = age_days(&l.date, today).unwrap_or(0);
+        let j = jour_absolu(&l.date);
+        out.push_str(&format!(
+            "- [{}] (J-{}, j{}) [{}] {} — {} ({})\n",
+            l.date, age, j, l.repere, l.sujet, l.texte, l.genre
+        ));
+    }
+    out.push_str(&format!("TOTAL: {}\n", picks.len()));
+    out.push_str(
+        "\nPROTOCOLE — DEUX PASSES\n1) Écris le TABLEAU DE PREUVES : une ligne par mention — date | citation | valeur | statut.\n2) Réponds du tableau : compte les lignes, la date la plus récente gagne, écart = j2 − j1.\n",
+    );
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::journal::Journal;
+    use serde_json::json;
+
+    fn tmp(tag: &str) -> std::path::PathBuf {
+        let d = std::env::temp_dir().join(format!(
+            "anima-lecture-{}-{}-{}",
+            std::process::id(),
+            tag,
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn le_contexte_trie_les_lignes_et_compte() {
+        let d = tmp("tri");
+        let j = Journal::in_home(&d);
+        j.add("fait_cree", "A-2", Some("F-AAA"), Some("plantes"), None, json!({"texte":"acheté un sansevieria","valide_du":"2026-03-05"})).unwrap();
+        j.add("fait_cree", "A-2", Some("F-BBB"), Some("plantes"), None, json!({"texte":"acheté un peace lily","valide_du":"2026-03-20"})).unwrap();
+        j.add("occurrence_cree", "A-2", None, Some("plantes"), None, json!({"date":"2026-03-28","sujet":"plantes","quoi":"rempoter le basilic","statut":"plan","citation":"","source":""})).unwrap();
+        let evs = j.read_all().unwrap();
+        let c = contexte(&evs, "quelles plantes ai-je acheté ?", "2026-03-30", 10);
+        assert!(c.contains("TOTAL: 3"));
+        assert!(c.contains("2026-03-05"));
+        assert!(c.contains("PROTOCOLE — DEUX PASSES"));
+        let i1 = c.find("2026-03-05").unwrap();
+        let i2 = c.find("2026-03-28").unwrap();
+        assert!(i1 < i2, "ordre ancien → récent");
+    }
+
+    #[test]
+    fn bm25_ecarte_les_lignes_hors_sujet() {
+        let d = tmp("bm25");
+        let j = Journal::in_home(&d);
+        j.add("fait_cree", "A-2", Some("F-AAA"), Some("jardin"), None, json!({"texte":"arrosé les tomates","valide_du":"2026-03-05"})).unwrap();
+        j.add("fait_cree", "A-2", Some("F-BBB"), Some("cuisine"), None, json!({"texte":"acheté une poêle","valide_du":"2026-03-06"})).unwrap();
+        let evs = j.read_all().unwrap();
+        let t = lignes(&evs);
+        let p = bm25(&t, "quand ai-je arrosé les tomates ?", 5);
+        assert!(!p.is_empty());
+        assert_eq!(t[p[0]].repere, "F-AAA");
+    }
+}
