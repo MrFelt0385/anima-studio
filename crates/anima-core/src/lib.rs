@@ -11,6 +11,7 @@ pub mod capture;
 pub mod chaleur;
 pub mod facts;
 pub mod home;
+pub mod import;
 pub mod index;
 pub mod janus;
 pub mod journal;

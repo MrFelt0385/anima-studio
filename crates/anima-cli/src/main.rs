@@ -40,6 +40,7 @@ fn usage() {
     println!("  anima ref <REF> · why <REF|question> — pourquoi ANIMA croit ça (preuve, date, chaîne)");
     println!("  anima mcp [--vault <vault>] [--allow-write] — serveur MCP (Model Context Protocol) sur stdio");
     println!("  anima import <faits.json> [--source s:…] — réimporte des faits (format de `anima export --format json`)");
+    println!("  anima import chatgpt|claude <conversations.json> [--sujet S] · claude-code <fichier|dossier> — importe un historique");
     println!("  anima --version");
 }
 
@@ -1413,9 +1414,135 @@ fn mcp_serve(args: &[String]) {
 }
 
 
+/// Filesystem-safe slug for a topic name.
+fn slug(s: &str) -> String {
+    let mut o = String::new();
+    let mut prev_dash = false;
+    for ch0 in s.to_lowercase().chars() {
+        let ch = match ch0 {
+            'à' | 'â' | 'ä' | 'á' | 'ã' => 'a',
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'î' | 'ï' | 'í' => 'i',
+            'ô' | 'ö' | 'ó' => 'o',
+            'ù' | 'û' | 'ü' | 'ú' => 'u',
+            'ç' => 'c',
+            'ñ' => 'n',
+            x => x,
+        };
+        if ch.is_ascii_alphanumeric() {
+            o.push(ch);
+            prev_dash = false;
+        } else if !prev_dash && !o.is_empty() {
+            o.push('-');
+            prev_dash = true;
+        }
+    }
+    let o = o.trim_matches('-').chars().take(32).collect::<String>();
+    if o.is_empty() { "import".to_string() } else { o }
+}
+
+/// Submit one imported human message: assertions go through the arbiter (A-1, source = the export).
+fn import_submit(j: &Journal, sujet: &str, source: &str, ts: &str, texte: &str, out: &mut (u32, u32, u32, u32)) {
+    for a in anima_core::capture::extract_assertions(texte, 6) {
+        let mut nf = NewFact::default();
+        nf.sujet = sujet.to_string();
+        nf.texte = a.texte.clone();
+        nf.preuve = Preuve::Etabli;
+        nf.r#type = TypeFait::Fait;
+        nf.valide_du = ts.to_string();
+        nf.source = source.to_string();
+        nf.acteur = "A-1".to_string();
+        nf.vu = true;
+        out.3 += 1;
+        match anima_core::arbitre::soumettre(j, &nf) {
+            Ok(anima_core::arbitre::Issue::Cree(_)) => out.0 += 1,
+            Ok(anima_core::arbitre::Issue::DejaPresent(_)) => out.1 += 1,
+            Ok(anima_core::arbitre::Issue::Refuse(_)) | Err(_) => out.2 += 1,
+        }
+    }
+}
+
+fn files_jsonl(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+    if let Ok(rd) = std::fs::read_dir(dir) {
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                files_jsonl(&p, out);
+            } else if p.extension().map(|x| x == "jsonl").unwrap_or(false) {
+                out.push(p);
+            }
+        }
+    }
+}
+
+/// Import a conversation export (ChatGPT, Claude, Claude Code) → assertions for the arbiter.
+///   anima import chatgpt <conversations.json> [--sujet S]
+///   anima import claude  <conversations.json> [--sujet S]
+///   anima import claude-code <file.jsonl|dir> [--sujet S]
+fn import_conv_cmd(kind: &str, args: &[String]) {
+    let path = match args.iter().find(|a| !a.starts_with("--")) {
+        Some(p) => p.clone(),
+        None => {
+            eprintln!("anima import {kind} : chemin attendu");
+            std::process::exit(2);
+        }
+    };
+    let forced = flag(args, "--sujet");
+    let h = home::anima_home();
+    let _ = home::ensure_home(&h);
+    let j = Journal::in_home(&h);
+
+    let mut convs: Vec<anima_core::import::Conv> = Vec::new();
+    if kind == "claude-code" {
+        let p = std::path::Path::new(&path);
+        let mut files: Vec<std::path::PathBuf> = Vec::new();
+        if p.is_dir() { files_jsonl(p, &mut files); } else { files.push(p.to_path_buf()); }
+        files.sort();
+        for f in files {
+            if let Ok(txt) = std::fs::read_to_string(&f) {
+                let stem = f.file_stem().and_then(|s| s.to_str()).unwrap_or("session").to_string();
+                convs.push(anima_core::import::claude_code(&txt, &stem, &stem));
+            }
+        }
+    } else {
+        let raw = match std::fs::read_to_string(&path) {
+            Ok(t) => t,
+            Err(e) => { eprintln!("anima import {kind} : {e}"); std::process::exit(1); }
+        };
+        let v: Value = match serde_json::from_str(&raw) {
+            Ok(v) => v,
+            Err(e) => { eprintln!("anima import {kind} : JSON invalide — {e}"); std::process::exit(1); }
+        };
+        let r = if kind == "chatgpt" { anima_core::import::chatgpt(&v) } else { anima_core::import::claude(&v) };
+        match r {
+            Ok(c) => convs = c,
+            Err(e) => { eprintln!("anima import {kind} : {e}"); std::process::exit(1); }
+        }
+    }
+
+    let (mut n_msg, mut out) = (0u32, (0u32, 0u32, 0u32, 0u32)); // créés, déjà, refusés, candidats
+    for c in &convs {
+        let sujet = forced.clone().unwrap_or_else(|| slug(&c.titre));
+        let source = format!("s:{kind}:{}", if c.id.is_empty() { "?" } else { c.id.as_str() });
+        for m in &c.msgs {
+            n_msg += 1;
+            import_submit(&j, &sujet, &source, &m.ts, &m.texte, &mut out);
+        }
+    }
+    println!(
+        "import {kind} — {} conversation(s), {n_msg} message(s) humain(s), {} assertion(s) → {} créé(s), {} déjà présent(s), {} refusé(s)",
+        convs.len(), out.3, out.0, out.1, out.2
+    );
+}
+
 /// Import facts from a JSON file (the shape produced by `anima export --format json`).
 /// Each fact goes through the arbiter: no duplicate, no fact without a source.
 fn import_cmd(args: &[String]) {
+    if let Some(first) = args.first() {
+        if first == "chatgpt" || first == "claude" || first == "claude-code" {
+            return import_conv_cmd(first, &args[1..]);
+        }
+    }
     let path = match args.iter().find(|a| !a.starts_with("--")) {
         Some(p) => p.clone(),
         None => {
@@ -1440,7 +1567,7 @@ fn import_cmd(args: &[String]) {
     let items = match v.as_array() {
         Some(a) => a,
         None => {
-            eprintln!("anima import : tableau de faits attendu");
+            eprintln!("anima import : tableau de faits attendu (ou : import chatgpt|claude|claude-code <fichier>)");
             std::process::exit(1);
         }
     };

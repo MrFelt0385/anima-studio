@@ -192,6 +192,23 @@ curl -fsSL https://raw.githubusercontent.com/MrFelt0385/anima-studio/main/script
 
 Downloads the latest release binary (`anima` + `anima-bench`) into `~/.local/bin`.
 
+
+## Import an existing history
+
+```bash
+anima import chatgpt ~/Downloads/conversations.json     # ChatGPT web export (conversations.json)
+anima import claude  ~/conversations.json               # Claude web export
+anima import claude-code ~/.claude/projects/<project>   # Claude Code session transcripts (JSONL file or directory)
+anima import faits.json --source s:import               # a facts file (the shape of `anima export --format json`)
+```
+
+What it does: keeps the **human** messages, dates each one with its own timestamp, extracts durable
+assertions (deterministic capture — precision first, no LLM: questions, requests and secrets are
+dropped), files them under a topic made from the conversation title (slug; override with `--sujet S`),
+and submits each one to the arbiter with `source = s:<format>:<conversation id>` — so duplicates are
+ignored and nothing appears without provenance. Tool results, sidechains and assistant turns are skipped.
+The run prints: conversations, human messages, assertions, created / already present / refused.
+
 ## What is in the repo right now
 
 - The **engine**, the **CLI**, the **Tauri app** and the **Rust bench** — all tests green

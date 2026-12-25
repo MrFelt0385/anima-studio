@@ -155,3 +155,53 @@ fn import_faits_from_json_is_idempotent() {
     assert_eq!(facts.len(), 1);
     assert_eq!(facts[0]["texte"], "le ciel est bleu");
 }
+
+#[test]
+fn import_chatgpt_conversations_creates_assertions() {
+    let h = home("chatgpt");
+    let f = h.join("conversations.json");
+    std::fs::write(
+        &f,
+        r#"[{"id":"c1","title":"Voyage à Rome","mapping":{"n1":{"message":{"author":{"role":"user"},"create_time":1684553200.0,"content":{"content_type":"text","parts":["J'habite à Bordeaux depuis 2019 et je préfère les trains de nuit."]}}}}}]"#,
+    )
+    .unwrap();
+    let o = Command::new(bin())
+        .args(["import", "chatgpt"])
+        .arg(&f)
+        .env("ANIMA_HOME", &h)
+        .output()
+        .unwrap();
+    let s = String::from_utf8_lossy(&o.stdout);
+    assert!(s.contains("1 créé(s)"), "{s}");
+    let exp = Command::new(bin())
+        .args(["export", "--format", "json"])
+        .env("ANIMA_HOME", &h)
+        .output()
+        .unwrap();
+    let facts: Vec<Value> = serde_json::from_slice(&exp.stdout).unwrap();
+    assert_eq!(facts.len(), 1);
+    assert_eq!(facts[0]["sujet"], "voyage-a-rome");
+}
+
+#[test]
+fn import_claude_code_transcript_skips_tool_results() {
+    let h = home("cc");
+    let f = h.join("session1.jsonl");
+    std::fs::write(
+        &f,
+        concat!(
+            r#"{"type":"user","message":{"role":"user","content":"Je préfère travailler le matin et je veux être prévenu par mail."},"timestamp":"2026-01-02T10:00:00Z"}"#, "\n",
+            r#"{"type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"x"}]},"timestamp":"2026-01-02T10:01:00Z"}"#, "\n"
+        ),
+    )
+    .unwrap();
+    let o = Command::new(bin())
+        .args(["import", "claude-code"])
+        .arg(&f)
+        .env("ANIMA_HOME", &h)
+        .output()
+        .unwrap();
+    let s = String::from_utf8_lossy(&o.stdout);
+    assert!(s.contains("1 message(s) humain(s)"), "{s}");
+    assert!(s.contains("1 créé(s)"), "{s}");
+}
