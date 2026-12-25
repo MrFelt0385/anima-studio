@@ -40,6 +40,7 @@ fn usage() {
     println!("  anima ref <REF> · why <REF|question> — pourquoi ANIMA croit ça (preuve, date, chaîne)");
     println!("  anima mcp [--vault <vault>] [--allow-write] — serveur MCP (Model Context Protocol) sur stdio");
     println!("  anima oublie <REF> | --sujet <sujet> | --tout [--oui] — purge explicite (rechaîne le journal, écrit l'événement efface)");
+    println!("  anima veille [--vault <vault>] — détecte les éditions humaines des notes du vault → événements sujet_maj");
     println!("  anima import <faits.json> [--source s:…] — réimporte des faits (format de `anima export --format json`)");
     println!("  anima import chatgpt|claude <conversations.json> [--sujet S] · claude-code <fichier|dossier> — importe un historique");
     println!("  anima --version");
@@ -1655,6 +1656,44 @@ fn oublie_cmd(args: &[String]) {
     }
 }
 
+/// `anima veille [--vault <vault>]` — la vérité à deux têtes : une édition humaine d'une note
+/// du vault devient un événement (`sujet_maj`, `sujet_cree`, `archivage`).
+fn veille_cmd(args: &[String]) {
+    let h = home::anima_home();
+    let j = Journal::in_home(&h);
+    let vault = flag(args, "--vault")
+        .or_else(|| std::env::var("ANIMA_VAULT").ok())
+        .unwrap_or_default();
+    if vault.is_empty() {
+        eprintln!("anima veille : --vault <vault> (ou ANIMA_VAULT) requis");
+        std::process::exit(2);
+    }
+    let dir = std::path::Path::new(&vault).join("2-Chantiers");
+    match anima_core::veille::veille(&j, &h, &dir, "A-1") {
+        Ok(r) => {
+            if r.baseline {
+                println!("veille : base enregistrée — {} note(s), aucun événement (premier passage)", r.fichiers_scannes);
+                return;
+            }
+            println!("veille : {} note(s) — {} changement(s), {} nouveau(x), {} disparu(s), {} événement(s)",
+                r.fichiers_scannes, r.changes.len(), r.nouveaux.len(), r.disparus.len(), r.events.len());
+            for c in &r.changes {
+                println!("  {} · {} : « {} » → « {} »", c.topic, c.champ, c.avant, c.apres);
+            }
+            for f in &r.nouveaux {
+                println!("  + {f}");
+            }
+            for f in &r.disparus {
+                println!("  - {f}");
+            }
+        }
+        Err(e) => {
+            eprintln!("anima veille : {e}");
+            std::process::exit(1);
+        }
+    }
+}
+
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     match args.first().map(String::as_str) {
@@ -1699,6 +1738,7 @@ fn main() {
         Some("mcp") => mcp_serve(&args[1..]),
         Some("import") => import_cmd(&args[1..]),
         Some("oublie") => oublie_cmd(&args[1..]),
+        Some("veille") => veille_cmd(&args[1..]),
         Some(cmd) => {
             eprintln!("anima : commande inconnue « {cmd} » (voir anima --help)");
             std::process::exit(2);

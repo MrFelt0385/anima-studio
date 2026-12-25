@@ -25,6 +25,7 @@ pub mod source;
 pub mod sujets;
 pub mod session;
 pub mod sessions;
+pub mod veille;
 pub mod wake;
 
 /// Immutable reference types (Crockford alphabet, 8 characters drawn at random).

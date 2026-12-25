@@ -229,6 +229,23 @@ event records the target, the date and the number of events removed. The disposa
 search index is rebuilt; the projection notes (if you wrote any) are yours to remove.
 This is the only operation that rewrites the journal — and it asks for `--oui`.
 
+## Two-headed truth — the vault watch
+
+A topic note in your Obsidian vault is the *human* truth (goal, intent, next step, deadline,
+status). The journal is the *agent* truth (facts, with proof). When you edit a note by hand,
+ANIMA sees it on the next watch:
+
+```bash
+anima veille --vault ~/path/to/vault
+```
+
+- first run: records a baseline (`~/.anima/vault_state.json`) and writes nothing;
+- later runs: every changed frontmatter field becomes a `sujet_maj` event (topic, field,
+  before → after, dated, hash-chained), a new note a `sujet_cree`, a removed note an `archivage`.
+
+Conflict rule: **the note wins on its fields** — the fact is never rewritten by the note and
+stays with its proof. Nobody overwrites anybody.
+
 ## Dogfood
 
 `sh scripts/dogfood.sh` plays a complete session against a throw-away home (removed at exit):
