@@ -1,7 +1,8 @@
 //! ANIMA Studio — core.
 //!
 //! Non-negotiable rules: zero LLM, zero network, files are the truth
-//! (append-only JSONL journal), the index is disposable, never any deletion.
+//! (append-only JSONL journal), the index is disposable. Nothing is ever deleted
+//! except by you — and then it is written (`anima oublie` → event `efface`).
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -16,6 +17,7 @@ pub mod index;
 pub mod janus;
 pub mod journal;
 pub mod mini;
+pub mod oubli;
 pub mod parite;
 pub mod projection;
 pub mod refs;

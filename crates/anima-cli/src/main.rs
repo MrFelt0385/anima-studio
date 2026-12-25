@@ -39,6 +39,7 @@ fn usage() {
     println!("  anima projeter <dossier>   (Markdown : Faits/, Sujets/, MOC — n'écrit que dans ce dossier)");
     println!("  anima ref <REF> · why <REF|question> — pourquoi ANIMA croit ça (preuve, date, chaîne)");
     println!("  anima mcp [--vault <vault>] [--allow-write] — serveur MCP (Model Context Protocol) sur stdio");
+    println!("  anima oublie <REF> | --sujet <sujet> | --tout [--oui] — purge explicite (rechaîne le journal, écrit l'événement efface)");
     println!("  anima import <faits.json> [--source s:…] — réimporte des faits (format de `anima export --format json`)");
     println!("  anima import chatgpt|claude <conversations.json> [--sujet S] · claude-code <fichier|dossier> — importe un historique");
     println!("  anima --version");
@@ -1604,6 +1605,56 @@ fn import_cmd(args: &[String]) {
     println!("import — {crees} créé(s), {deja} déjà présent(s), {refuses} refusé(s) sur {}", items.len());
 }
 
+/// `anima oublie <REF> | --sujet <sujet> | --tout [--oui]`
+fn oublie_cmd(args: &[String]) {
+    use anima_core::oubli::Cible;
+    let h = home::anima_home();
+    let j = Journal::in_home(&h);
+    let cible = if has_flag(args, "--tout") {
+        Cible::Tout
+    } else if let Some(s) = flag(args, "--sujet") {
+        Cible::Sujet(s)
+    } else {
+        let p = positionals(args, &[]);
+        match p.first() {
+            Some(r) if anima_core::refs::is_valid_ref(r) => Cible::Ref(r.clone()),
+            _ => {
+                eprintln!("anima oublie : donner une ref (F-…), --sujet <sujet> ou --tout");
+                std::process::exit(2);
+            }
+        }
+    };
+    let ap = match anima_core::oubli::apercu(&j, &cible) {
+        Ok(a) => a,
+        Err(e) => { eprintln!("anima oublie : {e}"); std::process::exit(1); }
+    };
+    if ap.effaces == 0 {
+        eprintln!("anima oublie : rien à oublier pour {} ({} événement(s) restant(s))", cible.libelle(), ap.restants);
+        std::process::exit(1);
+    }
+    if !has_flag(args, "--oui") {
+        println!("oublier {} — {} événement(s) effacé(s), {} restant(s), journal rechaîné", cible.libelle(), ap.effaces, ap.restants);
+        for r in ap.refs.iter().take(12) {
+            println!("  - {r}");
+        }
+        println!("(ajouter --oui pour confirmer ; c'est irréversible)");
+        std::process::exit(2);
+    }
+    match anima_core::oubli::oublier(&j, &cible, "A-1") {
+        Ok(r) => {
+            println!("oublié {} — {} événement(s) effacé(s), {} restant(s) ; journal rechaîné ; trace {}",
+                cible.libelle(), r.effaces, r.restants, r.ev_ref);
+            let evs = j.read_all().unwrap_or_default();
+            let st = Facts::from_events(&evs);
+            match index::rebuild(&h, &st) {
+                Ok(n) => println!("index reconstruit ({n} faits indexés)"),
+                Err(e) => eprintln!("index non reconstruit : {e}"),
+            }
+        }
+        Err(e) => { eprintln!("anima oublie : {e}"); std::process::exit(1); }
+    }
+}
+
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     match args.first().map(String::as_str) {
@@ -1647,6 +1698,7 @@ fn main() {
         Some("why") => why_cmd(&args[1..]),
         Some("mcp") => mcp_serve(&args[1..]),
         Some("import") => import_cmd(&args[1..]),
+        Some("oublie") => oublie_cmd(&args[1..]),
         Some(cmd) => {
             eprintln!("anima : commande inconnue « {cmd} » (voir anima --help)");
             std::process::exit(2);

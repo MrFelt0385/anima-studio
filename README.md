@@ -27,7 +27,8 @@ system *decided*. ANIMA Studio takes the opposite bet:
 
 1. **A journal is the only truth.** Every fact, proof, supersession, rejection, is an event
    appended to a hash-chained journal (`~/.anima/journal.jsonl`). Nothing is ever edited or
-   deleted; corrections are new events.
+   deleted — except by you: `anima oublie` purges explicitly, re-chains the journal and
+   writes an `efface` event. Corrections are new events.
 2. **Facts are born with a proof status, not a summary.** Each fact carries its origin,
    its *status* (`vive`, `supplantee`, `ecartee`, `dormante`), its date of validity, and a
    verdict from an arbiter rule — so "what I believe now" is a computable view of a ledger.
@@ -211,6 +212,22 @@ dropped), files them under a topic made from the conversation title (slug; overr
 and submits each one to the arbiter with `source = s:<format>:<conversation id>` — so duplicates are
 ignored and nothing appears without provenance. Tool results, sidechains and assistant turns are skipped.
 The run prints: conversations, human messages, assertions, created / already present / refused.
+
+## Forget — the right to be forgotten
+
+```bash
+anima oublie F-XXXXXXXX          # dry run: what would disappear (exit 2, nothing written)
+anima oublie F-XXXXXXXX --oui    # erase the fact, its events and everything pointing to it
+anima oublie --sujet bf3 --oui   # everything that belongs to a topic
+anima oublie --tout --oui        # the whole journal
+```
+
+The purge is explicit and irreversible: the erased lines are removed from `journal.jsonl`,
+the remaining events are re-numbered and re-hashed (seq 1..n) so `anima journal verify`
+passes again on a chain that no longer contains the erased trace, and a final `efface`
+event records the target, the date and the number of events removed. The disposable
+search index is rebuilt; the projection notes (if you wrote any) are yours to remove.
+This is the only operation that rewrites the journal — and it asks for `--oui`.
 
 ## Dogfood
 
