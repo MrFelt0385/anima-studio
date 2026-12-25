@@ -123,6 +123,84 @@ pub fn contexte(evs: &[Event], question: &str, today: &str, k: usize) -> String 
         ));
     }
     out.push_str(&format!("TOTAL: {}\n", picks.len()));
+    out.push_str(PROTOCOLE);
+    out
+}
+
+/// Le protocole de lecture — deux passes, dans le cœur.
+pub const PROTOCOLE: &str = "\nPROTOCOLE — DEUX PASSES\n1) Écris le TABLEAU DE PREUVES : une ligne par mention — date | citation | valeur | statut.\n2) Réponds du tableau : compte les lignes, la date la plus récente gagne, écart = j2 − j1.\n";
+
+/// Le contexte LARGE : les sessions datées (conversations) choisies par BM25 sur leurs
+/// tours, puis les lignes retenues, avec [jN] et le protocole. C'est le protocole que le
+/// banc a mesuré (v59) : 12 sessions, 80 lignes.
+pub fn contexte_large(
+    evs: &[Event],
+    question: &str,
+    today: &str,
+    k_sessions: usize,
+    k_lignes: usize,
+) -> String {
+    use crate::conversations;
+    let sess = conversations::from_events(evs);
+    if sess.is_empty() {
+        return contexte(evs, question, today, k_lignes);
+    }
+    let mut lignes: Vec<Ligne> = Vec::new();
+    for s in &sess {
+        for (i, t) in s.tours.iter().enumerate() {
+            lignes.push(Ligne {
+                date: s.date.clone(),
+                sujet: s.titre.clone(),
+                texte: t.texte.clone(),
+                repere: format!("{}#{}", s.id, i),
+                genre: "tour",
+            });
+        }
+    }
+    let picks = bm25(&lignes, question, k_lignes);
+    let mut compte: HashMap<String, usize> = HashMap::new();
+    for &i in &picks {
+        let sid = lignes[i].repere.split('#').next().unwrap_or("").to_string();
+        *compte.entry(sid).or_insert(0) += 1;
+    }
+    let mut top: Vec<&conversations::Session> =
+        sess.iter().filter(|s| compte.contains_key(&s.id)).collect();
+    top.sort_by(|a, b| compte.get(&b.id).cmp(&compte.get(&a.id)));
+    top.truncate(k_sessions);
+    top.sort_by(|a, b| a.date.cmp(&b.date));
+
+    let mut out = format!("CONTEXTE LARGE — « {question} » · aujourd'hui {today}\n");
+    out.push_str(&format!(
+        "{} session(s) retenue(s) sur {} — de la plus ancienne à la plus récente.\n\n",
+        top.len(),
+        sess.len()
+    ));
+    for s in &top {
+        out.push_str(&format!(
+            "### SESSION {} (j{}) [{}] {}\n{}\n\n",
+            s.date,
+            jour_absolu(&s.date),
+            s.id,
+            s.titre,
+            conversations::texte(s)
+        ));
+    }
+    out.push_str("### LIGNES RETENUES (de la plus ancienne à la plus récente)\n");
+    let mut idx: Vec<usize> = picks.clone();
+    idx.sort_by(|a, b| lignes[*a].date.cmp(&lignes[*b].date));
+    for i in idx {
+        let l = &lignes[i];
+        out.push_str(&format!(
+            "- [{}] (J-{}, j{}) {}\n",
+            l.date,
+            age_days(&l.date, today).unwrap_or(0),
+            jour_absolu(&l.date),
+            l.texte.replace('\n', " ")
+        ));
+    }
+    out.push_str(&format!("TOTAL: {}\n", picks.len()));
+    let _ = &out;
+
     out.push_str(
         "\nPROTOCOLE — DEUX PASSES\n1) Écris le TABLEAU DE PREUVES : une ligne par mention — date | citation | valeur | statut.\n2) Réponds du tableau : compte les lignes, la date la plus récente gagne, écart = j2 − j1.\n",
     );
@@ -174,5 +252,22 @@ mod tests {
         let p = bm25(&t, "quand ai-je arrosé les tomates ?", 5);
         assert!(!p.is_empty());
         assert_eq!(t[p[0]].repere, "F-AAA");
+    }
+
+    #[test]
+    fn le_contexte_large_rend_les_sessions_et_leurs_lignes() {
+        let d = tmp("large");
+        let j = Journal::in_home(&d);
+        let tours = vec![
+            crate::conversations::Tour { role: "user".into(), texte: "J'ai acheté un sansevieria.".into() },
+            crate::conversations::Tour { role: "assistant".into(), texte: "Arrosez-le toutes les deux semaines.".into() },
+        ];
+        crate::conversations::ajouter(&j, "2023-05-20", "s1", "jardin", &tours, "s:test").unwrap();
+        let evs = j.read_all().unwrap();
+        let c = contexte_large(&evs, "quelles plantes ai-je acheté ?", "2023-05-30", 12, 80);
+        assert!(c.contains("### SESSION 2023-05-20"));
+        assert!(c.contains("arrosez-le") || c.contains("Arrosez-le"));
+        assert!(c.contains("TOTAL:"));
+        assert!(c.contains("PROTOCOLE — DEUX PASSES"));
     }
 }

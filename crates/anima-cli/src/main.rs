@@ -1353,6 +1353,7 @@ fn mcp_tool_defs(allow_write: bool) -> Value {
         json!({"name": "anima_search", "description": "Lexical (BM25) search over the facts.", "inputSchema": {"type": "object", "properties": {"query": {"type": "string"}, "limit": {"type": "number"}}, "required": ["query"]}}),
         json!({"name": "anima_why", "description": "Why ANIMA believes this: quote, date, source, proof level, supersession chain, journal events. Takes a ref (F-...) or a question.", "inputSchema": {"type": "object", "properties": {"ref": {"type": "string"}}, "required": ["ref"]}}),
         json!({"name": "anima_contexte", "description": "The dated reading context for a question: the relevant facts and occurrences sorted from oldest to newest, with day ages and ordinals, a TOTAL line, then the two-pass reading protocol.", "inputSchema": {"type": "object", "properties": {"question": {"type": "string"}, "k": {"type": "number"}}, "required": ["question"]}}),
+        json!({"name": "anima_ingestion", "description": "The ingestion instruction: how to turn a dated session into occurrences (JSON lines), to write with anima_occurrence.", "inputSchema": {"type": "object", "properties": {}}}),
     ];
     if allow_write {
         tools.push(json!({"name": "anima_occurrence", "description": "Record one dated occurrence in the registry (write): date (YYYY-MM-DD), topic, what happened, status fait|plan, exact quote, source.", "inputSchema": {"type": "object", "properties": {"date": {"type": "string"}, "sujet": {"type": "string"}, "quoi": {"type": "string"}, "statut": {"type": "string"}, "citation": {"type": "string"}, "source": {"type": "string"}}, "required": ["date", "sujet", "quoi"]}}));
@@ -1394,11 +1395,17 @@ fn mcp_call(h: &std::path::Path, vault: Option<&str>, allow_write: bool, name: &
             if q.trim().is_empty() {
                 return ("question is required".to_string(), true);
             }
-            let k = a.get("k").and_then(|v| v.as_u64()).unwrap_or(60) as usize;
             let j = Journal::in_home(h);
             let evs = j.read_all().unwrap_or_default();
+            if a.get("large").and_then(|v| v.as_bool()).unwrap_or(false) {
+                let ks = a.get("sessions").and_then(|v| v.as_u64()).unwrap_or(12) as usize;
+                let kl = a.get("k").and_then(|v| v.as_u64()).unwrap_or(80) as usize;
+                return (anima_core::lecture::contexte_large(&evs, &q, &anima_core::facts::today(), ks, kl), false);
+            }
+            let k = a.get("k").and_then(|v| v.as_u64()).unwrap_or(60) as usize;
             (anima_core::lecture::contexte(&evs, &q, &anima_core::facts::today(), k), false)
         }
+        "anima_ingestion" => (anima_core::ingestion::guide().to_string(), false),
         "anima_fact" if allow_write => {
             let sujet = s("sujet").unwrap_or_default();
             let texte = s("texte").unwrap_or_default();
@@ -1951,7 +1958,67 @@ fn contexte_cmd(args: &[String]) {
     let j = Journal::in_home(&h);
     let evs = j.read_all().unwrap_or_default();
     let k: usize = flag(&args[1..], "--k").and_then(|s| s.parse().ok()).unwrap_or(60);
+    if has_flag(args, "--large") {
+        let ks: usize = flag(&args[1..], "--sessions").and_then(|s| s.parse().ok()).unwrap_or(12);
+        let kl: usize = flag(&args[1..], "--k").and_then(|s| s.parse().ok()).unwrap_or(80);
+        println!("{}", anima_core::lecture::contexte_large(&evs, &question, &anima_core::facts::today(), ks, kl));
+        return;
+    }
     println!("{}", anima_core::lecture::contexte(&evs, &question, &anima_core::facts::today(), k));
+}
+
+fn conv_session_cmd(args: &[String]) {
+    let h = home::anima_home();
+    let j = Journal::in_home(&h);
+    if args.first().map(String::as_str) == Some("import") {
+        let pos = positionals(&args[1..], &["--source"]);
+        let path = match pos.first() {
+            Some(p) => p.clone(),
+            None => {
+                eprintln!("usage : anima session import <fichier.jsonl> [--source s:…]");
+                std::process::exit(2);
+            }
+        };
+        let text = match std::fs::read_to_string(&path) {
+            Ok(t) => t,
+            Err(e) => {
+                eprintln!("anima session import : {e}");
+                std::process::exit(1);
+            }
+        };
+        let source = flag(args, "--source").unwrap_or_default();
+        let (mut ok, mut bad) = (0u32, 0u32);
+        for line in text.lines() {
+            let line = line.trim();
+            if line.is_empty() {
+                continue;
+            }
+            let v: serde_json::Value = match serde_json::from_str(line) {
+                Ok(v) => v,
+                Err(_) => {
+                    bad += 1;
+                    continue;
+                }
+            };
+            let id = v["id"].as_str().unwrap_or("");
+            let date = v["date"].as_str().unwrap_or("");
+            let titre = v["titre"].as_str().unwrap_or("");
+            let tours: Vec<anima_core::conversations::Tour> =
+                serde_json::from_value(v["tours"].clone()).unwrap_or_default();
+            match anima_core::conversations::ajouter(&j, date, id, titre, &tours, &source) {
+                Ok(_) => ok += 1,
+                Err(_) => bad += 1,
+            }
+        }
+        println!("session import : {ok} session(s) ajoutée(s), {bad} rejetée(s)");
+        return;
+    }
+    let evs = j.read_all().unwrap_or_default();
+    let sess = anima_core::conversations::from_events(&evs);
+    println!("sessions : {}", sess.len());
+    for s in &sess {
+        println!("  {} · {} · {} tour(s) · {}", s.date, s.id, s.tours.len(), s.titre);
+    }
 }
 
 fn main() {
@@ -1985,7 +2052,7 @@ fn main() {
         Some("brief") => brief_cmd(&args[1..]),
         Some("sujets") => sujets_cmd(&args[1..]),
         Some("faits") => faits_cmd(&args[1..]),
-        Some("session") => session_cmd(&args[1..]),
+        Some("session") => conv_session_cmd(&args[1..]),
         Some("capturer") => capturer_cmd(&args[1..]),
         Some("plugin") => plugin_cmd(&args[1..]),
         Some("sessions") => sessions_cmd(&args[1..]),
@@ -2003,6 +2070,8 @@ fn main() {
         Some("sante") => sante_cmd(&args[1..]),
         Some("registre") => registre_cmd(&args[1..]),
         Some("contexte") => contexte_cmd(&args[1..]),
+        Some("session") => conv_session_cmd(&args[1..]),
+        Some("ingestion") => println!("{}", anima_core::ingestion::guide()),
         Some(cmd) => {
             eprintln!("anima : commande inconnue « {cmd} » (voir anima --help)");
             std::process::exit(2);

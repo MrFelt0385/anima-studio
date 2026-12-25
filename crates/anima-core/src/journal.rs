@@ -18,7 +18,7 @@ use crate::RefKind;
 pub const KINDS: &[&str] = &[
     "sujet_cree", "sujet_maj", "fait_cree", "fait_supplante", "fait_ecarte", "fait_dormant",
     "decision", "correction", "echec", "observation_session", "validation", "alias", "archivage",
-    "preuve_apportee", "efface", "fait_contrat", "occurrence_cree",
+    "preuve_apportee", "efface", "fait_contrat", "occurrence_cree", "session_cree",
 ];
 
 pub fn is_known_kind(k: &str) -> bool {
