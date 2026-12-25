@@ -131,7 +131,10 @@ crates/anima-bench/  reproducible stage-0 bench: LongMemEval_S BM25 in Rust (no 
 apps/studio/         Tauri 2 desktop app (read-only + manual writes: fact, proof, reject, sleep)
 python/              shim (mem API → anima CLI) — being retired
 docs/                VISION, RESEARCH, PARITE_PLUGIN, PLAN_V1 (all English)
-scripts/             verif_post_update.py — 14 post-upgrade checks (plugin, binary,
+scripts/             install.sh — one-command installer from the latest release;
+                     dogfood.sh — a full session against a throw-away home;
+                     mcp_smoke.py — a plain MCP client (initialize, tools/list, tools/call);
+                     verif_post_update.py — 14 post-upgrade checks (plugin, binary,
                      journal, wake and hooks through hermes_sdk.testing.TestHost, logs);
                      github_traffic.py — weekly GitHub visibility counters (views, clones,
                      stars, forks, watchers) kept in a local JSONL history
@@ -208,6 +211,12 @@ dropped), files them under a topic made from the conversation title (slug; overr
 and submits each one to the arbiter with `source = s:<format>:<conversation id>` — so duplicates are
 ignored and nothing appears without provenance. Tool results, sidechains and assistant turns are skipped.
 The run prints: conversations, human messages, assertions, created / already present / refused.
+
+## Dogfood
+
+`sh scripts/dogfood.sh` plays a complete session against a throw-away home (removed at exit):
+write a fact, supersede it, rebuild the index, search, `why`, `dossier`, `wake`, `export`,
+then the MCP server through `scripts/mcp_smoke.py` (9/9 checks). Real output: `docs/DOGFOOD.md`.
 
 ## What is in the repo right now
 

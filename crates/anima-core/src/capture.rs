@@ -180,6 +180,20 @@ pub fn extract_assertions(text: &str, max_n: usize) -> Vec<Assertion> {
     let ai = rx(r"(?i)\b(?:j['’]ai|j['’]habite|je\s+vis)\s+([^,.;:!?]{2,70})");
     let ai_bad = rx(r"(?i)^(?:une?\s+question|besoin|envie|fini|vu|test[ée]|compris|fait|dit|demand[ée]|remarqu[ée]|not[ée]|trouv[ée]|essay[ée]|commenc[ée]|termin[ée]|relanc[ée]|cr[ée]{2}|modifi[ée]|supprim[ée]|lu|re[çc]u|envoy[ée]|[ée]crit|corrig[ée]|v[ée]rifi[ée]|constat[ée]|pens[ée]|cru|su|pu|voulu|d[ûu])\b");
 
+    // --- English patterns — same grid: memo (3) > pref (2) > poss / suis / ai (1) ---
+    let interro_start_en = rx(r"(?i)^(?:what|when|where|who|whom|which|why|how|do|does|did|can|could|would|should|will|is|are|am|was|were|have|has|had|may|might|shall)\b");
+    let interro_any_en = rx(r"(?i)\b(?:what|how|why|where|which|who|whom|can\s+you|could\s+you|would\s+you|do\s+you|did\s+you|are\s+you|is\s+it|is\s+there|does\s+it|isn['’]t\s+it)\b");
+    let drop_en = rx(r"(?i)\b(?:i\s+think(?:\s+that)?|i\s+believe|i\s+guess|i\s+suppose|maybe|perhaps|i\s+would\s+like|i['’]d\s+like|i\s+want\s+you\s+to|i\s+need\s+you\s+to|please)\b");
+    let req_en = rx(r"(?i)\b(?:can\s+you|could\s+you|would\s+you|will\s+you)\b");
+    let memo_en = rx(r"(?i)\b(?:remember|note|keep in mind|don['’]t forget|bear in mind)\s+(?:that\s+)?(.+)$");
+    let pref_en = rx(r"(?i)\b(?:i\s+(?:prefer|like|love|hate|dislike|usually|always|never|live|work|study|come\s+from|am\s+from|was\s+born|use|speak|drive|own|keep|eat)|i['’]m\s+(?:from|based)|i['’]d\s+rather|i\s+would\s+rather|my\s+name\s+is|i['’]m\s+called|i\s+go\s+by|i\s+don['’]t\s+(?:like|use|want|eat)|i\s+do\s+not\s+(?:like|use|want|eat))\b");
+    let pref_fort_en = rx(r"(?i)\bi\s+(?:strongly|really|always|never|definitely)\s+(?:prefer|like|want|use|choose)\b");
+    let poss_en = rx(r"(?i)\bmy\s+([^,.;:!?]{2,50}?)\s+(?:is|are|was|were|costs?|weighs?|will\s+be|has\s+been|stays?|remains?)\b");
+    let suis_en = rx(r"(?i)\bi(?:\s+am|['’]m)\s+([^,.;:!?]{2,70})");
+    let suis_bad_en = rx(r"(?i)^(?:fine|ok(?:ay)?|ready|sorry|here|done|sure|good|back|working|trying|going|not\s+sure|confused|lost|tired|busy|available|away|online|offline|afraid|glad|happy|excited|curious|interested\s+in\s+(?:that|this|it))\b");
+    let ai_en = rx(r"(?i)\b(?:i\s+have|i['’]ve\s+got|i\s+own|i\s+keep)\s+([^,.;:!?]{2,70})");
+    let ai_bad_en = rx(r"(?i)^(?:been|done|made|seen|read|heard|used|tested|tried|found|finished|completed|noticed|checked|created|fixed|added|removed|written|received|sent|built|run|asked|said|told|thought|felt|got\s+(?:it|that|this)|a\s+question|a\s+problem)\b");
+
     let mut out: Vec<Assertion> = Vec::new();
     let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
     for raw in phrases(text) {
@@ -189,7 +203,7 @@ pub fn extract_assertions(text: &str, max_n: usize) -> Vec<Assertion> {
             continue;
         }
         let low = s.to_lowercase();
-        if s.contains('?') || interro_start.is_match(&s) || interro_any.is_match(&s) {
+        if s.contains('?') || interro_start.is_match(&s) || interro_any.is_match(&s) || interro_start_en.is_match(&s) || interro_any_en.is_match(&s) {
             continue;
         }
         if ticker_nu.is_match(&s) && !isin.is_match(&s) {
@@ -201,7 +215,7 @@ pub fn extract_assertions(text: &str, max_n: usize) -> Vec<Assertion> {
         if pref_que.is_match(&low) || reproche.is_match(&low) {
             continue;
         }
-        if drop.is_match(&s) || req.is_match(&s) {
+        if drop.is_match(&s) || req.is_match(&s) || drop_en.is_match(&s) || req_en.is_match(&s) {
             continue;
         }
         let mut genre = String::new();
@@ -211,7 +225,11 @@ pub fn extract_assertions(text: &str, max_n: usize) -> Vec<Assertion> {
             fait = majuscule(c.get(1).map(|m| m.as_str()).unwrap_or("").trim().trim_matches(|ch: char| ch == '.' || ch == ' ' || ch == ';' || ch == ':' || ch == '«' || ch == '»' || ch == '"'));
             genre = "memo".into();
             prio = 3;
-        } else if pref.is_match(&s) || pref_fort.is_match(&s) {
+        } else if let Some(c) = memo_en.captures(&s) {
+            fait = majuscule(c.get(1).map(|m| m.as_str()).unwrap_or("").trim().trim_matches(|ch: char| ch == '.' || ch == ' ' || ch == ';' || ch == ':' || ch == '"'));
+            genre = "memo".into();
+            prio = 3;
+        } else if pref.is_match(&s) || pref_fort.is_match(&s) || pref_en.is_match(&s) || pref_fort_en.is_match(&s) {
             fait = s.clone();
             genre = "pref".into();
             prio = 2;
@@ -223,6 +241,10 @@ pub fn extract_assertions(text: &str, max_n: usize) -> Vec<Assertion> {
             fait = s.clone();
             genre = "poss".into();
             prio = 1;
+        } else if poss_en.is_match(&s) {
+            fait = s.clone();
+            genre = "poss".into();
+            prio = 1;
         } else if let Some(c) = suis.captures(&s) {
             let g = c.get(1).map(|m| m.as_str()).unwrap_or("").trim();
             if suis_bad.is_match(g) {
@@ -231,9 +253,25 @@ pub fn extract_assertions(text: &str, max_n: usize) -> Vec<Assertion> {
             fait = s.clone();
             genre = "suis".into();
             prio = 1;
+        } else if let Some(c) = suis_en.captures(&s) {
+            let g = c.get(1).map(|m| m.as_str()).unwrap_or("").trim();
+            if suis_bad_en.is_match(g) {
+                continue;
+            }
+            fait = s.clone();
+            genre = "suis".into();
+            prio = 1;
         } else if let Some(c) = ai.captures(&s) {
             let g = c.get(1).map(|m| m.as_str()).unwrap_or("").trim();
             if ai_bad.is_match(g) {
+                continue;
+            }
+            fait = s.clone();
+            genre = "ai".into();
+            prio = 1;
+        } else if let Some(c) = ai_en.captures(&s) {
+            let g = c.get(1).map(|m| m.as_str()).unwrap_or("").trim();
+            if ai_bad_en.is_match(g) {
                 continue;
             }
             fait = s.clone();
@@ -299,6 +337,40 @@ mod tests {
         assert!(extract_assertions(t, 2).is_empty());
         let t2 = "J'ai acheté des actions ASTS (US00217D1000).";
         assert_eq!(extract_assertions(t2, 2).len(), 1);
+    }
+
+
+    #[test]
+    fn english_assertions_extracted() {
+        let t = "I live in Bordeaux since 2019. I prefer trains over planes for work trips. My laptop is a Framework 13. Remember that the demo is on Friday.";
+        let a = extract_assertions(t, 6);
+        let genres: Vec<&str> = a.iter().map(|x| x.genre.as_str()).collect();
+        assert!(a.iter().any(|x| x.genre == "memo" && x.texte.contains("demo is on Friday")), "{:?}", a);
+        assert!(a.iter().any(|x| x.genre == "pref" && x.texte.contains("I live in Bordeaux")), "{:?}", a);
+        assert!(a.iter().any(|x| x.genre == "pref" && x.texte.contains("I prefer trains")), "{:?}", a);
+        assert!(a.iter().any(|x| x.genre == "poss" && x.texte.contains("laptop")), "{:?}", a);
+        assert!(!genres.is_empty());
+    }
+
+    #[test]
+    fn english_more_patterns() {
+        let t = "I don't like coffee after 3pm. I use Neovim every day. I'd rather work from home on Fridays. I'm based in Lyon. I own a Brompton bike.";
+        let a = extract_assertions(t, 8);
+        let tx: Vec<&str> = a.iter().map(|x| x.texte.as_str()).collect();
+        assert!(tx.iter().any(|s| s.contains("coffee after 3pm")), "{:?}", tx);
+        assert!(tx.iter().any(|s| s.contains("Neovim")), "{:?}", tx);
+        assert!(tx.iter().any(|s| s.contains("work from home")), "{:?}", tx);
+        assert!(tx.iter().any(|s| s.contains("Lyon")), "{:?}", tx);
+        assert!(tx.iter().any(|s| s.contains("Brompton")), "{:?}", tx);
+    }
+
+    #[test]
+    fn english_questions_requests_and_fillers_ignored() {
+        assert!(extract_assertions("Can you check the server port please?", 2).is_empty());
+        assert!(extract_assertions("What is the port of the cockpit server?", 2).is_empty());
+        assert!(extract_assertions("I think that maybe the port is 3001.", 2).is_empty());
+        assert!(extract_assertions("I'm fine and I'm ready to go.", 2).is_empty());
+        assert!(extract_assertions("I have tested the build and I have finished it.", 2).is_empty());
     }
 
     #[test]
