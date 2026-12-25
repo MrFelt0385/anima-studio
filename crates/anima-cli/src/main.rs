@@ -37,7 +37,8 @@ fn usage() {
     println!("  anima session note <etat.json> <dossier Sessions> [--vault <vault>]");
     println!("  anima capturer \"<texte>\" [--vault <vault>]");
     println!("  anima projeter <dossier>   (Markdown : Faits/, Sujets/, MOC — n'écrit que dans ce dossier)");
-    println!("  anima ref <REF>");
+    println!("  anima ref <REF> · why <REF|question> — pourquoi ANIMA croit ça (preuve, date, chaîne)");
+    println!("  anima mcp [--vault <vault>] [--allow-write] — serveur MCP (Model Context Protocol) sur stdio");
     println!("  anima --version");
 }
 
@@ -414,7 +415,6 @@ fn dossier_cmd(args: &[String]) {
     let (_, st) = etat(&h);
     let filtre = args.iter().find(|a| !a.starts_with("--")).map(|s| s.as_str());
     let out_json = args.iter().any(|a| a == "--json");
-    let today = anima_core::facts::today();
     let mut sujets: Vec<String> = st.facts.iter().filter(|f| f.statut == Statut::Vive).map(|f| f.sujet.clone()).collect();
     sujets.sort();
     sujets.dedup();
@@ -445,23 +445,7 @@ fn dossier_cmd(args: &[String]) {
         println!("{}", serde_json::to_string(&v).unwrap_or_else(|_| "[]".into()));
         return;
     }
-    for (s, fs) in &bloc {
-        println!("## {} — {} fait(s) vivant(s)", s, fs.len());
-        for f in fs {
-            let ty = if f.r#type.as_str() == "fait" { String::new() } else { format!(" ({})", f.r#type.as_str()) };
-            println!("- [{}, {} {}]{} {} [{}]", f.valide_du, anima_core::wake::jour_j(&today, &f.valide_du), jour_n_cli(&f.valide_du), ty, f.texte.replace('\n', " "), f.id);
-            if !f.remplace.is_empty() {
-                match st.facts.iter().find(|x| x.id == f.remplace) {
-                    Some(o) => println!("   ⟵ remplace [{} {}] {} [{}]", o.valide_du, jour_n_cli(&o.valide_du), o.texte.replace('\n', " "), o.id),
-                    None => println!("   ⟵ remplace [{}]", f.remplace),
-                }
-            }
-            if !f.contestations.is_empty() {
-                println!("   ⚠ contesté ({} contestation(s))", f.contestations.len());
-            }
-        }
-        println!();
-    }
+    print!("{}", dossier_texte(&st, filtre));
 }
 
 fn wake_cmd(args: &[String]) {
@@ -1154,6 +1138,279 @@ fn ref_cmd(args: &[String]) {
     }
 }
 
+
+/// The proofs dossier as plain text (shared by `anima dossier` and the MCP server).
+fn dossier_texte(st: &Facts, filtre: Option<&str>) -> String {
+    use anima_core::facts::Statut;
+    let today = anima_core::facts::today();
+    let mut sujets: Vec<String> = st.facts.iter().filter(|f| f.statut == Statut::Vive).map(|f| f.sujet.clone()).collect();
+    sujets.sort();
+    sujets.dedup();
+    let mut out = String::new();
+    for s in sujets.iter().filter(|s| filtre.map(|f| f == s.as_str()).unwrap_or(true)) {
+        let mut fs: Vec<_> = st.facts.iter().filter(|f| &f.sujet == s && f.statut == Statut::Vive).collect();
+        fs.sort_by(|a, b| (b.valide_du.as_str(), b.id.as_str()).cmp(&(a.valide_du.as_str(), a.id.as_str())));
+        out.push_str(&format!("## {} — {} fait(s) vivant(s)\n", s, fs.len()));
+        for f in fs {
+            let ty = if f.r#type.as_str() == "fait" { String::new() } else { format!(" ({})", f.r#type.as_str()) };
+            out.push_str(&format!(
+                "- [{}, {} {}]{} {} [{}]\n",
+                f.valide_du, anima_core::wake::jour_j(&today, &f.valide_du), jour_n_cli(&f.valide_du), ty,
+                f.texte.replace('\n', " "), f.id
+            ));
+            if !f.remplace.is_empty() {
+                match st.facts.iter().find(|x| x.id == f.remplace) {
+                    Some(o) => out.push_str(&format!("   ⟵ remplace [{} {}] {} [{}]\n", o.valide_du, jour_n_cli(&o.valide_du), o.texte.replace('\n', " "), o.id)),
+                    None => out.push_str(&format!("   ⟵ remplace [{}]\n", f.remplace)),
+                }
+            }
+            if !f.contestations.is_empty() {
+                out.push_str(&format!("   ⚠ contesté ({} contestation(s))\n", f.contestations.len()));
+            }
+        }
+        out.push('\n');
+    }
+    out
+}
+
+fn search_texte(h: &std::path::Path, q: &str, k: usize) -> Result<String, String> {
+    match index::search(h, q, k) {
+        Ok(rows) => {
+            let mut out = String::new();
+            for (id, sujet, preuve, texte) in rows {
+                out.push_str(&format!("- {id} [{preuve}] {sujet} — {}\n", texte.chars().take(160).collect::<String>()));
+            }
+            if out.is_empty() { out.push_str("(aucun résultat)\n"); }
+            Ok(out)
+        }
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+fn wake_texte(h: &std::path::Path, vault: Option<&str>, budget: Option<usize>, today: Option<&str>) -> String {
+    let (_, st) = etat(h);
+    let today = today.map(|s| s.to_string()).unwrap_or_else(anima_core::facts::today);
+    let sujets = vault
+        .map(|v| anima_core::sujets::charger_sujets(&std::path::Path::new(v).join("2-Chantiers")))
+        .unwrap_or_default();
+    let identite = std::fs::read_to_string(h.join("identity.md")).ok();
+    let b = budget.unwrap_or_else(|| anima_core::wake::budget_de(anima_core::wake::Palier::S));
+    anima_core::wake::build_sujets(&st, &sujets, &today, b, identite.as_deref()).text
+}
+
+/// « Pourquoi ANIMA croit ça ? » — the proof record of a fact (or any ref, or a question).
+fn why_texte(h: &std::path::Path, target: &str) -> Result<String, String> {
+    let (_, st) = etat(h);
+    let j = Journal::in_home(h);
+    let evs = j.read_all().map_err(|e| e.to_string())?;
+    let mut id = target.trim().to_string();
+    if !anima_core::refs::is_valid_ref(&id) {
+        let hit = match index::search(h, &id, 1) {
+            Ok(rows) => rows.first().map(|r| r.0.clone()),
+            Err(_) => None,
+        };
+        id = match hit {
+            Some(x) => x,
+            None => {
+                let low = id.to_lowercase();
+                match st.facts.iter().find(|f| f.texte.to_lowercase().contains(&low) || f.sujet.to_lowercase().contains(&low)) {
+                    Some(f) => f.id.clone(),
+                    None => return Err(format!("aucun fait ne correspond à « {target} »")),
+                }
+            }
+        };
+    }
+    let f = match st.facts.iter().find(|f| f.id == id) {
+        Some(f) => f,
+        None => {
+            return match fiche(&evs, &id) {
+                Some(t) => Ok(t),
+                None => Err(format!("référence inconnue : {id}")),
+            };
+        }
+    };
+    let mut out = String::new();
+    out.push_str(&format!("{} — « {} »\n", f.id, f.texte.replace('\n', " ")));
+    out.push_str(&format!(
+        "sujet : {} · type : {} · statut : {} · preuve : {}\n",
+        f.sujet, f.r#type.as_str(), f.statut.as_str(), f.preuve.libelle()
+    ));
+    out.push_str(&format!(
+        "valide du {} [{}] · valide jusqu'au {}\n",
+        f.valide_du,
+        jour_n_cli(&f.valide_du),
+        if f.valide_jusqu_a.is_empty() { "—" } else { f.valide_jusqu_a.as_str() }
+    ));
+    out.push_str(&format!(
+        "acteur : {} · source : {}\n",
+        if f.acteur.is_empty() { "—" } else { f.acteur.as_str() },
+        if f.source.is_empty() { "—" } else { f.source.as_str() }
+    ));
+    if !f.origines.is_empty() { out.push_str(&format!("origines : {}\n", f.origines.join(", "))); }
+    if !f.tags.is_empty() { out.push_str(&format!("tags : {}\n", f.tags.join(", "))); }
+    // chain: what this fact replaced, oldest first
+    let mut chain: Vec<&anima_core::facts::Fact> = Vec::new();
+    let mut cur = f;
+    for _ in 0..30 {
+        if cur.remplace.is_empty() { break; }
+        match st.facts.iter().find(|x| x.id == cur.remplace) {
+            Some(o) => { chain.push(o); cur = o; }
+            None => break,
+        }
+    }
+    if !chain.is_empty() {
+        out.push_str("chaîne (ancien → nouveau) :\n");
+        for o in chain.iter().rev() {
+            out.push_str(&format!("  {} [{} {}] « {} »\n", o.id, o.valide_du, jour_n_cli(&o.valide_du), o.texte.replace('\n', " ")));
+        }
+        out.push_str(&format!("  {} [{} {}] « {} »  ← courant\n", f.id, f.valide_du, jour_n_cli(&f.valide_du), f.texte.replace('\n', " ")));
+    }
+    if !f.remplace_par.is_empty() { out.push_str(&format!("supplanté par : {}\n", f.remplace_par)); }
+    if !f.contestations.is_empty() {
+        out.push_str(&format!("contestations ({}) :\n", f.contestations.len()));
+        for c in &f.contestations {
+            out.push_str(&format!("  - {} {} : {}\n", c.date, c.par, c.texte));
+        }
+    }
+    let linked: Vec<_> = evs.iter().filter(|e| e.ref_ == f.id || e.objet.as_deref() == Some(f.id.as_str())).collect();
+    out.push_str(&format!("journal : {} événement(s) lié(s)\n", linked.len()));
+    for e in linked.iter().take(12) {
+        out.push_str(&format!("  - {} {} {} [{}]\n", e.ref_, e.kind, e.ts, e.acteur));
+    }
+    Ok(out)
+}
+
+fn why_cmd(args: &[String]) {
+    let target = match args.iter().find(|a| !a.starts_with("--")) {
+        Some(t) => t.clone(),
+        None => {
+            eprintln!("anima why : référence ou question attendue");
+            std::process::exit(2);
+        }
+    };
+    let h = home::anima_home();
+    match why_texte(&h, &target) {
+        Ok(t) => print!("{t}"),
+        Err(e) => {
+            eprintln!("anima why : {e}");
+            std::process::exit(1);
+        }
+    }
+}
+
+fn mcp_tool_defs(allow_write: bool) -> Value {
+    let mut tools = vec![
+        json!({"name": "anima_wake", "description": "The ANIMA wake packet: the living memory by topic (goal, next step, facts, deadlines). Read it at the start of a session.", "inputSchema": {"type": "object", "properties": {"budget": {"type": "number", "description": "Token budget (default 450)"}}}}),
+        json!({"name": "anima_dossier", "description": "The proof dossier of living facts per topic: dates, chain old -> new, contests.", "inputSchema": {"type": "object", "properties": {"sujet": {"type": "string", "description": "Only this topic (optional)"}}}}),
+        json!({"name": "anima_search", "description": "Lexical (BM25) search over the facts.", "inputSchema": {"type": "object", "properties": {"query": {"type": "string"}, "limit": {"type": "number"}}, "required": ["query"]}}),
+        json!({"name": "anima_why", "description": "Why ANIMA believes this: quote, date, source, proof level, supersession chain, journal events. Takes a ref (F-...) or a question.", "inputSchema": {"type": "object", "properties": {"ref": {"type": "string"}}, "required": ["ref"]}}),
+    ];
+    if allow_write {
+        tools.push(json!({"name": "anima_fact", "description": "Add a fact to the journal (write). Refused if the same claim already exists.", "inputSchema": {"type": "object", "properties": {"sujet": {"type": "string"}, "texte": {"type": "string"}, "preuve": {"type": "string", "enum": ["etabli", "demontre", "rapporte", "conteste"]}, "type": {"type": "string"}, "remplace": {"type": "string"}, "source": {"type": "string"}}, "required": ["sujet", "texte"]}}));
+    }
+    json!(tools)
+}
+
+fn mcp_call(h: &std::path::Path, vault: Option<&str>, allow_write: bool, name: &str, a: &Value) -> (String, bool) {
+    let s = |k: &str| a.get(k).and_then(|v| v.as_str()).map(|x| x.to_string());
+    match name {
+        "anima_wake" => {
+            let budget = a.get("budget").and_then(|v| v.as_u64()).map(|x| x as usize);
+            (wake_texte(h, vault, budget, s("today").as_deref()), false)
+        }
+        "anima_dossier" => {
+            let (_, st) = etat(h);
+            let f = s("sujet");
+            let t = dossier_texte(&st, f.as_deref());
+            (if t.trim().is_empty() { "(aucun fait vivant)".to_string() } else { t }, false)
+        }
+        "anima_search" => {
+            let q = s("query").unwrap_or_default();
+            let k = a.get("limit").and_then(|v| v.as_u64()).unwrap_or(10) as usize;
+            match search_texte(h, &q, k) {
+                Ok(t) => (t, false),
+                Err(e) => (format!("error: {e}"), true),
+            }
+        }
+        "anima_why" => {
+            let r = s("ref").unwrap_or_default();
+            match why_texte(h, &r) {
+                Ok(t) => (t, false),
+                Err(e) => (format!("error: {e}"), true),
+            }
+        }
+        "anima_fact" if allow_write => {
+            let sujet = s("sujet").unwrap_or_default();
+            let texte = s("texte").unwrap_or_default();
+            if sujet.is_empty() || texte.is_empty() {
+                return ("sujet and texte are required".to_string(), true);
+            }
+            let j = Journal::in_home(h);
+            let mut nf = NewFact::default();
+            nf.sujet = sujet;
+            nf.texte = texte;
+            nf.preuve = s("preuve").and_then(|x| Preuve::parse(&x)).unwrap_or(Preuve::Etabli);
+            nf.r#type = s("type").and_then(|x| TypeFait::parse(&x)).unwrap_or(TypeFait::Fait);
+            nf.valide_du = s("valide").unwrap_or_default();
+            nf.source = s("source").unwrap_or_default();
+            nf.remplace = s("remplace").unwrap_or_default();
+            nf.acteur = "A-2".to_string();
+            nf.vu = true;
+            match anima_core::arbitre::soumettre(&j, &nf) {
+                Ok(anima_core::arbitre::Issue::Cree(id)) => (format!("fact {id} created"), false),
+                Ok(anima_core::arbitre::Issue::DejaPresent(id)) => (format!("already present: {id}"), false),
+                Ok(anima_core::arbitre::Issue::Refuse(m)) => (format!("refused: {m}"), true),
+                Err(e) => (format!("error: {e}"), true),
+            }
+        }
+        _ => (format!("unknown tool: {name}"), true),
+    }
+}
+
+/// Minimal MCP server (Model Context Protocol) over stdio: newline-delimited JSON-RPC 2.0.
+/// Read-only by default; writes only with `--allow-write`.
+fn mcp_serve(args: &[String]) {
+    use std::io::{BufRead, Write};
+    let h = home::anima_home();
+    let vault = flag(args, "--vault").or_else(|| env::var("ANIMA_VAULT").ok());
+    let allow_write = has_flag(args, "--allow-write");
+    let stdin = std::io::stdin();
+    let mut stdout = std::io::stdout();
+    for line in stdin.lock().lines() {
+        let line = match line { Ok(l) => l, Err(_) => break };
+        let line = line.trim().to_string();
+        if line.is_empty() { continue; }
+        let msg: Value = match serde_json::from_str(&line) {
+            Ok(v) => v,
+            Err(e) => {
+                let _ = writeln!(stdout, "{}", json!({"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": format!("parse error: {e}")}}));
+                let _ = stdout.flush();
+                continue;
+            }
+        };
+        let method = msg.get("method").and_then(|m| m.as_str()).unwrap_or("").to_string();
+        let id = match msg.get("id") { Some(i) => i.clone(), None => continue };
+        let params = msg.get("params").cloned().unwrap_or(json!({}));
+        let reply = match method.as_str() {
+            "initialize" => {
+                let ver = params.get("protocolVersion").and_then(|v| v.as_str()).unwrap_or("2025-06-18").to_string();
+                json!({"jsonrpc": "2.0", "id": id, "result": {"protocolVersion": ver, "capabilities": {"tools": {}}, "serverInfo": {"name": "anima-studio", "version": anima_core::VERSION}}})
+            }
+            "ping" => json!({"jsonrpc": "2.0", "id": id, "result": {}}),
+            "tools/list" => json!({"jsonrpc": "2.0", "id": id, "result": {"tools": mcp_tool_defs(allow_write)}}),
+            "tools/call" => {
+                let name = params.get("name").and_then(|v| v.as_str()).unwrap_or("");
+                let a = params.get("arguments").cloned().unwrap_or(json!({}));
+                let (text, is_err) = mcp_call(&h, vault.as_deref(), allow_write, name, &a);
+                json!({"jsonrpc": "2.0", "id": id, "result": {"content": [{"type": "text", "text": text}], "isError": is_err}})
+            }
+            other => json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32601, "message": format!("method not found: {other}")}}),
+        };
+        let _ = writeln!(stdout, "{reply}");
+        let _ = stdout.flush();
+    }
+}
+
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     match args.first().map(String::as_str) {
@@ -1194,6 +1451,8 @@ fn main() {
         Some("export") => export_cmd(&args[1..]),
         Some("projeter") => projeter_cmd(&args[1..]),
         Some("ref") => ref_cmd(&args[1..]),
+        Some("why") => why_cmd(&args[1..]),
+        Some("mcp") => mcp_serve(&args[1..]),
         Some(cmd) => {
             eprintln!("anima : commande inconnue « {cmd} » (voir anima --help)");
             std::process::exit(2);

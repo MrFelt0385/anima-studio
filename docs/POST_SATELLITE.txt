@@ -1,0 +1,8 @@
+ANIMA Studio: a memory engine with no LLM in the core.
+
+81.4% on LongMemEval-S with a 13¢ reader. Hash-chained journal, facts with proofs, 1000-token wake.
+
+20 failed ideas published too — the full story ⬇️
+
+https://x.com/FrancoisBernabe/status/2136392731660337660
+#AIagents #Rust #LLM #Memory

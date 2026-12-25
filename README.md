@@ -153,6 +153,43 @@ The bench is deterministic and needs neither key nor model: it prints the stage-
 quoted above (`0.758/0.920/0.956/0.970/0.976` words; `0.832/0.932/0.962/0.972/0.986`
 with 4-grams) in a few seconds.
 
+
+## Use it from Claude Code / Cursor / Claude Desktop (MCP)
+
+`anima mcp` is a Model Context Protocol server over stdio (JSON-RPC 2.0). No port, no network, no key. Read-only by default.
+
+| tool | what it returns |
+|---|---|
+| `anima_wake` | the wake packet: the living memory by topic (goal, next step, facts, deadlines) |
+| `anima_dossier` | the proof dossier of living facts, with the old → new chain and contests |
+| `anima_search` | BM25 search over the facts |
+| `anima_why` | why ANIMA believes something: quote, date, source, proof level, supersession chain, journal events. Takes a ref (`F-…`) or a question |
+| `anima_fact` | **write** — only with `--allow-write`: add a fact to the journal |
+
+Claude Code:
+
+```bash
+claude mcp add anima -- anima mcp --vault ~/path/to/vault
+# writes (opt-in):
+claude mcp add anima -- anima mcp --vault ~/path/to/vault --allow-write
+```
+
+Claude Desktop or Cursor (`claude_desktop_config.json`, `.cursor/mcp.json`):
+
+```json
+{"mcpServers": {"anima": {"command": "anima", "args": ["mcp", "--vault", "/path/to/vault"]}}}
+```
+
+Tell the agent: "call `anima_wake` at the start of a session, `anima_dossier` when a topic comes back, `anima_why` before repeating a fact." `anima why <REF|question>` also works by hand.
+
+## Install
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/MrFelt0385/anima-studio/main/scripts/install.sh | sh
+```
+
+Downloads the latest release binary (`anima` + `anima-bench`) into `~/.local/bin`.
+
 ## What is in the repo right now
 
 - The **engine**, the **CLI**, the **Tauri app** and the **Rust bench** — all tests green
