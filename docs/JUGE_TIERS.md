@@ -12,12 +12,12 @@ This pass re-scores the same 500 answers with independent judges from other fami
 |---|---|
 | Reader-judge (deepseek-v4.1-flash-1214) | **407/500 = 81.4 %** |
 | Claude Sonnet 5.6 | **391/500 = 78.2 %** |
-| Gemini 4 Neon | **387/500 = 77.4 %** |
+| Gemini 4 Neon | **389/500 = 77.8 %** |
 | Strict consensus (all three say yes) | 375/500 = 75.0 % |
 
-Claude's first pass left 30 empty replies (the reasoning ate `max_tokens`); they were
-re-judged at 600 tokens and gave 391 instead of 379. The same repair is pending for
-Gemini (9 empty) and two DeepSeek variants — their numbers below are the first pass.
+Claude's first pass left 30 empty replies (the reasoning ate `max_tokens`); re-judging them
+at 600 tokens moved Claude to 391, and the same repair was applied to the other judges
+(only 1, 6 and 3 empty replies remain for v4-flash-0731, v4-pro and Gemini).
 
 By question type (Claude Sonnet 5.6, repaired):
 
@@ -77,17 +77,18 @@ Same 500 answers, same official prompt, other DeepSeek versions as judge:
 | deepseek-v4.1-flash-1214 (reader-judge) | 407/500 = 81.4 % | — |
 | deepseek-v4.1-flash-1017 | 410/500 = 82.0 % | 99.0 % |
 | deepseek-v4.1-flash | 406/500 = 81.2 % | 99.0 % |
-| deepseek-v4-flash-0731 | 373/500 = 74.6 % | 92.8 % |
-| deepseek-v4-pro | 378/500 = 75.6 % | — |
+| deepseek-v4-flash-0731 | 397/500 = 79.4 % | 92.8 % |
+| deepseek-v4-pro | 389/500 = 77.8 % | — |
 | deepseek-v3.2 | 380/500 = 76.0 % | — |
 | Claude Sonnet 5.6 | 391/500 = 78.2 % | 94.4 % |
-| Gemini 4 Neon | 387/500 = 77.4 % | 95.6 % |
+| Gemini 4 Neon | 389/500 = 77.8 % | 95.6 % |
 
-Two camps appear, and the line is the 4.1-flash family, not DeepSeek: the three 4.1-flash
-snapshots agree with the reader-judge on 99 % of items and land at 81–82 %; the older
-v4-flash-0731, v4-pro and v3.2 land at 75–76 %, exactly where Claude and Gemini are. So the
-81.4 % is not a DeepSeek advantage — it is a 4.1-flash judge leniency. Broad consensus
-across families is 75–78 %. Cost of the five extra judge runs: $0.38.
+After re-running the empty replies (reasoning had eaten max_tokens), the picture is a
+gradient, not two camps: the three 4.1-flash snapshots lead at 81–82 %, the older
+v4-flash-0731 at 79.4 %, then Claude 78.2 %, v4-pro 77.8 %, Gemini 77.8 %, v3.2 76.0 %. The
+reader-judge's 81.4 % sits at the top of the range — a 4.1-flash judge leniency of about
+2–4 points, not a DeepSeek advantage. A few empty replies remain (1, 6, 3). Cost of the five
+extra judge runs: $0.38.
 
 ## Where the remaining points are
 
