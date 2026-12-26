@@ -176,13 +176,25 @@ fn journal_verify() -> Value {
     }
 }
 
+/// La lecture datée du journal : ce que le cœur donne à l'agent pour une question.
+#[tauri::command]
+fn contexte_large(question: String) -> Value {
+    let j = Journal::in_home(&home::anima_home());
+    let evs = j.read_all().unwrap_or_default();
+    if question.trim().is_empty() {
+        return json!({ "ok": false, "message": "question vide" });
+    }
+    let ctx = anima_core::lecture::contexte_large(&evs, &question, &facts::today(), 20, 80);
+    json!({ "ok": true, "contexte": ctx })
+}
+
 fn main() {
     if std::env::args().any(|a| a == "--dump") {
         println!("{}", serde_json::to_string(&snapshot_value()).unwrap_or_default());
         return;
     }
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![snapshot, journal_verify, creer_fait, ecarter_fait, dormir_fait, ajouter_preuve, prefs, ecrire_prefs])
+        .invoke_handler(tauri::generate_handler![snapshot, journal_verify, creer_fait, ecarter_fait, dormir_fait, ajouter_preuve, prefs, ecrire_prefs, contexte_large])
         .run(tauri::generate_context!())
         .expect("erreur ANIMA Studio");
 }

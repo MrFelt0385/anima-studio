@@ -164,6 +164,7 @@ textarea.champ{resize:vertical;min-height:56px;font-family:inherit}
       <button data-v="acteurs"><i>05</i><span data-i18n="nav_acteurs">Acteurs</span></button>
       <button data-v="echeances"><i>06</i><span data-i18n="nav_echeances">Échéances</span></button>
       <button data-v="preferences"><i>07</i><span data-i18n="nav_pref">Préférences</span></button>
+      <button data-v="contexte"><i>08</i><span>Contexte</span></button>
     </nav>
     <div class="pied-rail">
       <div class="jstat"><span class="point" id="pt-j"></span><span id="msg-j">journal…</span></div>
@@ -313,6 +314,16 @@ textarea.champ{resize:vertical;min-height:56px;font-family:inherit}
         <h2 data-i18n="pref_about">À propos</h2>
         <table class="meta" id="pref-meta"></table>
       </div>
+    </section>
+    <!-- CONTEXTE -->
+    <section class="vue" id="v-contexte">
+      <h1>Contexte</h1>
+      <div class="sous">La lecture datée du journal pour une question — ce que le cœur donne à l'agent.</div>
+      <div class="barre">
+        <input class="champ" id="q-ctx" placeholder="Pose ta question…">
+        <button class="btn" id="ctx-go">Lire</button>
+      </div>
+      <pre class="paquet" id="ctx-out" style="max-height:70vh;overflow:auto"></pre>
     </section>
   </main>
 </div>
@@ -654,6 +665,16 @@ function rafraichir() {
 
 (function init() {
   appliquerStatique();
+  const cgo = $("#ctx-go");
+  if (cgo) cgo.addEventListener("click", async () => {
+    const q = $("#q-ctx").value.trim();
+    if (!q || !EN_TAURI) return;
+    $("#ctx-out").textContent = "…";
+    try {
+      const r = await window.__TAURI__.core.invoke("contexte_large", { question: q });
+      $("#ctx-out").textContent = r.ok ? r.contexte : r.message;
+    } catch (e) { $("#ctx-out").textContent = String(e); }
+  });
   $("#nav").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-v]"); if (b) montrer(b.dataset.v);
   });
