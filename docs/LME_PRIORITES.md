@@ -220,3 +220,22 @@ the wedding, 299 influencer instead of the contract, 304 a museum lecture instea
 church) and wrong comparisons (338 says 2/10 is earlier than 1/15). **The model does not
 apply the window to the evidence table** — the next lever would be to filter the table by
 the window in code.
+
+## v80–v81b — counting: occurrence registry, then a TallyMem-style spec + executor (26 Dec, 21 h)
+
+- v80: for a counting question (« how many »), the engine extracts the words to count (what
+  follows « how many » up to the first verb, 5-letter roots) and adds a numbered
+  **REGISTRE DES OCCURRENCES** (user turns whose sentence carries a key, date + quote,
+  cap 40). On the 17 remaining counting failures: **4/17** (71, 72, 108, 205) against
+  0/17 without.
+- v81: TallyMem's split (arXiv 2610.19474) — the reader writes a JSON event specification
+  (include / exclude substrings), a deterministic executor filters the registry, the
+  reader answers with the computed count: **1/17**. v81b (spec must be literal text from
+  the lines, one retry when nothing matches): **2/17** (98, 108).
+- Diagnosis: on 71 the reader's own evidence table has 5 lines and it counts 5 correctly —
+  the count is not the error, the **selection** is (a class project, a team-lead role, a
+  project timeline all counted as « a project I led »). The same split fails the other
+  way: 86 finds 7 weddings where the gold is 3, 109 finds 1 instrument where the gold
+  wants 3. Executing the spec exposes it, but does not fix it: the event predicate is the
+  bottleneck (as TallyMem reports for its residual errors).
+- Next: a ledger of *typed* events (what our local ingestion produces), not phrases.
