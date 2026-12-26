@@ -82,6 +82,9 @@ since. `starts`, `finishes`, `overlaps` are not used yet.
 
 1. **Reference time R (Reichenbach).** `la veille de X`, `le lendemain de X`, `le jour même
    où…` take the date of the event X as reference, not today. Frequent in recall questions.
+   **Partly done:** `la veille de X`, `le lendemain de X`, `le jour avant/après X`,
+   `the day before/after X` → `Quand::Decalage { delta, base }`; if X is a date the result
+   is immediate, otherwise the reader resolves the date of X (BM25) and reads that day.
 2. **Sets (TIMEX3 SET).** `tous les lundis`, `chaque mois` are periodic sets, not intervals.
 3. **Under-specified dates.** `un vendredi` (which one?), `le 3` (of which month?). SUTime
    uses the verb tense and the surrounding references. `le 3 mai` without a year takes the

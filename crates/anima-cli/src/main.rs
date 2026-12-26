@@ -515,6 +515,10 @@ fn temps_cmd(args: &[String]) {
                 println!("« {q} » (aujourd'hui {today}) → du {d1} au {d2} — {} jour(s)", au - du + 1);
             }
         }
+        Some(Quand::Decalage { delta, base }) => println!(
+            "« {q} » → {} de « {base} » (décalage {delta:+}) : la date de « {base} » sera résolue par le lecteur",
+            if delta < 0 { "la veille" } else { "le lendemain" }
+        ),
         Some(Quand::Derniere) => println!("« {q} » → la dernière fois"),
         Some(Quand::Premiere) => println!("« {q} » → la première fois"),
         None => println!("« {q} » → aucune expression de date reconnue"),

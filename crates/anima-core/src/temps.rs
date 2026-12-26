@@ -23,6 +23,9 @@ pub enum Quand {
     Derniere,
     /// « la première fois », « the first time »
     Premiere,
+    /// Décalage depuis un repère (R, Reichenbach) nommé par du texte :
+    /// « la veille de mon entretien » → delta −1, base « mon entretien ».
+    Decalage { delta: i64, base: String },
 }
 
 impl Quand {
@@ -79,6 +82,12 @@ pub fn comprendre(question: &str, today: &str) -> Option<Quand> {
 
     // 2. Relatives de base : aujourd'hui, hier, avant-hier, demain.
     if let Some(w) = relative_jour(&q, t) {
+        return Some(w);
+    }
+
+    // 2 ter. Temps de référence (Reichenbach) : la veille de X, le lendemain de X,
+    // the day before X — un décalage depuis la date de X, pas depuis aujourd'hui.
+    if let Some(w) = reference(&q, t) {
         return Some(w);
     }
 
@@ -174,6 +183,11 @@ struct R {
     mois_jour: Regex,
     mois_an: Regex,
     annee: Regex,
+    veille: Regex,
+    lendemain: Regex,
+    jour_avant: Regex,
+    jour_apres: Regex,
+    day_before_after: Regex,
 }
 
 const MOIS_MOT: &str = "janvier|janv|january|jan|février|fevrier|february|feb|mars|march|avril|avr|april|mai|may|juin|june|juillet|juil|july|août|aout|august|aug|septembre|sept|september|sep|octobre|oct|october|novembre|nov|november|décembre|decembre|dec|december|déc";
@@ -211,8 +225,48 @@ fn regles() -> &'static R {
             mois_jour: Regex::new(&format!(r"\b({mois})\s+(\d{{1,2}})(?:st|nd|rd|th)?\b(?:,?\s*(\d{{4}}))?")).unwrap(),
             mois_an: Regex::new(&format!(r"\b({mois})\s+(\d{{4}})\b")).unwrap(),
             annee: Regex::new(r"\b(1[89]\d{2}|20\d{2})\b").unwrap(),
+            veille: Regex::new(r"\bveille\s+(?:du|de la|des|de|d')\s*(.+)$").unwrap(),
+            lendemain: Regex::new(r"\blendemain\s+(?:du|de la|des|de|d')\s*(.+)$").unwrap(),
+            jour_avant: Regex::new(r"\b(?:le\s+)?jour\s+(?:avant|before)\s+(.+)$").unwrap(),
+            jour_apres: Regex::new(r"\b(?:le\s+)?jour\s+(?:après|apres|after)\s+(.+)$").unwrap(),
+            day_before_after: Regex::new(r"\b(?:the\s+)?day\s+(before|after)\s+(.+)$").unwrap(),
         }
     })
+}
+
+/// Temps de référence (Reichenbach) : « la veille de X », « le lendemain de X »,
+/// « the day before X ». Si X est une date, on calcule tout de suite ; sinon on
+/// rend le repère (delta, base) au lecteur, qui trouvera la date de X.
+fn reference(q: &str, t: i64) -> Option<Quand> {
+    let r = regles();
+    let (delta, base): (i64, String) = if let Some(c) = r.veille.captures(q) {
+        (-1, c[1].to_string())
+    } else if let Some(c) = r.lendemain.captures(q) {
+        (1, c[1].to_string())
+    } else if let Some(c) = r.jour_avant.captures(q) {
+        (-1, c[1].to_string())
+    } else if let Some(c) = r.jour_apres.captures(q) {
+        (1, c[1].to_string())
+    } else if let Some(c) = r.day_before_after.captures(q) {
+        (if &c[1] == "before" { -1 } else { 1 }, c[2].to_string())
+    } else {
+        return None;
+    };
+    let base: String = base
+        .trim()
+        .trim_end_matches(['?', '.', '!', ',', ';'])
+        .trim()
+        .to_string();
+    if base.is_empty() {
+        return None;
+    }
+    // 1. La base est une date : « la veille du 3 mai 2025 » = le 2 mai 2025.
+    if let Some((d, _)) = span_absolu_an(&base, annee_de(t)).or_else(|| span_relatif(&base, t)) {
+        let j = d + delta;
+        return Some(Quand::Fenetre { du: j, au: j });
+    }
+    // 2. La base est un événement : le lecteur résoudra sa date (R).
+    Some(Quand::Decalage { delta, base })
 }
 
 fn fenetre_explicite(q: &str, t: i64) -> Option<Quand> {
@@ -558,6 +612,40 @@ mod tests {
         assert!(!w.contient(jour("2026-12-21")));
         assert!(q("hier").unwrap().contient(jour("2026-12-25")));
     }
+    #[test]
+    fn temps_de_reference() {
+        let t = "2026-12-26";
+        assert_eq!(
+            comprendre("la veille du 3 mai 2025", t),
+            Some(Quand::Fenetre { du: jour("2025-05-02"), au: jour("2025-05-02") })
+        );
+        assert_eq!(
+            comprendre("le lendemain du 3 mai 2025", t),
+            Some(Quand::Fenetre { du: jour("2025-05-04"), au: jour("2025-05-04") })
+        );
+        assert_eq!(
+            comprendre("la veille de mon entretien", t),
+            Some(Quand::Decalage { delta: -1, base: "mon entretien".into() })
+        );
+        assert_eq!(
+            comprendre("le lendemain de mon entretien ?", t),
+            Some(Quand::Decalage { delta: 1, base: "mon entretien".into() })
+        );
+        assert_eq!(
+            comprendre("the day before my interview", t),
+            Some(Quand::Decalage { delta: -1, base: "my interview".into() })
+        );
+        assert_eq!(
+            comprendre("the day after the party", t),
+            Some(Quand::Decalage { delta: 1, base: "the party".into() })
+        );
+        // « the day before yesterday » reste avant-hier.
+        assert_eq!(
+            comprendre("the day before yesterday", t),
+            Some(Quand::Fenetre { du: jour("2026-12-24"), au: jour("2026-12-24") })
+        );
+    }
+
     #[test]
     fn lois_du_traducteur() {
         use chrono::Datelike;

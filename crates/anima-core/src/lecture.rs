@@ -110,6 +110,8 @@ enum Cadre {
     Fenetre { du: i64, au: i64 },
     Derniere,
     Premiere,
+    /// Temps de référence (Reichenbach) : la date de `base` plus `delta`.
+    Reference { delta: i64, base: String },
 }
 
 fn cadre(question: &str, today: &str) -> Cadre {
@@ -117,6 +119,7 @@ fn cadre(question: &str, today: &str) -> Cadre {
         Some(Quand::Fenetre { du, au }) => Cadre::Fenetre { du, au },
         Some(Quand::Derniere) => Cadre::Derniere,
         Some(Quand::Premiere) => Cadre::Premiere,
+        Some(Quand::Decalage { delta, base }) => Cadre::Reference { delta, base },
         None => Cadre::Aucun,
     }
 }
@@ -178,6 +181,42 @@ fn selection(toutes: &[Ligne], question: &str, cadre: &Cadre, k: usize) -> (Vec<
                 None => "Aucune ligne pertinente pour ce superlatif.\n".to_string(),
             };
             (choisi.map(|i| vec![i]).unwrap_or_default(), toutes.len(), note)
+        }
+        Cadre::Reference { delta, base } => {
+            // Reichenbach : R est la date du repère désigné par le texte.
+            let pertinentes = bm25(toutes, base, toutes.len().max(1));
+            let Some(&i0) = pertinentes.first() else {
+                return (
+                    Vec::new(),
+                    toutes.len(),
+                    format!("TEMPS DE REFERENCE — aucune ligne ne parle de « {base} ».\n"),
+                );
+            };
+            let jbase = jour_absolu(&toutes[i0].date);
+            let jref = jbase + delta;
+            let dans: Vec<usize> = (0..toutes.len())
+                .filter(|&i| jour_absolu(&toutes[i].date) == jref)
+                .collect();
+            let note = format!(
+                "TEMPS DE REFERENCE — « {base} » est daté du {} (j{jbase}) ; la veille/le lendemain = {} (j{jref}).\n",
+                toutes[i0].date,
+                date_iso(jref).unwrap_or_default(),
+            );
+            if dans.is_empty() {
+                return (
+                    Vec::new(),
+                    toutes.len(),
+                    note + "Rien dans le journal ce jour-là.\n",
+                );
+            }
+            let corpus: Vec<Ligne> = dans.iter().map(|&i| toutes[i].clone()).collect();
+            let p = bm25(&corpus, question, k);
+            let picks: Vec<usize> = if p.is_empty() {
+                (0..corpus.len()).take(k).map(|x| dans[x]).collect()
+            } else {
+                p.into_iter().map(|x| dans[x]).collect()
+            };
+            (picks, dans.len(), note)
         }
         Cadre::Aucun => (bm25(toutes, question, k), toutes.len(), String::new()),
     }
@@ -276,7 +315,24 @@ pub fn contexte_large(
     k_lignes: usize,
 ) -> String {
     use crate::conversations;
-    let cadre = cadre(question, today);
+    let mut cadre = cadre(question, today);
+    let mut note_ref = String::new();
+    if let Cadre::Reference { delta, base } = cadre.clone() {
+        let toutes = lignes(evs);
+        let p = bm25(&toutes, &base, toutes.len().max(1));
+        if let Some(&i0) = p.first() {
+            let j = jour_absolu(&toutes[i0].date) + delta;
+            note_ref = format!(
+                "TEMPS DE REFERENCE — « {base} » est daté du {} ; la veille/le lendemain = {} (j{j}).\n",
+                toutes[i0].date,
+                date_iso(j).unwrap_or_default(),
+            );
+            cadre = Cadre::Fenetre { du: j, au: j };
+        } else {
+            note_ref = format!("TEMPS DE REFERENCE — aucune ligne ne parle de « {base} ».\n");
+            cadre = Cadre::Aucun;
+        }
+    }
     let sess: Vec<conversations::Session> = conversations::from_events(evs)
         .into_iter()
         .filter(|s| garde(&s.date, &cadre))
@@ -347,6 +403,7 @@ pub fn contexte_large(
             au
         ));
     }
+    out.push_str(&note_ref);
     out.push_str(&note_superl);
     out.push_str(&format!(
         "{} session(s) retenue(s) sur {} — de la plus ancienne à la plus récente.\n",
@@ -527,6 +584,21 @@ mod tests {
         assert!(c.contains("FENETRE TEMPORELLE"));
         assert!(c.contains("### SESSION 2026-03-20"));
         assert!(!c.contains("### SESSION 2026-03-05"), "la session hors fenêtre n'est pas lue");
+    }
+
+    #[test]
+    fn la_veille_dun_evenement_est_resolue_par_sa_date() {
+        let d = tmp("reference");
+        let j = Journal::in_home(&d);
+        j.add("fait_cree", "A-2", Some("F-AAA"), Some("travail"), None, json!({"texte":"acheté un costume","valide_du":"2026-03-19"})).unwrap();
+        j.add("fait_cree", "A-2", Some("F-BBB"), Some("travail"), None, json!({"texte":"entretien d'embauche chez Truc","valide_du":"2026-03-20"})).unwrap();
+        j.add("fait_cree", "A-2", Some("F-CCC"), Some("travail"), None, json!({"texte":"signé le contrat de travail","valide_du":"2026-03-25"})).unwrap();
+        let evs = j.read_all().unwrap();
+        let c = contexte(&evs, "Qu'ai-je fait la veille de mon entretien d'embauche ?", "2026-03-30", 10);
+        assert!(c.contains("TEMPS DE REFERENCE"), "{c}");
+        assert!(c.contains("F-AAA"), "la ligne du 19 mars est lue : {c}");
+        assert!(!c.contains("F-BBB"), "{c}");
+        assert!(!c.contains("F-CCC"), "{c}");
     }
 
     #[test]
