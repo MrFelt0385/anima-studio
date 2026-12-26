@@ -137,16 +137,7 @@ to deepseek on model failure, F-0CD33YPJ says never), a conflict to settle by ha
 (Qwen4-35B-A3B in MLX: holds vs discarded), and a semantic duplicate the word heuristic
 missed (F-6QSBY2B0 ~ F-Z9EGNVPR on noritaka-anime).
 
-## 10. TODO — front (not started)
-
-- Studio UI: a « Santé » tab showing `sante` (indice, faits par statut, sujets, perimes,
-  doublons, sans source, contestes, orphelins) and `ordonnances` (O1… deterministic,
-  L1… from `--propositions`).
-- `anima snapshot` must add `"sante": Sante::to_json(30, journal_msg)` and
-  `"ordonnances": [diagnostiquer(...).to_json()]` to the JSON the UI reads.
-- Pitfall: the `.panneau` blocks are hidden while `body.sans-ecriture` is set.
-
-## 11. Implicit conflicts on STALE (26 Dec)
+## 10. Implicit conflicts on STALE (26 Dec)
 
 STALE (arXiv 2605.06527 ; HF `STALEproj/STALE`, 400 instances : M_old, M_new, un conflit
 implicite) passé au docteur par `bench/scripts/stale_docteur.py` : chaque instance devient
