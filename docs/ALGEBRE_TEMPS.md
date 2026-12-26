@@ -67,9 +67,11 @@ the last run). The feature is kept only if it gains at least two points on that 
 
 1. **Done (5382ade).** Parser + its unit tests (French and English expressions), CLI
    `anima temps`. Convention: today = 0, « il y a 3 jours » = j − 3 (2026-12-26 → 2026-12-23).
-2. **Done (8b9aa29).** Wiring into `contexte()` and `contexte_large()`: a window restricts
-   the corpus (sessions and lines) before BM25; « la dernière / la première fois » picks the
-   most recent / oldest matching line.
+2. **Done (8b9aa29).** Wiring into `contexte()` and `contexte_large()`. Measured on the 23
+   temporally framed LongMemEval questions with no LLM, a hard filter lost the proof
+   (15/23 against 22/23 without it): the window is now a **bias** — BM25 on the window's
+   segments first, then the global BM25 as a complement (23/23). Superlatives add a note
+   without reducing the lines to one; ensembles still filter strictly.
 3. **Done (7669cb0).** Calendar index (`calendrier.rs`, rebuilt from the journal; tests on
    counts, gaps, months) + `anima calendrier [AAAA-MM]`; « la dernière / la première fois »
    also served in `contexte_large()` (be73d7a).

@@ -140,10 +140,6 @@ const NOMS_JOURS: [&str; 7] = [
 /// La ligne tombe-t-elle dans la fenêtre (toujours dans le cadre pour Aucun/Superlatif) ?
 fn garde(date: &str, cadre: &Cadre) -> bool {
     match cadre {
-        Cadre::Fenetre { du, au } => {
-            let j = jour_absolu(date);
-            j >= *du && j <= *au
-        }
         Cadre::Ensemble { jours } => jours.contains(&jour_semaine(jour_absolu(date))),
         _ => true,
     }
@@ -158,6 +154,8 @@ fn garde(date: &str, cadre: &Cadre) -> bool {
 fn selection(toutes: &[Ligne], question: &str, cadre: &Cadre, k: usize) -> (Vec<usize>, usize, String) {
     match cadre {
         Cadre::Fenetre { du, au } => {
+            // Un biais, pas une exclusion : les lignes de la fenêtre passent en premier,
+            // le reste du journal suit si la place le permet (aucune preuve perdue).
             let dans: Vec<usize> = (0..toutes.len())
                 .filter(|&i| {
                     let j = jour_absolu(&toutes[i].date);
@@ -165,16 +163,29 @@ fn selection(toutes: &[Ligne], question: &str, cadre: &Cadre, k: usize) -> (Vec<
                 })
                 .collect();
             let corpus: Vec<Ligne> = dans.iter().map(|&i| toutes[i].clone()).collect();
-            let picks: Vec<usize> = bm25(&corpus, question, k).into_iter().map(|x| dans[x]).collect();
+            let mut picks: Vec<usize> = bm25(&corpus, question, k)
+                .into_iter()
+                .map(|x| dans[x])
+                .collect();
+            if picks.len() < k {
+                for i in bm25(toutes, question, k) {
+                    if !picks.contains(&i) {
+                        picks.push(i);
+                        if picks.len() >= k {
+                            break;
+                        }
+                    }
+                }
+            }
             let note = format!(
-                "FENETRE TEMPORELLE — du {} au {} (j{} → j{}) : lecture restreinte à cette période, {} ligne(s) y tombent.\n",
+                "FENETRE TEMPORELLE — du {} au {} (j{} → j{}) : {} ligne(s) y tombent, elles sont classées en premier ; le reste du journal suit si la place le permet.\n",
                 date_iso(*du).unwrap_or_default(),
                 date_iso(*au).unwrap_or_default(),
                 du,
                 au,
                 dans.len()
             );
-            (picks, dans.len(), note)
+            (picks, toutes.len(), note)
         }
         Cadre::Derniere | Cadre::Premiere => {
             let pertinentes = bm25(toutes, question, toutes.len().max(1));
@@ -255,11 +266,28 @@ pub fn contexte(evs: &[Event], question: &str, today: &str, k: usize) -> String 
     let toutes = lignes(evs);
     let cadre = cadre(question, today);
     let (mut picks, corpus, note) = selection(&toutes, question, &cadre, k);
-    picks.sort_by(|a, b| toutes[*a].date.cmp(&toutes[*b].date).then(toutes[*a].repere.cmp(&toutes[*b].repere)));
+    match &cadre {
+        Cadre::Fenetre { du, au } => picks.sort_by(|a, b| {
+            let hors = |i: usize| {
+                let j = jour_absolu(&toutes[i].date);
+                !(j >= *du && j <= *au)
+            };
+            hors(*a)
+                .cmp(&hors(*b))
+                .then(toutes[*a].date.cmp(&toutes[*b].date))
+                .then(toutes[*a].repere.cmp(&toutes[*b].repere))
+        }),
+        _ => picks.sort_by(|a, b| {
+            toutes[*a]
+                .date
+                .cmp(&toutes[*b].date)
+                .then(toutes[*a].repere.cmp(&toutes[*b].repere))
+        }),
+    }
     let mut out = format!("CONTEXTE — « {question} » · aujourd'hui {today}\n");
     out.push_str(&note);
     out.push_str(&format!(
-        "{} ligne(s) retenue(s) sur {} — de la plus ancienne à la plus récente. Chaque ligne : [date] (âge, jour absolu) [réf] texte\n",
+        "{} ligne(s) retenue(s) sur {} — par date (une fenêtre met ses lignes en tête). Chaque ligne : [date] (âge, jour absolu) [réf] texte\n",
         picks.len(),
         corpus
     ));
@@ -385,6 +413,27 @@ pub fn contexte_large(
     }
     let mut picks = bm25(&segs, question, k_lignes);
     let mut note_superl = String::new();
+    if let Cadre::Fenetre { du, au } = &cadre {
+        // Biais : BM25 sur les segments de la fenêtre d'abord, puis complément BM25 global.
+        let dans: Vec<usize> = (0..segs.len())
+            .filter(|&i| {
+                let j = jour_absolu(&segs[i].date);
+                j >= *du && j <= *au
+            })
+            .collect();
+        let corpus: Vec<Ligne> = dans.iter().map(|&i| segs[i].clone()).collect();
+        let mut p: Vec<usize> = bm25(&corpus, question, k_lignes)
+            .into_iter()
+            .map(|x| dans[x])
+            .collect();
+        for i in picks.iter().copied() {
+            if !p.contains(&i) {
+                p.push(i);
+            }
+        }
+        p.truncate(k_lignes);
+        picks = p;
+    }
     if matches!(cadre, Cadre::Derniere | Cadre::Premiere) {
         let p = bm25(&segs, question, segs.len().max(1));
         let cle = |i: usize| (segs[i].date.clone(), i);
@@ -393,7 +442,7 @@ pub fn contexte_large(
         } else {
             p.iter().copied().min_by_key(|&i| cle(i))
         };
-        picks = choisi.map(|i| vec![i]).unwrap_or_default();
+        // Le superlatif reste une note : on ne réduit pas les lignes retenues à une seule.
         note_superl = format!(
             "{} — parmi {} segment(s) pertinent(s), la ligne la plus {} est datée du {} : la date vient de la ligne elle-même.\n",
             if cadre == Cadre::Derniere { "LA DERNIERE FOIS" } else { "LA PREMIERE FOIS" },
@@ -408,23 +457,45 @@ pub fn contexte_large(
     }
     let mut top: Vec<&conversations::Session> =
         sess.iter().filter(|s| compte.contains_key(&s.id)).collect();
-    top.sort_by(|a, b| compte.get(&b.id).cmp(&compte.get(&a.id)));
+    let dans_fenetre = |d: &str| -> bool {
+        if let Cadre::Fenetre { du, au } = &cadre {
+            let j = jour_absolu(d);
+            j >= *du && j <= *au
+        } else {
+            false
+        }
+    };
+    top.sort_by(|a, b| {
+        compte
+            .get(&b.id)
+            .cmp(&compte.get(&a.id))
+            .then_with(|| dans_fenetre(&b.date).cmp(&dans_fenetre(&a.date)))
+            .then_with(|| a.date.cmp(&b.date))
+    });
     top.truncate(k_sessions);
     // les 2 sessions les plus récentes sont toujours jointes (le présent éclaire le passé)
     let mut par_date: Vec<&conversations::Session> = sess.iter().collect();
     par_date.sort_by(|a, b| b.date.cmp(&a.date));
-    let present = if matches!(cadre, Cadre::Derniere | Cadre::Premiere) { 0 } else { 2 };
-    for s in par_date.into_iter().take(present) {
+    for s in par_date.into_iter().take(2) {
         if !top.iter().any(|x| x.id == s.id) {
             top.push(s);
         }
     }
-    top.sort_by(|a, b| a.date.cmp(&b.date));
+    // L'ordre est celui que lit le modèle : pertinence d'abord (une fenêtre met ses
+    // sessions en tête), puis la date.
+    let ordre = |a: &conversations::Session, b: &conversations::Session| {
+        compte
+            .get(&b.id)
+            .cmp(&compte.get(&a.id))
+            .then_with(|| dans_fenetre(&b.date).cmp(&dans_fenetre(&a.date)))
+            .then_with(|| a.date.cmp(&b.date))
+    };
+    top.sort_by(|a, b| ordre(a, b));
 
     let mut out = format!("CONTEXTE LARGE — « {question} » · aujourd'hui {today}\n");
     if let Cadre::Fenetre { du, au } = &cadre {
         out.push_str(&format!(
-            "FENETRE TEMPORELLE — du {} au {} (j{} → j{}) : seules les sessions et les lignes de cette période sont lues.\n",
+            "FENETRE TEMPORELLE — du {} au {} (j{} → j{}) : ses segments sont classés en premier, le reste du journal suit si la place le permet.\n",
             date_iso(*du).unwrap_or_default(),
             date_iso(*au).unwrap_or_default(),
             du,
@@ -434,7 +505,7 @@ pub fn contexte_large(
     out.push_str(&note_ref);
     out.push_str(&note_superl);
     out.push_str(&format!(
-        "{} session(s) retenue(s) sur {} — de la plus ancienne à la plus récente.\n",
+        "{} session(s) retenue(s) sur {} — classées par pertinence (une fenêtre met ses sessions en tête), puis par date.\n",
         top.len(),
         sess.len()
     ));
@@ -582,8 +653,10 @@ mod tests {
         let evs = j.read_all().unwrap();
         let c = contexte(&evs, "Qu'ai-je acheté entre le 15 mars 2026 et le 22 mars 2026 ?", "2026-03-30", 10);
         assert!(c.contains("FENETRE TEMPORELLE"), "la note de fenêtre est écrite : {c}");
-        assert!(c.contains("F-BBB"));
-        assert!(!c.contains("F-AAA"), "le fait hors fenêtre est écarté");
+        let p_b = c.find("F-BBB").expect("le fait de la fenêtre est présent");
+        if let Some(p_a) = c.find("F-AAA") {
+            assert!(p_b < p_a, "la ligne de la fenêtre passe en premier : {c}");
+        }
     }
 
     #[test]
@@ -610,8 +683,10 @@ mod tests {
         let evs = j.read_all().unwrap();
         let c = contexte_large(&evs, "Qu'ai-je fait entre le 15 mars 2026 et le 22 mars 2026 ?", "2026-03-30", 12, 80);
         assert!(c.contains("FENETRE TEMPORELLE"));
-        assert!(c.contains("### SESSION 2026-03-20"));
-        assert!(!c.contains("### SESSION 2026-03-05"), "la session hors fenêtre n'est pas lue");
+        let p2 = c.find("### SESSION 2026-03-20").expect("la session de la fenêtre est lue");
+        if let Some(p1) = c.find("### SESSION 2026-03-05") {
+            assert!(p2 < p1, "la session de la fenêtre passe en premier : {c}");
+        }
     }
 
     #[test]
@@ -653,8 +728,8 @@ mod tests {
         crate::conversations::ajouter(&j, "2026-03-20", "s2", "jardin", &t2, "s:test").unwrap();
         let evs = j.read_all().unwrap();
         let c = contexte_large(&evs, "Quelle était la dernière fois où j'ai acheté une plante au marché ?", "2026-03-30", 12, 80);
-        assert!(c.contains("LA DERNIERE FOIS"));
-        assert!(c.contains("### SESSION 2026-03-20"));
-        assert!(!c.contains("### SESSION 2026-03-05"), "seule la session du fait le plus récent est lue");
+        assert!(c.contains("LA DERNIERE FOIS"), "{c}");
+        assert!(c.contains("2026-03-20"), "la note donne la date la plus récente : {c}");
+        assert!(c.contains("### SESSION 2026-03-20"), "{c}");
     }
 }
