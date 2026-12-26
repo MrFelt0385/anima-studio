@@ -173,6 +173,7 @@ textarea.champ{resize:vertical;min-height:56px;font-family:inherit}
       <button data-v="echeances"><i>06</i><span data-i18n="nav_echeances">Échéances</span></button>
       <button data-v="preferences"><i>07</i><span data-i18n="nav_pref">Préférences</span></button>
       <button data-v="contexte"><i>08</i><span>Contexte</span></button>
+      <button data-v="sante"><i>09</i><span data-i18n="nav_sante">Santé</span></button>
     </nav>
     <div class="pied-rail">
       <div class="jstat"><span class="point" id="pt-j"></span><span id="msg-j">journal…</span></div>
@@ -281,6 +282,15 @@ textarea.champ{resize:vertical;min-height:56px;font-family:inherit}
       <table class="tab" id="tab-echeances"></table>
     </section>
 
+    <!-- SANTE MEMOIRE -->
+    <section class="vue" id="v-sante">
+      <h1 data-i18n="h_sante">Santé mémoire</h1>
+      <div class="sous" data-i18n="s_sante">L'état de la mémoire : fraîcheur, cohérence, traçabilité — et les ordonnances du docteur.</div>
+      <table class="meta" id="sante-meta"></table>
+      <h2 data-i18n="sante_ord" style="font-family:var(--serif);font-weight:600;font-size:19px;margin:22px 0 12px">Ordonnances du docteur</h2>
+      <div id="sante-ord"></div>
+    </section>
+
     <!-- PRÉFÉRENCES -->
     <section class="vue" id="v-preferences">
       <h1 data-i18n="h_pref">Préférences</h1>
@@ -356,7 +366,11 @@ const EN_TAURI = !!(window.__TAURI__ && window.__TAURI__.core);
 const I18N = {
   fr: {
     nav_reveil:"Réveil", nav_faits:"Faits", nav_sujets:"Sujets", nav_chrono:"Chronologie",
-    nav_acteurs:"Acteurs", nav_echeances:"Échéances", nav_pref:"Préférences",
+    nav_acteurs:"Acteurs", nav_echeances:"Échéances", nav_pref:"Préférences", nav_sante:"Santé",
+    h_sante:"Santé mémoire", s_sante:"L'état de la mémoire : fraîcheur, cohérence, traçabilité — et les ordonnances du docteur.",
+    sante_ord:"Ordonnances du docteur", sante_indice:"Indice", sante_faits:"Faits", sante_sujets:"Sujets",
+    sante_perimes:"Faits périmés", sante_doublons:"Doublons", sante_sans_source:"Sans source",
+    sante_contestes:"Contestés", sante_orphelins:"Orphelins", sante_rien:"Rien à soigner : la mémoire est saine.",
     h_reveil:"Réveil", s_reveil:"Le paquet servi à l'agent au premier tour — tel quel.",
     budget:"Budget du paquet", budget_u:"tokens / 700",
     h_faits:"Faits", s_faits:"la vérité datée, avec sa preuve.",
@@ -416,7 +430,11 @@ const I18N = {
   },
   en: {
     nav_reveil:"Wake", nav_faits:"Facts", nav_sujets:"Topics", nav_chrono:"Timeline",
-    nav_acteurs:"Actors", nav_echeances:"Deadlines", nav_pref:"Preferences",
+    nav_acteurs:"Actors", nav_echeances:"Deadlines", nav_pref:"Preferences", nav_sante:"Health",
+    h_sante:"Memory health", s_sante:"The state of memory: freshness, coherence, traceability — and the doctor's prescriptions.",
+    sante_ord:"Doctor's prescriptions", sante_indice:"Index", sante_faits:"Facts", sante_sujets:"Topics",
+    sante_perimes:"Stale facts", sante_doublons:"Duplicates", sante_sans_source:"No source",
+    sante_contestes:"Contested", sante_orphelins:"Orphans", sante_rien:"Nothing to heal: memory is sound.",
     h_reveil:"Wake", s_reveil:"The packet served to the agent at the first turn — verbatim.",
     budget:"Packet budget", budget_u:"tokens / 700",
     h_faits:"Facts", s_faits:"dated truth, with its proof.",
@@ -671,6 +689,30 @@ function rendreEcheances() {
     : `<div class="vide">${esc(t("aucune_echeance"))}</div>`;
 }
 
+function rendreSante() {
+  const s = SNAP.sante || {};
+  const m = $("#sante-meta");
+  if (m) {
+    const l = (k, v) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`;
+    m.innerHTML =
+      l(t("sante_indice"), (s.indice != null ? s.indice + " %" : "—")) +
+      l(t("sante_faits"), `${s.faits || 0} (${s.vives || 0} / ${s.supplantees || 0} suppl. / ${s.ecartees || 0} écartées / ${s.dormantes || 0} dormantes)`) +
+      l(t("sante_sujets"), `${s.sujets || 0}`) +
+      l(t("sante_perimes"), `${(s.perimes || []).length}`) +
+      l(t("sante_doublons"), `${(s.doublons || []).length}`) +
+      l(t("sante_sans_source"), `${(s.sans_source || []).length}`) +
+      l(t("sante_contestes"), `${(s.contestes || []).length}`) +
+      l(t("sante_orphelins"), `${(s.orphelins || []).length}`);
+  }
+  const o = $("#sante-ord");
+  if (o) {
+    const ord = SNAP.ordonnances || [];
+    o.innerHTML = ord.length
+      ? ord.map(x => `<div class="chrono-ligne"><span class="sq">${esc(x.id)}</span><span class="kd"><code>${esc(x.genre)}</code></span><span class="tx">${esc(x.constat)}</span></div>`).join("")
+      : `<div class="vide">${esc(t("sante_rien"))}</div>`;
+  }
+}
+
 function rendrePrefs() {
   const b = $("#pref-budget");
   if (b && SNAP.prefs && SNAP.prefs.wake_budget != null) b.value = SNAP.prefs.wake_budget;
@@ -718,7 +760,7 @@ function rafraichir() {
   $("#pied-ver").textContent = "v" + (SNAP.version || "?") + " · " + (SNAP.faits || []).length + " faits" + (SNAP.gen_ms != null ? " · " + SNAP.gen_ms + " ms" : "");
   const dl = $("#sujets-liste");
   if (dl) dl.innerHTML = (SNAP.sujets || []).map(s => `<option value="${esc(s.topic)}">`).join("");
-  rendreReveil(); rendreFaits(); rendreSujets(); rendreChrono(); rendreActeurs(); rendreEcheances(); rendrePrefs();
+  rendreReveil(); rendreFaits(); rendreSujets(); rendreChrono(); rendreActeurs(); rendreEcheances(); rendreSante(); rendrePrefs();
 }
 
 (function init() {

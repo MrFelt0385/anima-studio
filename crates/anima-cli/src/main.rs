@@ -610,6 +610,11 @@ fn snapshot_cmd(args: &[String]) {
     let w = anima_core::wake::build_sujets(&st, &sujets, &today, 700, identite.as_deref());
     let reg = anima_core::acteurs::charger(&h);
     let verif = j.verify();
+    let sante = anima_core::sante::rapport(&st, &sujets, &today, 30);
+    let ordonnances: Vec<serde_json::Value> = anima_core::docteur::diagnostiquer(&sante, &st, &sujets, &today)
+        .iter()
+        .map(|o| o.to_json())
+        .collect();
     let out = json!({
         "version": anima_core::VERSION,
         "today": today,
@@ -621,6 +626,8 @@ fn snapshot_cmd(args: &[String]) {
         "acteurs": reg.acteurs,
         "evenements": evs,
         "lint": anima_core::facts::lint(&st),
+        "sante": sante.to_json(30, ""),
+        "ordonnances": ordonnances,
         "journal_ok": verif.is_ok(),
         "journal_msg": match verif { Ok(n) => format!("{n} événement(s), chaîne valide"), Err(e) => e },
     });
