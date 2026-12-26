@@ -9,6 +9,7 @@ use crate::facts::Facts;
 use crate::journal::Event;
 use crate::registre::Registre;
 use crate::temps::{comprendre, date_iso, Quand};
+use regex::Regex;
 use std::collections::HashMap;
 
 #[derive(Clone, Debug)]
@@ -394,6 +395,135 @@ fn decouper(t: &str) -> Vec<String> {
     v
 }
 
+/// Numéro de mois depuis un nom anglais ou français (« January », « janv. », « mai »).
+fn mois_num(m: &str) -> Option<u32> {
+    match m.trim_end_matches('.').to_ascii_lowercase().as_str() {
+        "january" | "janvier" | "jan" => Some(1),
+        "february" | "fevrier" | "février" | "feb" => Some(2),
+        "march" | "mars" | "mar" => Some(3),
+        "april" | "avril" | "apr" => Some(4),
+        "may" | "mai" => Some(5),
+        "june" | "juin" | "jun" => Some(6),
+        "july" | "juillet" | "jul" => Some(7),
+        "august" | "aout" | "août" | "aug" => Some(8),
+        "september" | "septembre" | "sep" | "sept" => Some(9),
+        "october" | "octobre" | "oct" => Some(10),
+        "november" | "novembre" | "nov" => Some(11),
+        "december" | "decembre" | "décembre" | "dec" => Some(12),
+        _ => None,
+    }
+}
+
+/// Année de la session si elle n'est pas écrite ; si la date construite tombe après
+/// la session, c'est l'année d'avant (« December 30 » dit le 5 janvier).
+fn iso_annee(annee: i32, mois: u32, jour: u32, date_session: &str, explicite: bool) -> Option<String> {
+    let fmt = |a: i32| {
+        chrono::NaiveDate::from_ymd_opt(a, mois, jour).map(|d| d.format("%Y-%m-%d").to_string())
+    };
+    let iso = fmt(annee)?;
+    if !explicite && iso.as_str() > date_session {
+        fmt(annee - 1)
+    } else {
+        Some(iso)
+    }
+}
+
+/// Date absolue écrite dans une phrase : « January 15th », « Jan 15, 2023 », « 15 January ».
+fn date_absolue(p: &str, date_session: &str) -> Option<String> {
+    let annee_session: i32 = date_session.get(0..4)?.parse().ok()?;
+    let re = Regex::new(
+        r"(?i)\b(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec|janvier|fevrier|février|mars|avril|mai|juin|juillet|aout|août|septembre|octobre|novembre|decembre|décembre)\.?\s+(\d{1,2})(?:st|nd|rd|th|er)?(?:\s*,?\s*(\d{4}))?\b",
+    )
+    .ok()?;
+    if let Some(c) = re.captures(p) {
+        let mois = mois_num(&c[1])?;
+        let jour: u32 = c[2].parse().ok()?;
+        let (a, ex) = match c.get(3) {
+            Some(x) => (x.as_str().parse().ok()?, true),
+            None => (annee_session, false),
+        };
+        if let Some(iso) = iso_annee(a, mois, jour, date_session, ex) {
+            return Some(iso);
+        }
+    }
+    let re2 = Regex::new(
+        r"(?i)\b(\d{1,2})(?:st|nd|rd|th|er)?\s+(?:of\s+)?(january|february|march|april|may|june|july|august|september|october|november|december|janvier|fevrier|février|mars|avril|mai|juin|juillet|aout|août|septembre|octobre|novembre|decembre|décembre)\.?(?:\s*,?\s*(\d{4}))?\b",
+    )
+    .ok()?;
+    if let Some(c) = re2.captures(p) {
+        let mois = mois_num(&c[2])?;
+        let jour: u32 = c[1].parse().ok()?;
+        let (a, ex) = match c.get(3) {
+            Some(x) => (x.as_str().parse().ok()?, true),
+            None => (annee_session, false),
+        };
+        return iso_annee(a, mois, jour, date_session, ex);
+    }
+    None
+}
+
+/// Date relative d'une phrase (« yesterday », « last Saturday », « two weeks ago ») via le
+/// traducteur `temps`, résolue contre la date de session.
+fn date_relative(p: &str, date_session: &str) -> Option<String> {
+    match comprendre(p, date_session) {
+        Some(Quand::Fenetre { du, au }) => {
+            let d1 = date_iso(du)?;
+            if du == au {
+                Some(d1)
+            } else {
+                Some(format!("{d1} → {}", date_iso(au)?))
+            }
+        }
+        _ => None,
+    }
+}
+
+/// Registre des dates d'événements : les dates écrites DANS les tours, résolues contre la
+/// date de leur session — la date de session n'est pas la date de l'événement.
+fn registre_dates(top: &[&crate::conversations::Session], limite: usize) -> String {
+    let mut v: Vec<(String, String)> = Vec::new();
+    for s in top {
+        for t in &s.tours {
+            for phrase in t.texte.split(|c| c == '.' || c == '!' || c == '?' || c == '\n') {
+                let p = phrase.trim();
+                if p.chars().count() < 15 {
+                    continue;
+                }
+                let d = date_absolue(p, &s.date).or_else(|| date_relative(p, &s.date));
+                if let Some(d) = d {
+                    // Ne garder que les dates proches de la session : une date d'événement
+                    // est antérieure (ou égale) à la session, à moins d'un an — sinon c'est
+                    // une date historique citée (« établi en 1873 ») qui noie le registre.
+                    let d0 = d.split(' ').next().unwrap_or("");
+                    let (j0, js) = (jour_absolu(d0), jour_absolu(&s.date));
+                    if js - 400 > j0 || j0 > js {
+                        continue;
+                    }
+                    let court: String = p.chars().take(110).collect();
+                    v.push((d.clone(), format!("- {} | session du {} | « {} »", d, s.date, court)));
+                }
+            }
+        }
+    }
+    v.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+    v.dedup_by(|a, b| a.1 == b.1);
+    if v.len() > limite {
+        v.truncate(limite);
+    }
+    if v.is_empty() {
+        return String::new();
+    }
+    let mut out = String::from(
+        "### REGISTRE DES DATES D'EVENEMENTS (calculé dans les tours — la date de session n'est pas la date de l'événement)\n",
+    );
+    for (_, l) in v {
+        out.push_str(&l);
+        out.push('\n');
+    }
+    out.push('\n');
+    out
+}
+
 pub fn contexte_large(
     evs: &[Event],
     question: &str,
@@ -605,6 +735,8 @@ pub fn contexte_large(
         ));
     }
     out.push_str(&format!("TOTAL: {}\n\n", picks.len()));
+    // Le registre des dates d'événements (tours retenus seulement, plafonné).
+    out.push_str(&registre_dates(&top, 30));
 
     // Le reste du budget va aux sessions (~19 000 tokens au total). Une session qui
     // tombe dans la fenêtre temporelle reçoit trois parts : c'est elle qui porte
@@ -829,5 +961,18 @@ mod tests {
         assert!(c.contains("LA DERNIERE FOIS"), "{c}");
         assert!(c.contains("2026-03-20"), "la note donne la date la plus récente : {c}");
         assert!(c.contains("### SESSION 2026-03-20"), "{c}");
+    }
+
+    #[test]
+    fn registre_dates_absolues() {
+        assert_eq!(
+            date_absolue("I recently got a new router on January 15th, which", "2023-03-28").as_deref(),
+            Some("2023-01-15")
+        );
+        assert_eq!(date_absolue("le 5 février dernier", "2023-03-28").as_deref(), Some("2023-02-05"));
+        assert_eq!(date_absolue("on 5 February 2022", "2023-03-28").as_deref(), Some("2022-02-05"));
+        // sans année, une date qui tombe après la session appartient à l'année d'avant
+        assert_eq!(date_absolue("on December 30th", "2023-01-05").as_deref(), Some("2022-12-30"));
+        assert_eq!(date_absolue("aucune date ici", "2023-03-28"), None);
     }
 }
