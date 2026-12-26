@@ -193,10 +193,14 @@ Church"). A cheap LLM expansion (one call, ≤ 80 output tokens, 8-12 words: syn
 places, verbs) appended to the question before `anima contexte` brings the answer back:
 keyword-in-context 21/24 → 22/24 (Episcopal enters; "church, service, worship…").
 
-Targeted LLM run on the same 24, three passes with expansion: 18, 17, 19 → mean 18.0/24
-against 16.75/24 over four passes without it (17, 17, 16, 17). The gain is not yet
-significant on 24 questions (noise ±1), but it is the only lever that added a new correct
-question (religious activity, 0→1 in all three passes) without a structural loss.
+Targeted LLM run on the same 24: six passes with expansion (18, 17, 19, 20, 18, 16) →
+mean 18.0/24 against seven passes without it (17, 17, 16, 17, 18, 17, 18) → mean 17.14/24.
+Permutation test on the means: p = 0.23 — the difference (+0.86 question) is NOT
+statistically demonstrated; the only structural gain is « religious activity » (0→1 in
+every pass). A BM25-weakness trigger was looked for and NOT found: matched segments and
+top BM25 score do not separate the gains (mean 196 matched) from the losses (109) or the
+unchanged (225 / 289). So no cheap trigger; expansion is either applied everywhere
+(≈ 0.0005 $ per question) or not at all.
 
 Where it lives: not in the deterministic engine — the caller (the agent) expands the
 question and passes the expanded string to `anima contexte`; the window from the temporal
