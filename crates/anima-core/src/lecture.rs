@@ -299,7 +299,25 @@ pub fn contexte_large(
             }
         }
     }
-    let picks = bm25(&segs, question, k_lignes);
+    let mut picks = bm25(&segs, question, k_lignes);
+    let mut note_superl = String::new();
+    if matches!(cadre, Cadre::Derniere | Cadre::Premiere) {
+        let p = bm25(&segs, question, segs.len().max(1));
+        let cle = |i: usize| (segs[i].date.clone(), i);
+        let choisi = if cadre == Cadre::Derniere {
+            p.iter().copied().max_by_key(|&i| cle(i))
+        } else {
+            p.iter().copied().min_by_key(|&i| cle(i))
+        };
+        picks = choisi.map(|i| vec![i]).unwrap_or_default();
+        note_superl = format!(
+            "{} — parmi {} segment(s) pertinent(s), la ligne la plus {} est datée du {} : la date vient de la ligne elle-même.\n",
+            if cadre == Cadre::Derniere { "LA DERNIERE FOIS" } else { "LA PREMIERE FOIS" },
+            p.len(),
+            if cadre == Cadre::Derniere { "récente" } else { "ancienne" },
+            choisi.map(|i| segs[i].date.clone()).unwrap_or_default()
+        );
+    }
     let mut compte: HashMap<String, usize> = HashMap::new();
     for &i in &picks {
         *compte.entry(segs[i].repere.clone()).or_insert(0) += 1;
@@ -311,7 +329,8 @@ pub fn contexte_large(
     // les 2 sessions les plus récentes sont toujours jointes (le présent éclaire le passé)
     let mut par_date: Vec<&conversations::Session> = sess.iter().collect();
     par_date.sort_by(|a, b| b.date.cmp(&a.date));
-    for s in par_date.into_iter().take(2) {
+    let present = if matches!(cadre, Cadre::Derniere | Cadre::Premiere) { 0 } else { 2 };
+    for s in par_date.into_iter().take(present) {
         if !top.iter().any(|x| x.id == s.id) {
             top.push(s);
         }
@@ -328,6 +347,7 @@ pub fn contexte_large(
             au
         ));
     }
+    out.push_str(&note_superl);
     out.push_str(&format!(
         "{} session(s) retenue(s) sur {} — de la plus ancienne à la plus récente.\n",
         top.len(),
@@ -507,5 +527,20 @@ mod tests {
         assert!(c.contains("FENETRE TEMPORELLE"));
         assert!(c.contains("### SESSION 2026-03-20"));
         assert!(!c.contains("### SESSION 2026-03-05"), "la session hors fenêtre n'est pas lue");
+    }
+
+    #[test]
+    fn la_derniere_fois_marche_aussi_dans_le_contexte_large() {
+        let d = tmp("large-derniere");
+        let j = Journal::in_home(&d);
+        let t1 = vec![crate::conversations::Tour { role: "user".into(), texte: "J'ai acheté un sansevieria au marché.".into() }];
+        let t2 = vec![crate::conversations::Tour { role: "user".into(), texte: "J'ai acheté un peace lily au marché.".into() }];
+        crate::conversations::ajouter(&j, "2026-03-05", "s1", "jardin", &t1, "s:test").unwrap();
+        crate::conversations::ajouter(&j, "2026-03-20", "s2", "jardin", &t2, "s:test").unwrap();
+        let evs = j.read_all().unwrap();
+        let c = contexte_large(&evs, "Quelle était la dernière fois où j'ai acheté une plante au marché ?", "2026-03-30", 12, 80);
+        assert!(c.contains("LA DERNIERE FOIS"));
+        assert!(c.contains("### SESSION 2026-03-20"));
+        assert!(!c.contains("### SESSION 2026-03-05"), "seule la session du fait le plus récent est lue");
     }
 }
