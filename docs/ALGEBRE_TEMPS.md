@@ -63,9 +63,13 @@ Nothing in the core calls a model.
 LongMemEval temporal-reasoning questions are the weak spot of the weak types (83.5 % in
 the last run). The feature is kept only if it gains at least two points on that subset.
 
-## Order
+## Order — where we stand
 
-1. Parser + its unit tests (French and English expressions) — this is what moves the score.
-2. Calendar index, rebuilt from the journal, with tests on gaps and bounds.
-3. Wiring into the reader and the CLI (`anima lecture` / `anima contexte`).
-4. Measurement on the temporal subset, then the Studio calendar view on the `front` branch.
+1. **Done (5382ade).** Parser + its unit tests (French and English expressions), CLI
+   `anima temps`. Convention: today = 0, « il y a 3 jours » = j − 3 (2026-12-26 → 2026-12-23).
+2. **Done (8b9aa29).** Wiring into `contexte()` and `contexte_large()`: a window restricts
+   the corpus (sessions and lines) before BM25; « la dernière / la première fois » picks the
+   most recent / oldest matching line.
+3. **Next.** Calendar index, rebuilt from the journal, with tests on gaps and bounds.
+4. Then the measurement on the temporal subset of the bench, and the Studio calendar view on
+   the `front` branch.
