@@ -115,3 +115,14 @@ embeddings with BM25 (core: BM25 only). These are the two levers left for the la
   and every date in the text carries its day number `[jN]`.
 - Re-pass of the 101 failures with the right day: **38 recovered** ($0.38) →
   **437/500 = 87.4 %** (estimate; a clean full run was not affordable).
+
+## v68 — the core, full 500, clean ingestion (26 Dec 01:10)
+
+Full path: v63 ingestion per session (assistant included; 69.6 occurrences per question) →
+`anima registre import` → `anima contexte --large --today <question date>` (OBSERVATIONS block,
+segments, REPERES, 2 recent sessions, [jN]) → two-pass reader → judge.
+
+**420/500 = 84.0 %** ($2.28 + $1.98 ingestion). Bench v61: 430/500 = 86.0 %; published claim: 81.4 %.
+By type: user 97.1 % · assistant 98.2 % · ku 96.2 % · temporal 83.5 % · multi 69.2 % · preference 63.3 %.
+Earlier estimate 87.4 % was optimistic (built from a mixed v65 run and a re-pass); the measured
+end-to-end number is 84.0 %.
