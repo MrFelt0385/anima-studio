@@ -317,7 +317,7 @@ fn regles() -> &'static R {
             avant: Regex::new(r"\b(?:avant le|avant la|before)\s+(.+)$").unwrap(),
             apres: Regex::new(r"\b(?:après le|apres le|après la|apres la|after)\s+(.+)$").unwrap(),
             ilya: Regex::new(r"\bil y a\s+(\d+|[a-zà-ÿ]+)\s+(jours?|semaines?|mois|ans?|années?|annees?)\b").unwrap(),
-            ago: Regex::new(r"\b(\d+|[a-z]+)\s+(days?|weeks?|months?|years?)\s+ago\b").unwrap(),
+            ago: Regex::new(r"\b(\d+|a\s+few|a\s+couple\s+of|a\s+couple|several|quelques|[a-z]+)\s+(days?|weeks?|months?|years?)\s+ago\b").unwrap(),
             dans: Regex::new(r"\bdans\s+(\d+|[a-zà-ÿ]+)\s+(jours?|semaines?|mois|ans?|années?|annees?)\b").unwrap(),
             // "in 3 days" : l'anglais, borné pour ne pas prendre "in" de partout
             aujourdhui: Regex::new(r"\baujourd'?hui\b|\btoday\b").unwrap(),
@@ -550,7 +550,10 @@ fn nombre(s: &str) -> Option<i64> {
     if let Ok(n) = s.parse::<i64>() {
         return Some(n);
     }
-    Some(match s {
+    let s = s.split_whitespace().collect::<Vec<_>>().join(" ");
+    Some(match s.as_str() {
+        "a couple" | "a couple of" => 2,
+        "a few" | "several" | "quelques" => 3,
         "un" | "une" | "one" | "a" => 1,
         "deux" | "two" => 2,
         "trois" | "three" => 3,
@@ -795,6 +798,15 @@ mod tests {
         assert_eq!(q("le lundi 3 mai 2025"), Some(f("2025-05-03", "2025-05-03")));
         // un jour sans quantificateur reste sans réponse typée
         assert_eq!(q("le lundi"), None);
+    }
+
+    #[test]
+    fn durees_approximatives() {
+        let t = "2026-12-26";
+        assert_eq!(q("a couple of days ago"), Some(f("2026-12-24", "2026-12-24")));
+        assert_eq!(q("a few months ago"), Some(f("2026-09-26", "2026-09-26")));
+        assert_eq!(q("several weeks ago"), Some(f("2026-12-05", "2026-12-05")));
+        assert_eq!(q("il y a quelques jours"), Some(f("2026-12-23", "2026-12-23")));
     }
 
     #[test]

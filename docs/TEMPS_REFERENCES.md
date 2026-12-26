@@ -65,6 +65,7 @@ since. `starts`, `finishes`, `overlaps` are not used yet.
 | hier / yesterday | point | j − 1 | `[j−1, j−1]` |
 | avant-hier / the day before yesterday | point | j − 2 | `[j−2, j−2]` |
 | il y a 3 jours / 3 days ago | duration + point | j − 3 | `[j−3, j−3]` |
+| a couple of / a few / several + unit ago | approximate duration | 2 / 3 × unit (calendar months) | `[j, j]` |
 | il y a 2 mois | duration | date − 2 months, day clamped | `[x, x]` |
 | dans 3 jours / in 3 days | point | j + 3 | `[j+3, j+3]` |
 | la semaine dernière / last week | interval | ISO week before | `[Mon−7, Sun−1]` |

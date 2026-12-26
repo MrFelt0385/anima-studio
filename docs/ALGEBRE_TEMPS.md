@@ -75,5 +75,8 @@ the last run). The feature is kept only if it gains at least two points on that 
 3. **Done (7669cb0).** Calendar index (`calendrier.rs`, rebuilt from the journal; tests on
    counts, gaps, months) + `anima calendrier [AAAA-MM]`; « la dernière / la première fois »
    also served in `contexte_large()` (be73d7a).
-4. **Next.** Measurement on the temporal subset of the bench, then the Studio calendar view
+4. **Targeted check done, no LLM** (ea98b12): 23 temporally framed questions of
+   LongMemEval, proof present in 23/23 contexts (22/23 without the window bias). A LLM run
+   on those 23 only, then the full bench, remain to be done. The Studio calendar view is
+   front-end work (to do, in `GUIDE.md`).
    on the `front` branch.
