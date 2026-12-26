@@ -1,43 +1,75 @@
+<div align="center">
+
+<img src="docs/assets/banner.svg" alt="ANIMA Studio — a living, verbatim-first memory for AI assistants" width="760">
+
 # ANIMA Studio
 
-![ANIMA Studio — a living, verbatim-first memory for AI assistants](docs/assets/banner.svg)
+**Give your AI assistant a memory that lasts longer than a chat window.**
 
-**A living memory for an AI assistant — local, single-user, free.**
-The journal is the truth; every index is disposable.
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Rust](https://img.shields.io/badge/Rust-stable-000?logo=rust&logoColor=white)
+![Status](https://img.shields.io/badge/status-v0.1.0--alpha.6-orange)
 
-> Your assistant forgets you between sessions. This one doesn't: a topic comes back, and
-> its goal, its next step and the sentence that proved it are already there.
+</div>
 
-ANIMA Studio is a small Rust memory engine (core library, `anima` CLI, Tauri desktop app)
-that lets an AI agent pick a long-running project back up without being told its goal or
-its state again. Memory is organised by **topic**, like a vault; every fact is a dated,
-hash-chained event in a journal.
+> Close the chat. Come back tomorrow. Ask *« where were we? »* — and the goal, the next
+> step, the deadline and the exact sentence that proved it are already back on the table.
+> That is the whole point of ANIMA Studio.
 
-- **License:** MIT · **Author:** François Bernabe — ORCID [0009-0000-1482-3137](https://orcid.org/0009-0000-1482-3137)
-- **Status:** v0.1.0-alpha.6 — single-user; macOS (Apple Silicon + Intel), Linux and Windows builds
-- **Language:** English (README, docs, code comments, commit history)
+ANIMA Studio is a small, local, free **memory engine** for AI assistants: a Rust core, an
+`anima` command line and a Tauri desktop app. Memory is organised by **topic** — plain
+Markdown notes, like your own vault — and every fact is a dated, hash-chained event in a
+journal you can audit line by line. **No account, no cloud, no API key, no LLM in the core.**
+
+## Why you would want it
+
+- **Your assistant forgets; ANIMA remembers.** Every session starts with a *wake packet*:
+  what is alive, by topic, with its age and its proof — not a summary of everything.
+- **You stay the judge.** A fact is born with an origin, a status and a date. Nothing is
+  ever edited: a correction is a new event, and the old one stays visible in the chain.
+- **It is yours.** Local files, plain Markdown, a hash-chained journal (`anima verify`).
+- **It is honest about its memory.** `anima sante` measures freshness, coherence and
+  traceability and gives one number; `anima docteur` writes the prescription.
+- **It plugs into your tools.** An MCP server out of the box — Claude Code, Cursor,
+  Claude Desktop.
+
+## Five principles
+
+1. **The journal is the only truth** — hash-chained events; nothing is edited, corrections are new events.
+2. **Facts are born with a proof status, not a summary** — origin, status, validity date, arbiter verdict.
+3. **Memory is organised by topic, like a vault** — plain Markdown notes; the core only reads and writes them.
+4. **What is remembered is the verbatim** — full anchor lines, not paraphrases.
+5. **Zero LLM in the core** — deterministic Rust; no API key needed.
+
+## A taste of the wake packet
+
+```text
+— 198 tokens (budget 450), 1 fait(s) référencé(s)
+Aujourd'hui : 2026-12-25 (les [J-N] comptent en jours avant aujourd'hui …)
+## THEME — SUJETS ACTIFS
+- demo : J-0 · 1 faits · Le cockpit tourne sur le port 3002 [F-4QEF1PWT]
+## LE LEVIER — REPÈRES DE TEMPS
+- demo : dernier 2026-12-25 (J-0, j20812) · premier 2026-12-25 « Le cockpit tourne … »
+## VOIX FINE — DERNIERS FAITS
+- [2026-12-25] (J-0, j20812) Le cockpit tourne sur le port 3002 [F-4QEF1PWT]
+```
+
+*(Taken from `sh scripts/dogfood.sh` — a throw-away session you can run yourself.)*
 
 ## Quick start
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/MrFelt0385/anima-studio/main/scripts/install.sh | sh
 anima wake --vault ~/path/to/vault      # the wake packet: the living memory by topic
-anima sante --vault ~/path/to/vault     # memory health: chain, stale facts, contests
-anima docteur --vault ~/path/to/vault  # diagnosis and prescriptions
+anima sante --vault ~/path/to/vault     # memory health: indice, stale facts, contests
+anima docteur --vault ~/path/to/vault   # diagnosis and prescriptions
 ```
 
 From source: `cargo build --release`, then `target/release/anima --help`.
-Use it from Claude Code, Cursor or Claude Desktop through the MCP server: `anima mcp`.
+Through the MCP server: `anima mcp` (config for Claude Code, Cursor and Claude Desktop is on
+the [wiki](https://github.com/MrFelt0385/anima-studio/wiki/MCP-server)).
 
-## Five principles
-
-1. **A journal is the only truth** — hash-chained events; nothing is edited, corrections are new events.
-2. **Facts are born with a proof status, not a summary** — origin, status, validity date, arbiter verdict.
-3. **Memory is organised by topic, like a vault** — plain Markdown notes; the core only reads and writes them.
-4. **What is remembered is the verbatim** — full anchor lines, not paraphrases.
-5. **Zero LLM in the core** — deterministic Rust; no API key needed.
-
-## The benchmark, honestly
+## The scoreboard (and we show the losses)
 
 LongMemEval_S, 500 questions, full haystack (reader: DeepSeek v4.1 flash).
 
@@ -47,44 +79,55 @@ LongMemEval_S, 500 questions, full haystack (reader: DeepSeek v4.1 flash).
 | Selector + temporal prompt | 0.772 |
 | Two-pass reading (evidence table) | 0.814 |
 | **Through the engine's own context** | **0.840** (420/500) |
-| Oracle context | 0.858 |
+| Oracle context — the ceiling | 0.858 |
 
-Every hypothesis — including the 20 that failed — and the judge tiers are on the
-[Benchmark and research](https://github.com/MrFelt0385/anima-studio/wiki/Benchmark-and-research)
-wiki page and in [`docs/RESEARCH.md`](docs/RESEARCH.md).
+That 0.840 is read through the engine's own context; a self-judged run sits above the
+third-party re-score, which is also published. Every hypothesis — the ones that worked
+and the ones that did not — is written down, with its number, in
+[`docs/RESEARCH.md`](docs/RESEARCH.md) and on the
+[Research notes](https://github.com/MrFelt0385/anima-studio/wiki/Research-notes) wiki page.
 
-## Documentation
-
-The **wiki** holds the detailed manual:
+## Documentation — the wiki is the manual
 
 - [How it works](https://github.com/MrFelt0385/anima-studio/wiki/How-it-works) — wake packet, mini packet, search, capture, journal
 - [CLI reference](https://github.com/MrFelt0385/anima-studio/wiki/CLI-reference) — install, import, export & verify, proof contract, occurrence registry, sessions, forget, vault watch
 - [MCP server](https://github.com/MrFelt0385/anima-studio/wiki/MCP-server) — Claude Code, Cursor, Claude Desktop
 - [Memory health and doctor](https://github.com/MrFelt0385/anima-studio/wiki/Memory-health-and-doctor) — `anima sante`, `anima docteur`, the LLM tier
-- [Benchmark and research](https://github.com/MrFelt0385/anima-studio/wiki/Benchmark-and-research)
+- [Benchmark and research](https://github.com/MrFelt0385/anima-studio/wiki/Benchmark-and-research) · [LME priorities](https://github.com/MrFelt0385/anima-studio/wiki/LME-priorities) · [Judge tiers](https://github.com/MrFelt0385/anima-studio/wiki/Judge-tiers)
+- [Research notes](https://github.com/MrFelt0385/anima-studio/wiki/Research-notes) · [Memory health — research](https://github.com/MrFelt0385/anima-studio/wiki/Memory-health-research) · [Time algebra](https://github.com/MrFelt0385/anima-studio/wiki/Time-algebra)
 - [Dogfood and checks](https://github.com/MrFelt0385/anima-studio/wiki/Dogfood-and-checks)
 
-In the repository: [`docs/VISION.md`](docs/VISION.md), [`docs/RESEARCH.md`](docs/RESEARCH.md),
-[`docs/DOGFOOD.md`](docs/DOGFOOD.md), [`CONTRIBUTING.md`](CONTRIBUTING.md).
-
-## Repository layout
+## Repository map
 
 ```
 crates/anima-core/   core: facts, journal, sujets (vault), wake, mini, search, capture,
                      chaleur, session notes, sante, docteur
 crates/anima-cli/    the `anima` command line (also the JSON façade the plugin calls)
 crates/anima-bench/  reproducible stage-0 bench: LongMemEval_S BM25 (no LLM, no key)
-apps/studio/         Tauri 2 desktop app
-docs/                VISION, RESEARCH, SANTE_MEMOIRE, PLAN_V1, assets
+apps/studio/         Tauri 2 desktop app (+ apps/studio/ui/GUIDE.md for the front)
 scripts/             install.sh, dogfood.sh, mcp_smoke.py, verif_post_update.py
-bench/scripts/       bench runners (docteur_llm.py, stale_docteur.py, comptage_*.py)
+bench/               bench runners and per-question logs (bench/logs)
+docs/                VISION, RESEARCH, SANTE_MEMOIRE, ALGEBRE_TEMPS, LME_PRIORITES,
+                     JUGE_TIERS, EVOLUTIONS, DOGFOOD, PLAN_V1, UX_REVIEW, PARITE_PLUGIN,
+                     TEMPS_REFERENCES, ARTICLE_X, assets
 ```
 
-## Contributing
+## Come and build it with us 🛠️
 
-Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). `main` is the stable
-branch; one topic per short-lived branch (`feat/…`, `fix/…`, `docs/…`), merged then
-deleted.
+**Everyone is welcome.** You write Rust, you love front-end, you write docs, or you simply
+have opinions about what memory should feel like — there is room for you here.
+
+- **Front-end**: the Studio (Tauri 2) is where the most remains to do. The `front` branch
+  holds the to-do list and [`apps/studio/ui/GUIDE.md`](apps/studio/ui/GUIDE.md) explains
+  the ground — including how to preview the UI without compiling anything.
+- **Core / Rust**: the open ideas are in [`docs/EVOLUTIONS.md`](docs/EVOLUTIONS.md) —
+  pick one, open an issue, say hello first.
+- **Bugs, ideas, typos**: an issue is always welcome.
+- The work is tracked on the [Anima Studio project board](https://github.com/users/MrFelt0385/projects/1)
+  (Todo / In Progress / Done, sorted by **Area**: Front, Core, Ingestion, Bench).
+
+No question is too small. If you are not sure where to start, open an issue and say hi —
+see [CONTRIBUTING.md](CONTRIBUTING.md) for the branch rules.
 
 ## Contributors
 
@@ -94,4 +137,5 @@ deleted.
 
 ## License
 
-MIT — see [LICENSE](LICENSE). If you use this work, please cite the author's ORCID above.
+MIT — see [LICENSE](LICENSE). If you use this work, please cite the author:
+**François Bernabe — ORCID [0009-0000-1482-3137](https://orcid.org/0009-0000-1482-3137)**.
