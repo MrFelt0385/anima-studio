@@ -126,3 +126,29 @@ segments, REPERES, 2 recent sessions, [jN]) → two-pass reader → judge.
 By type: user 97.1 % · assistant 98.2 % · ku 96.2 % · temporal 83.5 % · multi 69.2 % · preference 63.3 %.
 Earlier estimate 87.4 % was optimistic (built from a mixed v65 run and a re-pass); the measured
 end-to-end number is 84.0 %.
+
+## v72 — the v58 remedies re-tested on today's core context (26 Dec, 19 h)
+
+The 80 failures of v68 were re-run twice on the *current* core context
+(`anima contexte --large --today <date>`, temporal algebra + smart session truncation):
+once with the standard two-pass reader, once with the v58 remedies (numbered registry +
+TOTAL for multi-session, COMPUTED day gaps for temporal, USER PREFERENCES pass for
+preference, ACTUEL / PÉRIMÉ column for knowledge-update). Scripts: `remedes_v72.py`,
+`remedes_v72_base.py` (logs `remedes_v72_res.jsonl`, `remedes_v72_base_res.jsonl`).
+
+| Type | n | standard prompts | with remedies |
+|---|---|---|---|
+| multi-session | 41 | 12 | 11 |
+| temporal-reasoning | 22 | 9 | 10 |
+| single-session-preference | 11 | 5 | 7 |
+| knowledge-update | 3 | 1 | 0 |
+| user / assistant | 3 | 0 | 0 |
+| **Total** | **80** | **27** | **28** |
+
+Reading: **the remedies now bring +1 net (28 vs 27) — noise**. What recovers 27 of the 80
+failures is the current context itself (temporal window bias, smart truncation, ±3 j,
+half-budget cap), not the remedies: `420 + 27 = 447/500 = 89.4 %` projected (upper bound,
+like every failure-only re-pass). The v58 table computed on the old narrow context (12/93
+with remedies alone) is therefore superseded: do not port the remedies into the reader
+prompts; a preference pass (+2/11) is the only one that leans positive and stays
+unproven.
