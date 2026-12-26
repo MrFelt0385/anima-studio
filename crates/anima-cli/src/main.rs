@@ -1919,8 +1919,8 @@ fn sante_cmd(args: &[String]) {
         return;
     }
     println!(
-        "santé mémoire — {} faits ({} vives, {} suppl., {} écartées, {} dormantes) · {} sujets · journal : {}",
-        s.faits, s.vives, s.supplantees, s.ecartees, s.dormantes, s.sujets, journal_msg
+        "santé mémoire — {} faits ({} vives, {} suppl., {} écartées, {} dormantes) · {} sujets · indice {} % · journal : {}",
+        s.faits, s.vives, s.supplantees, s.ecartees, s.dormantes, s.sujets, s.indice, journal_msg
     );
     if vault.is_empty() {
         println!("(sans --vault ni ANIMA_VAULT : pas de sujets chargés — orphelins/échéances/inactivité non calculés)");
@@ -1943,6 +1943,10 @@ fn sante_cmd(args: &[String]) {
     ligne("échéances dépassées", s.echeances_depassees.iter().map(|(t, d)| format!("{t} — {d}")).collect());
     ligne(&format!("sujets sans activité depuis {seuil} j"), s.sans_activite.iter().map(|(t, d)| format!("{t} — {d}")).collect());
     ligne("sujets sans fait", s.sans_fait.clone());
+    ligne("faits périmés (valide jusqu'à dépassée)", s.perimes.clone());
+    ligne("faits sans source", s.sans_source.clone());
+    ligne("doublons (même sujet, même texte)", s.doublons.iter().map(|(a, b)| format!("{a} ≈ {b}")).collect());
+    println!("  chaînes de supplantation : {}", s.chaines);
 }
 
 fn registre_cmd(args: &[String]) {

@@ -90,3 +90,18 @@ extended:
 
 Plus one counter the literature insists on: **forget requests honoured** (today: not
 implemented). And a per-topic line: last touch, live facts, contested, deadline.
+
+## 7. Implemented (26 Dec)
+
+`anima sante` now carries the four dimensions and one number:
+- freshness: `perimes` (live fact whose `valide_jusqu_a` has passed);
+- coherence: `doublons` (same topic, word-jaccard >= 0.8 among live facts), `chaines`
+  (facts with `remplace_par`);
+- traceability: `sans_source` (empty `source` field);
+- orphans & silences: unchanged (orphans, topics without fact, topics asleep N days);
+- `indice` = % of facts that are live, sourced and uncontested.
+
+First run on the real vault (52 facts, 13 topics): indice 94 %, 1 supersession chain,
+2 topics without fact, 0 perime, 0 doublon, 0 sans source.
+Still missing: implicit-conflict detection (needs a reader, cf. STALE), forget requests,
+poisoning, and the view in the Studio app (issue #12).
