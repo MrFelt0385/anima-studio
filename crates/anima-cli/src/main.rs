@@ -1911,16 +1911,46 @@ fn docteur_cmd(args: &[String]) {
     let today = anima_core::sante::aujourd_hui();
     let seuil: u32 = flag(args, "--jours").and_then(|s| s.parse().ok()).unwrap_or(30);
     let s = anima_core::sante::rapport(&st, &sujets_v, &today, seuil);
-    let os = anima_core::docteur::diagnostiquer(&s, &st, &sujets_v, &today);
+    if has_flag(args, "--dossier") {
+        println!("{}", anima_core::docteur::dossier(&st, &sujets_v, &today));
+        return;
+    }
+    let mut os = anima_core::docteur::diagnostiquer(&s, &st, &sujets_v, &today);
+    if let Some(f) = flag(args, "--propositions") {
+        let txt = std::fs::read_to_string(&f).unwrap_or_else(|e| {
+            eprintln!("anima docteur : {f} illisible ({e})");
+            std::process::exit(2);
+        });
+        match anima_core::docteur::lire_propositions(&txt) {
+            Ok(mut v) => os.append(&mut v),
+            Err(e) => {
+                eprintln!("anima docteur : propositions — {e}");
+                std::process::exit(2);
+            }
+        }
+    }
     if let Some(id) = flag(args, "--appliquer") {
         match os.iter().find(|o| o.id.eq_ignore_ascii_case(&id)) {
-            Some(o) => match anima_core::docteur::appliquer(&j, o, &today) {
-                Ok(msg) => println!("{msg}"),
-                Err(e) => {
-                    eprintln!("{e}");
-                    std::process::exit(1);
+            Some(o) => {
+                let inconnu = match &o.soin {
+                    anima_core::docteur::Soin::Fusionner { garde, ancien } => {
+                        st.get(garde).is_none() || st.get(ancien).is_none()
+                    }
+                    anima_core::docteur::Soin::Ecarter { fait, .. } => st.get(fait).is_none(),
+                    anima_core::docteur::Soin::ALaMain { .. } => false,
+                };
+                if inconnu {
+                    eprintln!("anima docteur : {} cite un fait inconnu — rien appliqué", o.id);
+                    std::process::exit(2);
                 }
-            },
+                match anima_core::docteur::appliquer(&j, o, &today) {
+                    Ok(msg) => println!("{msg}"),
+                    Err(e) => {
+                        eprintln!("{e}");
+                        std::process::exit(1);
+                    }
+                }
+            }
             None => {
                 eprintln!("anima docteur : ordonnance {id} inconnue");
                 std::process::exit(2);
@@ -1945,7 +1975,7 @@ fn docteur_cmd(args: &[String]) {
         println!("{}", o.ligne());
     }
     if os.iter().any(|o| o.applicable()) {
-        println!("Aucune écriture faite. `anima docteur --appliquer O1` applique une ordonnance (elle est un événement du journal).");
+        println!("Aucune écriture faite. `anima docteur --appliquer <id>` (O1, L1…) applique une ordonnance (elle est un événement du journal).");
     }
 }
 
