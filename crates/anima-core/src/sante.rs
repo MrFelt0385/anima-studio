@@ -62,7 +62,7 @@ pub struct Sante {
     pub sans_source: Vec<String>,                    // id
     pub doublons: Vec<(String, String)>,             // (id1, id2) — même sujet, même texte
     pub chaines: usize,                              // faits supplantés par un autre (remplace_par)
-    pub indice: u32,                                 // % de faits vifs, sourcés, non contestés
+    pub indice: u32,                                 // % de faits VIFS sourcés, non contestés
 }
 
 impl Sante {
@@ -129,8 +129,10 @@ pub fn rapport(facts: &Facts, sujets: &[Sujet], today: &str, seuil_jours: u32) -
             sains += 1;
         }
     }
-    if s.faits > 0 {
-        s.indice = ((sains * 100) / s.faits) as u32;
+    // l'indice porte sur les faits VIVANTS : un fait supplanté ou écarté est de
+    // l'historique sain, pas une maladie
+    if s.vives > 0 {
+        s.indice = ((sains * 100) / s.vives) as u32;
     }
     // doublons parmi les faits vifs, même sujet, texte quasi égal
     for i in 0..faits_vifs.len() {
@@ -248,5 +250,29 @@ mod tests {
         assert_eq!(s.doublons.len(), 1, "a et b disent la même chose");
         assert_eq!(s.chaines, 0);
         assert_eq!(s.indice, 100, "trois faits vifs, sourcés, non contestés");
+    }
+    #[test]
+    fn un_fait_ecarte_ne_pese_pas_sur_l_indice() {
+        let d = std::env::temp_dir().join(format!(
+            "anima-sante3-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        std::fs::create_dir_all(&d).unwrap();
+        let j = Journal::in_home(&d);
+        for t in ["Le premier fait est vrai", "Le second fait est mort et enterre"] {
+            crate::arbitre::soumettre(&j, &NewFact {
+                sujet: "alpha".into(), texte: t.into(), preuve: Preuve::Rapporte,
+                source: "s:t".into(), ..Default::default()
+            }).unwrap();
+        }
+        let fs = Facts::from_events(&j.read_all().unwrap());
+        let mort = fs.facts.iter().find(|f| f.texte.contains("mort")).unwrap().id.clone();
+        crate::facts::ecarter(&j, &mort, "test", "A-2").unwrap();
+        let apres = Facts::from_events(&j.read_all().unwrap());
+        let s = rapport(&apres, &[], "2026-12-25", 30);
+        assert_eq!(s.vives, 1);
+        assert_eq!(s.ecartees, 1);
+        assert_eq!(s.indice, 100, "un fait ecarte est de l'historique, pas une maladie");
     }
 }

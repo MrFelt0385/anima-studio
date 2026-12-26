@@ -99,7 +99,8 @@ implemented). And a per-topic line: last touch, live facts, contested, deadline.
   (facts with `remplace_par`);
 - traceability: `sans_source` (empty `source` field);
 - orphans & silences: unchanged (orphans, topics without fact, topics asleep N days);
-- `indice` = % of facts that are live, sourced and uncontested.
+- `indice` = % of **live** facts that are sourced and uncontested (a superseded or
+  discarded fact is history, not a disease — it must not drag the index down).
 
 First run on the real vault (52 facts, 13 topics): indice 94 %, 1 supersession chain,
 2 topics without fact, 0 perime, 0 doublon, 0 sans source.
