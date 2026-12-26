@@ -141,3 +141,23 @@ Everything tried on top of E1-11 since (routing, sweep, k=8, verification, role 
 Threshold used during the « stars » cycle (« polishing »): any positive effect is kept. Under it the only candidate is the GOÛTS block: +0.3 pt overall (0.883 vs 0.881, p = 0.84), preference subset 0.75 → 0.82 (n=20).
 
 Not kept: ingestion ledger; call-1 sharding (6–10 $ per run for an expected +2 pts); anticipatory cards; frontier reader (out of budget).
+
+## E1-29 — the engine's own context, end to end (26 Dec)
+
+The reading ledger the earlier cycles rejected ("ingestion ledger: not kept") came back as the
+occurrence registry, and it is what closed the gap between the bench protocol and the product.
+
+| Step | What changed | Score (LongMemEval-S, 500 q) |
+| --- | --- | --- |
+| v62 | core path: LLM extraction → `anima registre import` → registry read | 139/500 = 27.8 % |
+| v64 | `anima contexte --large`: BM25 sessions, lines, 60k-char budget | 370/500 = 74.0 % |
+| v64a | lines = ~240-char segments kept whole; budget shared over sessions | 385/500 = 77.0 % |
+| v64b | + REPERES (first/last date, jN) + the 2 most recent sessions | 394/500 = 78.8 % |
+| v65 | + OBSERVATIONS block (facts + occurrences from the registry) | 399/500 = 79.8 % |
+| v68 | + clean ingestion (per-session, assistant included, 69.6 occ/q) + `--today` (question date) + dates `[jN]` | **420/500 = 84.0 %** |
+
+The bug that cost the most: the context took the system date as "today", so every relative
+duration (weeks/months ago) was computed from the wrong day (49 of 101 failures were temporal).
+
+Remaining: multi-session 69.2 % and preference 63.3 %. The ingestion only sees 6–12 of the 53
+sessions per question; a full-haystack ingestion would cost ~16 $ and ~5 h. Not run.
