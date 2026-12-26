@@ -16,7 +16,7 @@ a time, with the negative results kept on file.
 
 - **License:** MIT
 - **Author:** François Bernabe — ORCID [0009-0000-1482-3137](https://orcid.org/0009-0000-1482-3137)
-- **Status:** v0.1.0-alpha.5 — single-user; macOS, Linux and Windows builds
+- **Status:** v0.1.0-alpha.6 — single-user; macOS (Apple Silicon + Intel), Linux and Windows builds
 - **Language:** English (README, docs, code comments, commit history). The personal vault data used in development is French.
 
 **Jump to:** [Why it exists](#why-it-exists) · [How it works](#how-it-works-the-mechanisms) ·

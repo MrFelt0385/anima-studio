@@ -13,7 +13,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15
+          # macOS arm64 is cross-built from the Intel runner: GitHub-hosted
+          # macOS arm64 runners (macos-15) are frequently starved and jobs get
+          # cancelled after 15 min of queueing ("not acquired by Runner").
+          - os: macos-15-intel
             triple: aarch64-apple-darwin
           - os: macos-15-intel
             triple: x86_64-apple-darwin
@@ -25,16 +28,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.triple }}
       - name: Build CLI and bench
-        run: cargo build --release -p anima-cli -p anima-bench
+        run: cargo build --release --target ${{ matrix.triple }} -p anima-cli -p anima-bench
       - name: Package
         shell: bash
         run: |
           mkdir -p dist
           if [ "${{ runner.os }}" = "Windows" ]; then
-            tar -czf "dist/anima-${{ matrix.triple }}.tar.gz" -C target/release anima.exe anima-bench.exe
+            tar -czf "dist/anima-${{ matrix.triple }}.tar.gz" -C "target/${{ matrix.triple }}/release" anima.exe anima-bench.exe
           else
-            tar -czf "dist/anima-${{ matrix.triple }}.tar.gz" -C target/release anima anima-bench
+            tar -czf "dist/anima-${{ matrix.triple }}.tar.gz" -C "target/${{ matrix.triple }}/release" anima anima-bench
           fi
       - name: Attach to the release
         uses: softprops/action-gh-release@v2
