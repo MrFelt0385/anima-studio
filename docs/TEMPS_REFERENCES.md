@@ -21,7 +21,8 @@ In `temps.rs` today:
 - DATE → `Quand::Fenetre { du, au }`, `du == au` for one day. A month or a year is a span:
   « mai 2025 » = [2025-05-01, 2025-05-31], never a fake mid-May day.
 - DURATION → a translation applied to a date (`il y a N jours`, `N days ago`).
-- SET → not handled yet (see §6).
+- SET → `Quand::Ensembles { jours }` : « tous les lundis », « chaque mardi », « every Monday »
+  (0 = lundi … 6 = dimanche), the reader filters the lines on that weekday.
 
 ## 2. Reichenbach: S, E, R
 
@@ -86,6 +87,8 @@ since. `starts`, `finishes`, `overlaps` are not used yet.
    `the day before/after X` → `Quand::Decalage { delta, base }`; if X is a date the result
    is immediate, otherwise the reader resolves the date of X (BM25) and reads that day.
 2. **Sets (TIMEX3 SET).** `tous les lundis`, `chaque mois` are periodic sets, not intervals.
+   **Partly done:** weekdays with a quantifier (`tous les lundis`, `chaque mardi`,
+   `every Monday`, `en semaine`); no monthly or every-N-days sets yet.
 3. **Under-specified dates.** `un vendredi` (which one?), `le 3` (of which month?). SUTime
    uses the verb tense and the surrounding references. `le 3 mai` without a year takes the
    year of `today` — right for a question written now, wrong for an old sentence.

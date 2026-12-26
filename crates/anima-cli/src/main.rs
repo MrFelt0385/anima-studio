@@ -519,6 +519,11 @@ fn temps_cmd(args: &[String]) {
             "« {q} » → {} de « {base} » (décalage {delta:+}) : la date de « {base} » sera résolue par le lecteur",
             if delta < 0 { "la veille" } else { "le lendemain" }
         ),
+        Some(Quand::Ensembles { jours }) => {
+            const NOMS: [&str; 7] = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
+            let n: Vec<&str> = jours.iter().map(|&n| NOMS[n as usize]).collect();
+            println!("« {q} » → ensemble : {}", n.join(", "));
+        }
         Some(Quand::Derniere) => println!("« {q} » → la dernière fois"),
         Some(Quand::Premiere) => println!("« {q} » → la première fois"),
         None => println!("« {q} » → aucune expression de date reconnue"),

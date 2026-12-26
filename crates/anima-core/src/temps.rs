@@ -26,6 +26,8 @@ pub enum Quand {
     /// Décalage depuis un repère (R, Reichenbach) nommé par du texte :
     /// « la veille de mon entretien » → delta −1, base « mon entretien ».
     Decalage { delta: i64, base: String },
+    /// Ensemble périodique (TIMEX3 SET) : jours de la semaine, 0 = lundi … 6 = dimanche.
+    Ensembles { jours: Vec<u32> },
 }
 
 impl Quand {
@@ -142,6 +144,33 @@ pub fn comprendre(question: &str, today: &str) -> Option<Quand> {
         return Some(Quand::Fenetre { du: d, au: a });
     }
 
+    // 5. Ensembles (TIMEX3 SET) : tous les lundis, chaque mardi, en semaine.
+    if let Some(w) = ensemble(&q) {
+        return Some(w);
+    }
+
+    None
+}
+
+/// Ensembles périodiques (TIMEX3 SET) : un jour de semaine désigné par un quantificateur.
+fn ensemble(q: &str) -> Option<Quand> {
+    if let Some(c) = regles().ensemble.captures(q) {
+        let mot = c[1].to_lowercase();
+        let num = match mot.as_str() {
+            "lundi" | "monday" => 0,
+            "mardi" | "tuesday" => 1,
+            "mercredi" | "wednesday" => 2,
+            "jeudi" | "thursday" => 3,
+            "vendredi" | "friday" => 4,
+            "samedi" | "saturday" => 5,
+            "dimanche" | "sunday" => 6,
+            _ => return None,
+        };
+        return Some(Quand::Ensembles { jours: vec![num] });
+    }
+    if q.contains("en semaine") || q.contains("days of the week") || q.contains("weekdays") {
+        return Some(Quand::Ensembles { jours: vec![0, 1, 2, 3, 4] });
+    }
     None
 }
 
@@ -188,6 +217,7 @@ struct R {
     jour_avant: Regex,
     jour_apres: Regex,
     day_before_after: Regex,
+    ensemble: Regex,
 }
 
 const MOIS_MOT: &str = "janvier|janv|january|jan|février|fevrier|february|feb|mars|march|avril|avr|april|mai|may|juin|june|juillet|juil|july|août|aout|august|aug|septembre|sept|september|sep|octobre|oct|october|novembre|nov|november|décembre|decembre|dec|december|déc";
@@ -230,6 +260,7 @@ fn regles() -> &'static R {
             jour_avant: Regex::new(r"\b(?:le\s+)?jour\s+(?:avant|before)\s+(.+)$").unwrap(),
             jour_apres: Regex::new(r"\b(?:le\s+)?jour\s+(?:après|apres|after)\s+(.+)$").unwrap(),
             day_before_after: Regex::new(r"\b(?:the\s+)?day\s+(before|after)\s+(.+)$").unwrap(),
+            ensemble: Regex::new(r"\b(?:tous\s+les|toutes\s+les|chaque|every)\s+(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?\b").unwrap(),
         }
     })
 }
@@ -644,6 +675,18 @@ mod tests {
             comprendre("the day before yesterday", t),
             Some(Quand::Fenetre { du: jour("2026-12-24"), au: jour("2026-12-24") })
         );
+    }
+
+    #[test]
+    fn ensembles() {
+        assert_eq!(q("Qu'est-ce que je fais tous les lundis ?"), Some(Quand::Ensembles { jours: vec![0] }));
+        assert_eq!(q("chaque mardi"), Some(Quand::Ensembles { jours: vec![1] }));
+        assert_eq!(q("every Monday"), Some(Quand::Ensembles { jours: vec![0] }));
+        assert_eq!(q("every sunday"), Some(Quand::Ensembles { jours: vec![6] }));
+        // Une date précise ne devient pas un ensemble.
+        assert_eq!(q("le lundi 3 mai 2025"), Some(f("2025-05-03", "2025-05-03")));
+        // un jour sans quantificateur reste sans réponse typée
+        assert_eq!(q("le lundi"), None);
     }
 
     #[test]

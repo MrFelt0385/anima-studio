@@ -112,6 +112,8 @@ enum Cadre {
     Premiere,
     /// Temps de référence (Reichenbach) : la date de `base` plus `delta`.
     Reference { delta: i64, base: String },
+    /// Ensemble de jours de semaine (TIMEX3 SET), 0 = lundi … 6 = dimanche.
+    Ensemble { jours: Vec<u32> },
 }
 
 fn cadre(question: &str, today: &str) -> Cadre {
@@ -120,9 +122,20 @@ fn cadre(question: &str, today: &str) -> Cadre {
         Some(Quand::Derniere) => Cadre::Derniere,
         Some(Quand::Premiere) => Cadre::Premiere,
         Some(Quand::Decalage { delta, base }) => Cadre::Reference { delta, base },
+        Some(Quand::Ensembles { jours }) => Cadre::Ensemble { jours },
         None => Cadre::Aucun,
     }
 }
+
+/// Jour de la semaine d'un jour absolu : 0 = lundi … 6 = dimanche.
+/// Le 1970-01-01 (j0) était un jeudi (3).
+fn jour_semaine(j: i64) -> u32 {
+    (j + 3).rem_euclid(7) as u32
+}
+
+const NOMS_JOURS: [&str; 7] = [
+    "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche",
+];
 
 /// La ligne tombe-t-elle dans la fenêtre (toujours dans le cadre pour Aucun/Superlatif) ?
 fn garde(date: &str, cadre: &Cadre) -> bool {
@@ -131,6 +144,7 @@ fn garde(date: &str, cadre: &Cadre) -> bool {
             let j = jour_absolu(date);
             j >= *du && j <= *au
         }
+        Cadre::Ensemble { jours } => jours.contains(&jour_semaine(jour_absolu(date))),
         _ => true,
     }
 }
@@ -216,6 +230,20 @@ fn selection(toutes: &[Ligne], question: &str, cadre: &Cadre, k: usize) -> (Vec<
             } else {
                 p.into_iter().map(|x| dans[x]).collect()
             };
+            (picks, dans.len(), note)
+        }
+        Cadre::Ensemble { jours } => {
+            let dans: Vec<usize> = (0..toutes.len())
+                .filter(|&i| jours.contains(&jour_semaine(jour_absolu(&toutes[i].date))))
+                .collect();
+            let corpus: Vec<Ligne> = dans.iter().map(|&i| toutes[i].clone()).collect();
+            let picks: Vec<usize> = bm25(&corpus, question, k).into_iter().map(|x| dans[x]).collect();
+            let noms: Vec<&str> = jours.iter().map(|&n| NOMS_JOURS[n as usize]).collect();
+            let note = format!(
+                "ENSEMBLE — {} : {} ligne(s) du journal tombent ce(s) jour(s).\n",
+                noms.join(", "),
+                dans.len()
+            );
             (picks, dans.len(), note)
         }
         Cadre::Aucun => (bm25(toutes, question, k), toutes.len(), String::new()),
@@ -584,6 +612,20 @@ mod tests {
         assert!(c.contains("FENETRE TEMPORELLE"));
         assert!(c.contains("### SESSION 2026-03-20"));
         assert!(!c.contains("### SESSION 2026-03-05"), "la session hors fenêtre n'est pas lue");
+    }
+
+    #[test]
+    fn un_ensemble_filtre_par_jour_de_semaine() {
+        let d = tmp("ensemble");
+        let j = Journal::in_home(&d);
+        // 2026-03-02 = lundi ; 2026-03-03 = mardi.
+        j.add("fait_cree", "A-2", Some("F-LUN"), Some("jardin"), None, json!({"texte":"jardinage du lundi","valide_du":"2026-03-02"})).unwrap();
+        j.add("fait_cree", "A-2", Some("F-MAR"), Some("jardin"), None, json!({"texte":"jardinage du mardi","valide_du":"2026-03-03"})).unwrap();
+        let evs = j.read_all().unwrap();
+        let c = contexte(&evs, "Qu'est-ce que je fais tous les lundis au jardin ?", "2026-03-30", 10);
+        assert!(c.contains("ENSEMBLE"), "{c}");
+        assert!(c.contains("F-LUN"), "le lundi est retenu : {c}");
+        assert!(!c.contains("F-MAR"), "le mardi est écarté : {c}");
     }
 
     #[test]
