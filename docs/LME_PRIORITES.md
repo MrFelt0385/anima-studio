@@ -152,3 +152,23 @@ like every failure-only re-pass). The v58 table computed on the old narrow conte
 with remedies alone) is therefore superseded: do not port the remedies into the reader
 prompts; a preference pass (+2/11) is the only one that leans positive and stays
 unproven.
+
+## v72b — free diagnostic of the 53 failures left (26 Dec, 19 h 45)
+
+After v72, 53 questions still fail (the 80 v68 failures minus the 27 recovered by the
+current context). Their context was rebuilt (`anima contexte --large --today`) and
+searched for the significant words of the gold answer (`diag_echecs_v72.py`, free):
+
+| Type | n | gold word in context | ratio of gold words found |
+|---|---|---|---|
+| multi-session | 29 | 14 (48 %) | 0.43 |
+| temporal-reasoning | 13 | 11 (85 %) | 0.72 |
+| single-session-preference | 6 | 6 (100 %) | 0.80 |
+| user / knowledge-update / assistant | 5 | 2 | — |
+| **Total** | **53** | **33 (62 %)** | |
+
+Reading: **33 of 53 failures still have their evidence in the context** — the reader is
+the bottleneck (temporal, preference); **20 have none** — retrieval is (15 of the 29
+multi-session). Skipped preferences read like counting answers ("5 evening-related
+mentions, so there are 5 in total"): the standard count-oriented `SYS_TABLE` /
+`SYS_ANSWER` prompts are unfit for a recommendation question.
