@@ -172,3 +172,23 @@ the bottleneck (temporal, preference); **20 have none** — retrieval is (15 of 
 multi-session). Skipped preferences read like counting answers ("5 evening-related
 mentions, so there are 5 in total"): the standard count-oriented `SYS_TABLE` /
 `SYS_ANSWER` prompts are unfit for a recommendation question.
+
+## v73 — a recommendation prompt for preference questions (26 Dec, 20 h)
+
+Preference questions are not counting questions: with the standard count-oriented
+`SYS_TABLE` / `SYS_ANSWER` the reader answered "5 evening-related mentions, so there are 5
+in total" to "suggest activities for the evening". New one-pass prompt `SYS_REC` (no
+table: read the context for the user's tastes, recommend ONE concrete thing and name the
+items from the context), `pref_v73.py` / `pref_v73b.py`.
+
+- v73 (first wording): 2/6 on the six failing preference questions — the model still
+  produced "TABLEAU DE PREUVES" tables for three of them.
+- v73b (adds "ONE short sentence of plain prose — never a table, never a heading, never a
+  list", 120 tokens): **6/6** on those six, then **28/30 = 93 %** on all 30 preference
+  questions (v68: 19/30 = 63.3 %). 9 of the 11 v68 preference failures are recovered and
+  the 19 v68 successes are all kept.
+- Against the v72 standard-prompt re-pass on today's context (24/30), the prompt adds
+  +4. Projected total: 447 + 4 = **451/500 = 90.2 %** (projection, not a full re-run).
+
+Remaining misses: qi135 (hotel in Miami → answered about a Seattle hotel) and qi153 (NAS
+→ advice given but the judge wanted the storage-capacity constraint named).
