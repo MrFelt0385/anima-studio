@@ -25,6 +25,15 @@ branch.
 `sh scripts/branche.sh feat/chrono-type-filter` prepares a fresh branch from
 an up-to-date `main` (it refuses to run if your working copy is dirty).
 
+## Interface work — the `front` branch
+
+The Studio interface has its own working branch: **`front`**. Open your UI pull
+request against `front` (fork → branch → PR), not against `main`. `front` carries
+`apps/studio/ui/GUIDE.md`: the 8 views, the reusable CSS classes and tokens, the
+Tauri commands, the identity rules, and the ideas still open — everything needed
+to work without reading the rest of the code. When a batch has been tested,
+`front` is merged into `main`.
+
 ## If you don't have write access
 
 Fork the repository, create a branch in your fork from `main`, and open a Pull
