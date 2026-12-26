@@ -145,3 +145,17 @@ missed (F-6QSBY2B0 ~ F-Z9EGNVPR on noritaka-anime).
 - `anima snapshot` must add `"sante": Sante::to_json(30, journal_msg)` and
   `"ordonnances": [diagnostiquer(...).to_json()]` to the JSON the UI reads.
 - Pitfall: the `.panneau` blocks are hidden while `body.sans-ecriture` is set.
+
+## 11. Implicit conflicts on STALE (26 Dec)
+
+STALE (arXiv 2605.06527 ; HF `STALEproj/STALE`, 400 instances : M_old, M_new, un conflit
+implicite) passé au docteur par `bench/scripts/stale_docteur.py` : chaque instance devient
+un dossier de deux faits datés (F-OLD, F-NEW, sans étiquette), prompt du docteur, puis on
+regarde l'ordonnance.
+
+- 100 conflits : **95/100** écarts portent sur l'ancien fait ; 4 sans ordonnance, 1 autre.
+- 100 paires non liées (M_old de i + M_new de j) : 84/100 sans ordonnance ; les 16 cas
+  signalés ressemblent à de vrais conflits créés par le mélange (Seattle vs « living out of
+  a carry-on » ; vie en pause vs entraînement au marathon ; soirées libres vs boulangerie
+  qui ouvre à 3 h 45). Le taux de fausse alarme n'est donc pas mesurable par paires
+  aléatoires.
