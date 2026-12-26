@@ -96,9 +96,10 @@ Left, in order of expected impact:
   journal stays the truth.
 - **Memory health in the app — à finir.** `anima sante` exists in the CLI (orphans,
   contested facts, overdue deadlines, idle topics); the Studio UI does not show it.
-- **Temporal algebra in the engine — à finir.** `[jN]` ordinals and ISO dates are
-  annotated; the operators ("3 days before", "last time", "between X and Y") are not there.
-  *Problem:* needs a date parser.
+- **Temporal algebra in the engine — done (26 Dec).** Date translator (windows, civil
+  periods, Reichenbach reference time, relative weekdays, weekday sets, approximate
+  durations, calendar months), wired into the reader as a bias, calendar index. Design and
+  measures: `docs/ALGEBRE_TEMPS.md`.
 - **Shared journal / multi-agent with permissions** — namespaces, read-only vs write
   access. *Problem:* contradicts the single-user, local-first design at the start.
 - **Interoperable export/import — à finir.** `anima export` (md / json) and the `anima
@@ -136,3 +137,13 @@ The snapshot would need to carry the day list.
 
 **Status.** To do — front-end work for the Tauri app, open to a contributor
 (`apps/studio/ui/GUIDE.md`, Open ideas). Not for the core team now.
+
+## Query expansion — measured, not adopted
+
+**Idea.** Before `anima contexte`, a short LLM call appends 8-12 words (synonyms, places,
+verbs) to the question so the BM25 reaches turns that share no word with it
+(« religious activity » → « church, service »).
+
+**Measured (26 Dec, 24 framed questions).** Keyword-in-context 21/24 → 22/24; reader score
+18.0/24 over six passes against 17.14/24 over seven (permutation p = 0.23 — not proven).
+No BM25-weakness trigger found. Details: `docs/RESEARCH.md`.
