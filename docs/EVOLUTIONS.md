@@ -96,9 +96,6 @@ Left, in order of expected impact:
   journal stays the truth.
 - **Memory health in the app — à finir.** `anima sante` exists in the CLI (orphans,
   contested facts, overdue deadlines, idle topics); the Studio UI does not show it.
-- **Verbatim contracts** — mark certain sentences (proofs, decisions, numbers) as
-  non-negotiable and always injected first. *Problem:* the journal is immutable — a
-  contract needs its own event kind and a way to release it.
 - **Temporal algebra in the engine — à finir.** `[jN]` ordinals and ISO dates are
   annotated; the operators ("3 days before", "last time", "between X and Y") are not there.
   *Problem:* needs a date parser.

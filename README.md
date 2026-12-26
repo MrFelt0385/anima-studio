@@ -5,6 +5,9 @@
 **A living memory for an AI assistant — local, single-user, free.**
 The journal is the truth; every index is disposable.
 
+> Your assistant forgets you between sessions. This one doesn't: a topic comes back, and
+> its goal, its next step and the sentence that proved it are already there.
+
 ANIMA Studio is a small Rust memory engine (core library, `anima` CLI, Tauri desktop app)
 that lets an AI agent pick a long-running project back up without being told its goal or
 its state again. It was born from a question about human memory — how a mind holds *topics*
@@ -13,8 +16,14 @@ a time, with the negative results kept on file.
 
 - **License:** MIT
 - **Author:** François Bernabe — ORCID [0009-0000-1482-3137](https://orcid.org/0009-0000-1482-3137)
-- **Status:** v1.0 — single-user, macOS first
+- **Status:** v0.1.0-alpha.5 — single-user; macOS, Linux and Windows builds
 - **Language:** English (README, docs, code comments, commit history). The personal vault data used in development is French.
+
+**Jump to:** [Why it exists](#why-it-exists) · [How it works](#how-it-works-the-mechanisms) ·
+[The benchmark, honestly](#the-benchmark-honestly) · [Quick start](#quick-start) ·
+[MCP](#use-it-from-claude-code--cursor--claude-desktop-mcp) · [Install](#install) ·
+[Import](#import-an-existing-history) · [Occurrence registry](#occurrence-registry--the-dated-list-of-what-happened) ·
+[Memory health](#memory-health) · [Dogfood](#dogfood) · [License](#license)
 
 ---
 
