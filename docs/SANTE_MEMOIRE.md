@@ -105,3 +105,19 @@ First run on the real vault (52 facts, 13 topics): indice 94 %, 1 supersession c
 2 topics without fact, 0 perime, 0 doublon, 0 sans source.
 Still missing: implicit-conflict detection (needs a reader, cf. STALE), forget requests,
 poisoning, and the view in the Studio app (issue #12).
+
+## 8. Memory doctor (26 Dec)
+
+`anima docteur [--vault V] [--jours N] [--json] [--appliquer O1]`
+- diagnosis (deterministic, no LLM): doublons, perimes, contestes, orphelins, echeances
+  depassees, sujets sans fait -> numbered ordonnances O1, O2, ...
+- two cures are applicable by the tool: **Fusionner** (supplant the duplicate by the most
+  recent fact) and **EcarterPerime**; each writes ONE journal event (`fait_supplante` /
+  `fait_ecarte`), so the cure is auditable and reversible;
+- the rest is « a la main » (arbitrate a contested fact, attach an orphan, push a
+  deadline, feed an empty topic);
+- nothing is written without `--appliquer`.
+
+Reserved for the LLM step, always under user validation: implicit conflicts (STALE),
+semantic duplicates, and drafting a fact for an empty topic - the doctor would propose,
+the user accepts, then the event is written.

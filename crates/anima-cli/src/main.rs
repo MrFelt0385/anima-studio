@@ -1894,6 +1894,61 @@ fn verify_cmd(args: &[String]) {
     }
 }
 
+/// `anima docteur [--vault <vault>] [--jours 30] [--json] [--appliquer O1]` — diagnostic de
+/// la mémoire et ordonnances. Sans `--appliquer`, rien ne s'écrit.
+fn docteur_cmd(args: &[String]) {
+    let h = home::anima_home();
+    let (_, st) = etat(&h);
+    let j = Journal::in_home(&h);
+    let vault = flag(args, "--vault")
+        .or_else(|| std::env::var("ANIMA_VAULT").ok())
+        .unwrap_or_default();
+    let sujets_v = if vault.is_empty() {
+        Vec::new()
+    } else {
+        anima_core::sujets::charger_sujets(&std::path::Path::new(&vault).join("2-Chantiers"))
+    };
+    let today = anima_core::sante::aujourd_hui();
+    let seuil: u32 = flag(args, "--jours").and_then(|s| s.parse().ok()).unwrap_or(30);
+    let s = anima_core::sante::rapport(&st, &sujets_v, &today, seuil);
+    let os = anima_core::docteur::diagnostiquer(&s, &st, &sujets_v, &today);
+    if let Some(id) = flag(args, "--appliquer") {
+        match os.iter().find(|o| o.id.eq_ignore_ascii_case(&id)) {
+            Some(o) => match anima_core::docteur::appliquer(&j, o, &today) {
+                Ok(msg) => println!("{msg}"),
+                Err(e) => {
+                    eprintln!("{e}");
+                    std::process::exit(1);
+                }
+            },
+            None => {
+                eprintln!("anima docteur : ordonnance {id} inconnue");
+                std::process::exit(2);
+            }
+        }
+        return;
+    }
+    if has_flag(args, "--json") {
+        let js: Vec<_> = os.iter().map(|o| o.to_json()).collect();
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({"indice": s.indice, "ordonnances": js}))
+                .unwrap_or_default()
+        );
+        return;
+    }
+    println!("memory doctor — indice {} % · {} ordonnance(s)", s.indice, os.len());
+    if os.is_empty() {
+        println!("  rien à soigner : la mémoire est saine");
+    }
+    for o in &os {
+        println!("{}", o.ligne());
+    }
+    if os.iter().any(|o| o.applicable()) {
+        println!("Aucune écriture faite. `anima docteur --appliquer O1` applique une ordonnance (elle est un événement du journal).");
+    }
+}
+
 /// `anima sante [--vault <vault>] [--jours 30] [--json]` — santé mémoire, lecture seule.
 fn sante_cmd(args: &[String]) {
     let h = home::anima_home();
@@ -2181,6 +2236,7 @@ fn main() {
         Some("veille") => veille_cmd(&args[1..]),
         Some("verify") => verify_cmd(&args[1..]),
         Some("sante") => sante_cmd(&args[1..]),
+        Some("docteur") => docteur_cmd(&args[1..]),
         Some("registre") => registre_cmd(&args[1..]),
         Some("contexte") => contexte_cmd(&args[1..]),
         Some("session") => conv_session_cmd(&args[1..]),
