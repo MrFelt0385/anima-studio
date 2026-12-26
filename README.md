@@ -23,7 +23,7 @@ a time, with the negative results kept on file.
 [The benchmark, honestly](#the-benchmark-honestly) · [Quick start](#quick-start) ·
 [MCP](#use-it-from-claude-code--cursor--claude-desktop-mcp) · [Install](#install) ·
 [Import](#import-an-existing-history) · [Occurrence registry](#occurrence-registry--the-dated-list-of-what-happened) ·
-[Memory health](#memory-health) · [Dogfood](#dogfood) · [Contributors](#contributors) · [License](#license)
+[Memory health](#memory-health) · [Dogfood](#dogfood) · [Contributing](#contributing) · [Contributors](#contributors) · [License](#license)
 
 ---
 
@@ -353,6 +353,13 @@ then the MCP server through `scripts/mcp_smoke.py` (9/9 checks). Real output: `d
   (`scripts/`, 14/14) — installed on all 9 Hermes profiles.
 - The **research record** (what was tested, what failed, exact numbers) in `docs/`.
 - No personal data: the vault and journal used in development are private and excluded.
+
+## Contributing
+
+Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). `main` is the
+stable branch; one topic per short-lived branch (`feat/…`, `fix/…`, `docs/…`),
+merged then deleted. `sh scripts/branche.sh <type/subject>` prepares one from an
+up-to-date `main`. Without write access: fork, branch, Pull Request.
 
 ## Contributors
 
