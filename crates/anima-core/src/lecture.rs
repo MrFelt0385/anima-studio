@@ -661,7 +661,7 @@ pub fn contexte_large(
     // Sous une fenêtre temporelle, moins de sessions mais plus larges : les sessions
     // d'un même jour se disputent la fenêtre (essai 26/12, à mesurer).
     let k_sessions = if matches!(cadre, Cadre::Fenetre { .. }) {
-        k_sessions.min(10)
+        k_sessions.min(6)
     } else {
         k_sessions
     };
