@@ -76,7 +76,9 @@ the last run). The feature is kept only if it gains at least two points on that 
    counts, gaps, months) + `anima calendrier [AAAA-MM]`; « la dernière / la première fois »
    also served in `contexte_large()` (be73d7a).
 4. **Targeted check done, no LLM** (ea98b12): 23 temporally framed questions of
-   LongMemEval, proof present in 23/23 contexts (22/23 without the window bias). A LLM run
-   on those 23 only, then the full bench, remain to be done. The Studio calendar view is
-   front-end work (to do, in `GUIDE.md`).
+   LongMemEval, proof present in 23/23 contexts (22/23 without the window bias).
+5. **Targeted LLM run** (26/12, `bench/scripts/cible_temps_llm.py`): the 24 temporally
+   framed questions only, same reader/judge as v68 — **17/24 against 15/24** without the
+   temporal algebra (3 gains, 1 loss: the reader answered "no record" though the proof was
+   in the context). The full 500 bench is not launched.
    on the `front` branch.
