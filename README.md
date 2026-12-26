@@ -23,7 +23,7 @@ a time, with the negative results kept on file.
 [The benchmark, honestly](#the-benchmark-honestly) · [Quick start](#quick-start) ·
 [MCP](#use-it-from-claude-code--cursor--claude-desktop-mcp) · [Install](#install) ·
 [Import](#import-an-existing-history) · [Occurrence registry](#occurrence-registry--the-dated-list-of-what-happened) ·
-[Memory health](#memory-health) · [Dogfood](#dogfood) · [License](#license)
+[Memory health](#memory-health) · [Dogfood](#dogfood) · [Contributors](#contributors) · [License](#license)
 
 ---
 
@@ -353,6 +353,14 @@ then the MCP server through `scripts/mcp_smoke.py` (9/9 checks). Real output: `d
   (`scripts/`, 14/14) — installed on all 9 Hermes profiles.
 - The **research record** (what was tested, what failed, exact numbers) in `docs/`.
 - No personal data: the vault and journal used in development are private and excluded.
+
+## Contributors
+
+ANIMA Studio is a volunteer project. These are the people who made it better:
+
+- **[Lz020316](https://github.com/Lz020316)** — keep the Chronologie readable in narrow windows
+  ([PR #2](https://github.com/MrFelt0385/anima-studio/pull/2)) and report the global arrow-key
+  shortcut that fired while typing in a field.
 
 ## License
 
