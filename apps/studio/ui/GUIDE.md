@@ -82,8 +82,12 @@ arrow-key guard.
 
 - filters on **Sujets**, **Acteurs**, **Échéances** (the Chronologie filter is the model);
 - **loading state** (the snapshot can take a few seconds) and **error state**;
-- **memory health in the app**: `anima sante` already exists in the CLI (orphans, contested
-  facts, overdue deadlines, idle topics) — the Studio does not show it yet;
+- **memory health in the app — TODO**: the CLI is done on `main` (`anima sante` dimensions +
+  indice, `anima docteur` ordonnances O1… and the LLM proposals `--propositions` L1…); the
+  Studio does not show it yet. A « Santé » tab: dimensions table (indice, faits par statut,
+  sujets, périmés, doublons, sans source, contestés, orphelins) + the doctor's ordonnances;
+  the snapshot must carry `sante` and `ordonnances`. Watch out: `.panneau` is hidden while
+  the body has the class `sans-ecriture` (read-only). Spec: `docs/SANTE_MEMOIRE.md` §7–§9;
 - **accessibility** pass: focus order, contrast, keyboard-only walk-through FR/EN;
 - **responsive / narrow windows** on the other views;
 - **interactive ledger timeline**: supersession graph (the Chrono view lists events, no graph);

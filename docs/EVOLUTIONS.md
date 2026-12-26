@@ -94,8 +94,14 @@ Left, in order of expected impact:
   consolidation exist; the offline pass that proposes merges, supersessions or anchor
   summaries does not. *Problem:* it needs a model; proposals must be reviewable, and the
   journal stays the truth.
-- **Memory health in the app — à finir.** `anima sante` exists in the CLI (orphans,
-  contested facts, overdue deadlines, idle topics); the Studio UI does not show it.
+- **Memory health in the app — to build (front TODO).** The CLI is done on `main`:
+  `anima sante` (dimensions + indice), `anima docteur` (ordonnances O1…, `--appliquer`),
+  `--dossier` and `--propositions` (LLM tier under validation, `bench/scripts/docteur_llm.py`).
+  The Studio UI does not show it yet. TODO (ui): a « Santé » tab — dimensions table (indice,
+  faits par statut, sujets, périmés, doublons, sans source, contestés, orphelins) and the
+  doctor's ordonnances; the snapshot must carry `sante` (Sante::to_json) and `ordonnances`
+  (diagnostiquer → to_json). Watch out: `.panneau` is hidden while the body has the class
+  `sans-ecriture`. Spec: docs/SANTE_MEMOIRE.md §7–§9 (on `main`).
 - **Temporal algebra in the engine — à finir.** `[jN]` ordinals and ISO dates are
   annotated; the operators ("3 days before", "last time", "between X and Y") are not there.
   *Problem:* needs a date parser.
