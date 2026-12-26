@@ -70,6 +70,8 @@ the last run). The feature is kept only if it gains at least two points on that 
 2. **Done (8b9aa29).** Wiring into `contexte()` and `contexte_large()`: a window restricts
    the corpus (sessions and lines) before BM25; « la dernière / la première fois » picks the
    most recent / oldest matching line.
-3. **Next.** Calendar index, rebuilt from the journal, with tests on gaps and bounds.
-4. Then the measurement on the temporal subset of the bench, and the Studio calendar view on
-   the `front` branch.
+3. **Done (7669cb0).** Calendar index (`calendrier.rs`, rebuilt from the journal; tests on
+   counts, gaps, months) + `anima calendrier [AAAA-MM]`; « la dernière / la première fois »
+   also served in `contexte_large()` (be73d7a).
+4. **Next.** Measurement on the temporal subset of the bench, then the Studio calendar view
+   on the `front` branch.
