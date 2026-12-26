@@ -604,8 +604,48 @@ pub fn contexte_large(
     let reste = MAX_CHARS.saturating_sub(out.len());
     let par = reste / top.len().max(1);
     for s in &top {
+        let max = par.saturating_sub(120);
         let corps = conversations::texte(s);
-        let corps: String = corps.chars().take(par.saturating_sub(120)).collect();
+        let corps: String = if corps.chars().count() <= max {
+            corps
+        } else {
+            // La session ne tient pas dans son budget : au lieu du seul début (qui coupe
+            // les tours du milieu), garder ses segments les plus pertinents pour la
+            // question (BM25), remis dans l'ordre chronologique.
+            // La moitié du budget garde le début (le fil chronologique), l'autre moitié
+            // reçoit les segments les plus pertinents de la session (BM25), hors doublons.
+            let tete: String = corps.chars().take(max / 2).collect();
+            let mut n = tete.chars().count();
+            let siens: Vec<usize> = (0..segs.len()).filter(|&i| segs[i].repere == s.id).collect();
+            let corpus: Vec<Ligne> = siens.iter().map(|&i| segs[i].clone()).collect();
+            let mut choisis: Vec<usize> = Vec::new();
+            for x in bm25(&corpus, question, siens.len().max(1)) {
+                let i = siens[x];
+                if tete.contains(segs[i].texte.as_str()) {
+                    continue;
+                }
+                let l = segs[i].texte.chars().count() + 3;
+                if n + l > max {
+                    continue;
+                }
+                choisis.push(i);
+                n += l;
+            }
+            choisis.sort();
+            if choisis.is_empty() {
+                tete
+            } else {
+                format!(
+                    "{}\n…\n{}",
+                    tete,
+                    choisis
+                        .iter()
+                        .map(|&i| segs[i].texte.clone())
+                        .collect::<Vec<_>>()
+                        .join("\n…\n")
+                )
+            }
+        };
         out.push_str(&format!(
             "### SESSION {} (j{}) [{}] {}\n{}\n\n",
             s.date,

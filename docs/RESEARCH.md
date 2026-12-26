@@ -161,3 +161,26 @@ duration (weeks/months ago) was computed from the wrong day (49 of 101 failures 
 
 Remaining: multi-session 69.2 % and preference 63.3 %. The ingestion only sees 6–12 of the 53
 sessions per question; a full-haystack ingestion would cost ~16 $ and ~5 h. Not run.
+
+## Reader diagnostics (26 Dec) — what the reader actually receives
+
+A strict check on the 24 temporally framed questions (longest non-stop-word of the gold
+answer present in the context) gave 21/24, not 24/24: the earlier proof check only looked
+at the *prefix* of the gold turns, which survives any truncation. Three answers were
+absent: the sessions were cut to their first ~3 300 chars (80 000-char budget shared over
+20 sessions), losing mid-session turns (chocolate cake, the Metropolitan, the Episcopal
+Church).
+
+Fix: when a session is longer than its share, keep half as the head (chronology) and fill
+the rest with the session's BM25-best segments (chronological, `…` between cuts). Sweep on
+the same 24 (keyword present in the context): default 21/24 · `--sessions 12` 20 · `--sessions 8`
+22 · `--sessions 5` 20 · `--sessions 8 --k 40` 19 · `--k 60` 20 · `--sessions 3` 20 · `--sessions 4 --k 60` 20.
+The Episcopal Church stays out in every setting: the question shares no word with the turn
+(`religious activity` vs `Maundy Thursday service`).
+
+LLM targeted run, same 24: 17/24 before, 17/24 (best segments only), 16/24 (head + segments),
+17/24 (head + segments, `--sessions 8`) — all within the reader's run-to-run noise
+(7 of 120 questions flip per run in the 500-question measurement). Conclusion cannot rest
+on a single pass: take 3 passes per configuration. The open lever is the query side
+(expansion: religious activity → service/church/Thursday), which the LongMemEval paper
+measures at +6.8 to +11.3 pts on temporal questions.
