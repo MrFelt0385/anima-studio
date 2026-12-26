@@ -8,7 +8,7 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Rust](https://img.shields.io/badge/Rust-stable-000?logo=rust&logoColor=white)
-![Status](https://img.shields.io/badge/status-v0.1.0--alpha.6-orange)
+![Status](https://img.shields.io/badge/status-v0.1.0--alpha.7-orange)
 
 </div>
 
