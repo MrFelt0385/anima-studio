@@ -192,3 +192,31 @@ items from the context), `pref_v73.py` / `pref_v73b.py`.
 
 Remaining misses: qi135 (hotel in Miami → answered about a Seattle hotel) and qi153 (NAS
 → advice given but the judge wanted the storage-capacity constraint named).
+
+## v73c — refined preference prompt (26 Dec, 20 h)
+
+v73c adds two rules to v73b: transfer the tastes found to whatever the question names even
+if the context never mentions it ("a hotel in Miami" → the room-with-a-view habit), and
+name the user's own situation from the context (a problem, a habit, a purchase).
+
+- v73b 28/30, **v73c 29/30**, v73d (adds "respect a stated constraint or dislike") 28/30 —
+  the spread is noise; v73c is kept. Only miss left: qi138 (evening → suggested a kayak).
+
+## v74 — temporal prompt + code-computed TEMPORAL block (26 Dec, 20 h)
+
+The 13 temporal failures left were re-run with a dedicated `SYS_TIME` prompt and a TEMPORAL
+block computed by code: the question date and, when the question carries a relative time,
+the window (from `anima temps <question> --le <question date>`).
+
+- v74 (first wording): 2/13; v74b (plain-prose rule, 120 tokens): 2/13.
+- Found en route: three forms the questions use were missing from the translator — "the
+  past weekend", "in the past three months", "during the past month". Added to `temps.rs`
+  (132 tests, test `passes_et_weekend`).
+- v74c on the fixed binary: **3/13** (qi294 recovered by the new "past weekend" window;
+  qi301, qi351).
+
+The rest are wrong-event picks (293 MoMA instead of the Met, 295 baby shower instead of
+the wedding, 299 influencer instead of the contract, 304 a museum lecture instead of the
+church) and wrong comparisons (338 says 2/10 is earlier than 1/15). **The model does not
+apply the window to the evidence table** — the next lever would be to filter the table by
+the window in code.

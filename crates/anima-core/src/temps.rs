@@ -299,6 +299,8 @@ struct R {
     avant_today: Regex,
     jour_rel: Regex,
     en_jour_rel: Regex,
+    passes: Regex,
+    week_end: Regex,
 }
 
 const MOIS_MOT: &str = "janvier|janv|january|jan|février|fevrier|february|feb|mars|march|avril|avr|april|mai|may|juin|june|juillet|juil|july|août|aout|august|aug|septembre|sept|september|sep|octobre|oct|october|novembre|nov|november|décembre|decembre|dec|december|déc";
@@ -345,6 +347,8 @@ fn regles() -> &'static R {
             avant_today: Regex::new(r"\b(?:avant|before)\s+(?:today|aujourd'hui|aujourdhui|now|maintenant)\b").unwrap(),
             jour_rel: Regex::new(r"\b(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s+(dernier|dernière|derniere|passé|passée|passe|prochain|prochaine|suivant|suivante)\b").unwrap(),
             en_jour_rel: Regex::new(r"\b(last|next|this)\s+(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b").unwrap(),
+            passes: Regex::new(r"\b(?:in\s+|during\s+|over\s+|within\s+)?(?:the\s+)?(?:past|last)\s+(?:(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|a\s+few|a\s+couple\s+of|several|deux|trois|quatre|cinq|six|sept|huit|neuf|dix)\s+)?(days?|weeks?|months?|years?)\b").unwrap(),
+            week_end: Regex::new(r"\b(?:the\s+|last\s+)?past\s+weekend\b|\blast\s+weekend\b|\ble\s+week-?end\s+dernier\b").unwrap(),
         }
     })
 }
@@ -465,6 +469,19 @@ fn span_relatif(s: &str, t: i64) -> Option<(i64, i64)> {
     }
     if r.cette_annee.is_match(s) {
         return Some((jour_de(annee_de(t), 1, 1)?, t));
+    }
+    // « the past weekend », « last weekend » : le samedi-dimanche qui précède le lundi courant.
+    if r.week_end.is_match(s) {
+        let lundi = lundi_de(t);
+        return Some((lundi - 2, lundi - 1));
+    }
+    // « in the past three months », « during the past month », « last two weeks » : N unités avant t, jusqu'à t.
+    if let Some(c) = r.passes.captures(s) {
+        let n = match c.get(1) {
+            Some(x) => nombre(x.as_str().trim())?,
+            None => 1,
+        };
+        return Some((decaler(t, n, &c[2]), t));
     }
     None
 }
@@ -689,6 +706,15 @@ mod tests {
         assert_eq!(q("3 days ago"), Some(f("2026-12-23", "2026-12-23")));
         assert_eq!(q("two weeks ago"), Some(f("2026-12-12", "2026-12-12")));
         assert_eq!(q("dans 3 jours"), Some(f("2026-12-29", "2026-12-29")));
+    }
+
+    #[test]
+    fn passes_et_weekend() {
+        // 2026-12-26 est un samedi : le lundi de la semaine est le 21 décembre.
+        assert_eq!(q("the past weekend"), Some(f("2026-12-19", "2026-12-20")));
+        assert_eq!(q("last weekend"), Some(f("2026-12-19", "2026-12-20")));
+        assert_eq!(q("in the past three months"), Some(f("2026-09-26", "2026-12-26")));
+        assert_eq!(q("during the past month"), Some(f("2026-11-26", "2026-12-26")));
     }
 
     #[test]
