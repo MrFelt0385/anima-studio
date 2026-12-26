@@ -483,6 +483,118 @@ fn date_relative(p: &str, date_session: &str) -> Option<String> {
     }
 }
 
+/// Vrai si la question demande un comptage (« how many », « combien », « number of »…).
+fn est_comptage(question: &str) -> bool {
+    let q = question.to_lowercase();
+    ["how many", "how much", "how often", "number of", "combien", "nombre de"]
+        .iter()
+        .any(|m| q.contains(m))
+}
+
+/// Racine grossière : les 5 premières lettres (« projects » → « proje »).
+fn racine(mot: &str) -> String {
+    mot.chars().take(5).collect::<String>().to_lowercase()
+}
+
+/// Les mots à compter : ceux qui suivent « how many » jusqu'au premier verbe ou
+/// préposition (« how many different doctors did I visit » → « docto ») ; la question
+/// entière seulement en repli (« how many times did I bake… »).
+fn cles_comptage(question: &str) -> Vec<String> {
+    let low = question.to_lowercase();
+    let apres = low
+        .find("how many")
+        .map(|i| &low[i + 8..])
+        .or_else(|| low.find("combien de").map(|i| &low[i + 10..]))
+        .unwrap_or(&low[..]);
+    const ARRET: &[&str] = &[
+        "have", "has", "had", "did", "do", "does", "are", "is", "was", "were", "can", "could",
+        "that", "in", "on", "over", "of", "from", "for", "to", "i", "my", "you", "your", "this",
+        "the", "times", "time",
+    ];
+    const VIDES: &[&str] = &["different", "total", "much", "many"];
+    let mut v: Vec<String> = Vec::new();
+    for w in apres.split(|c: char| !c.is_alphanumeric()) {
+        if w.is_empty() {
+            continue;
+        }
+        if ARRET.contains(&w) {
+            break;
+        }
+        if VIDES.contains(&w) || w.chars().count() < 3 {
+            continue;
+        }
+        v.push(racine(w));
+        if v.len() >= 3 {
+            break;
+        }
+    }
+    if v.is_empty() {
+        // repli : les mots porteurs de toute la question
+        for w in low.split(|c: char| !c.is_alphanumeric()) {
+            if w.chars().count() >= 4
+                && !ARRET.contains(&w)
+                && !VIDES.contains(&w)
+                && !["combien", "dans", "pour", "avec", "les", "des", "une", "est"].contains(&w)
+            {
+                v.push(racine(w));
+            }
+        }
+        v.sort();
+        v.dedup();
+    }
+    v
+}
+
+/// Registre des occurrences, pour une question de comptage : chaque phrase des tours de
+/// l'utilisateur qui porte un mot de la question, numérotée, avec sa date de session.
+fn registre_occurrences(
+    top: &[&crate::conversations::Session],
+    question: &str,
+    limite: usize,
+) -> String {
+    if !est_comptage(question) {
+        return String::new();
+    }
+    let cles = cles_comptage(question);
+    if cles.is_empty() {
+        return String::new();
+    }
+    let mut lignes: Vec<String> = Vec::new();
+    for s in top {
+        let date: String = s.date.split('[').next().unwrap_or(&s.date).trim().to_string();
+        for t in &s.tours {
+            if t.role != "user" {
+                continue;
+            }
+            for phrase in t.texte.split(|c| c == '.' || c == '!' || c == '?' || c == '\n') {
+                let p = phrase.trim();
+                if p.chars().count() < 15 {
+                    continue;
+                }
+                let low = p.to_lowercase();
+                if cles.iter().any(|c| low.contains(c.as_str())) {
+                    let court: String = p.chars().take(140).collect();
+                    lignes.push(format!("{} | « {} »", date, court));
+                }
+            }
+        }
+    }
+    lignes.sort();
+    lignes.dedup();
+    lignes.truncate(limite);
+    if lignes.is_empty() {
+        return String::new();
+    }
+    let mut out = String::from(
+        "### REGISTRE DES OCCURRENCES (question de comptage : chaque ligne est une mention de l'utilisateur qui porte un mot de la question)\n",
+    );
+    for (i, l) in lignes.iter().enumerate() {
+        out.push_str(&format!("{}. {}\n", i + 1, l));
+    }
+    out.push('\n');
+    out
+}
+
 /// Registre des dates d'événements : les dates écrites DANS les tours, résolues contre la
 /// date de leur session — la date de session n'est pas la date de l'événement.
 fn registre_dates(top: &[&crate::conversations::Session], limite: usize) -> String {
@@ -751,6 +863,7 @@ pub fn contexte_large(
     out.push_str(&format!("TOTAL: {}\n\n", picks.len()));
     // Le registre des dates d'événements (tours retenus seulement, plafonné).
     out.push_str(&registre_dates(&top, 30));
+    out.push_str(&registre_occurrences(&top, question, 40));
 
     // Le reste du budget va aux sessions (~19 000 tokens au total). Une session qui
     // tombe dans la fenêtre temporelle reçoit trois parts : c'est elle qui porte
