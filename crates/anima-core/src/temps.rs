@@ -558,5 +558,34 @@ mod tests {
         assert!(!w.contient(jour("2026-12-21")));
         assert!(q("hier").unwrap().contient(jour("2026-12-25")));
     }
+    #[test]
+    fn lois_du_traducteur() {
+        use chrono::Datelike;
+        for today in ["2026-12-26", "2026-01-02", "2024-02-29", "2000-01-01"] {
+            let t = jour_iso(today).unwrap();
+            for n in 0..400i64 {
+                let recul = comprendre(&format!("il y a {n} jours"), today);
+                assert_eq!(
+                    recul,
+                    Some(Quand::Fenetre { du: t - n, au: t - n }),
+                    "il y a {n} jours depuis {today}"
+                );
+                let avant = comprendre(&format!("dans {n} jours"), today);
+                assert_eq!(
+                    avant,
+                    Some(Quand::Fenetre { du: t + n, au: t + n }),
+                    "dans {n} jours depuis {today}"
+                );
+            }
+            match comprendre("la semaine dernière", today) {
+                Some(Quand::Fenetre { du, au }) => {
+                    assert_eq!(au - du + 1, 7, "sept jours");
+                    assert!(au < t, "la semaine dernière est avant aujourd'hui");
+                    let d = chrono::NaiveDate::parse_from_str(&date_iso(au).unwrap(), "%Y-%m-%d").unwrap();
+                    assert_eq!(d.weekday(), chrono::Weekday::Sun, "elle finit un dimanche");
+                }
+                autre => panic!("la semaine dernière → {autre:?}"),
+            }
+        }
+    }
 }
-
