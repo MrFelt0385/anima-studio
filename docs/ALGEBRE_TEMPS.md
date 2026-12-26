@@ -46,8 +46,17 @@ Output: an interval of absolute days `[from, to]`, or a superlative.
 ## Wiring
 
 If the question yields a window, the reader keeps only the lines inside it and ranks by
-day. An empty window is reported with its bounds. A superlative takes the last (or
-first) matching day. Nothing in the core calls a model.
+day. An empty window is reported with its bounds.
+
+A superlative is **not a duration**. « la dernière fois » names no day by itself and the
+parser cannot turn it into a date: it is an operation on the lines that match the rest of
+the question (BM25) — keep the most recent one, by the date the line carries (its
+`valide_du` / journal timestamp; the journal order breaks ties), or the oldest one for
+« la première fois ». The temporal anchor comes from the fact itself, not from a computed
+window. When a question combines both (« la dernière fois en mai »), the window and the
+superlative intersect: filter on the window first, then take the last remaining line.
+
+Nothing in the core calls a model.
 
 ## Measure
 
