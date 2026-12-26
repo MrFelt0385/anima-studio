@@ -8,6 +8,7 @@ use crate::chaleur::age_days;
 use crate::facts::Facts;
 use crate::journal::Event;
 use crate::registre::Registre;
+use crate::temps::{comprendre, date_iso, Quand};
 use std::collections::HashMap;
 
 #[derive(Clone, Debug)]
@@ -102,16 +103,98 @@ fn jour_absolu(date: &str) -> i64 {
     }
 }
 
+/// Le cadre temporel lu dans la question : une fenêtre, un superlatif, ou rien.
+#[derive(Clone, Debug, PartialEq)]
+enum Cadre {
+    Aucun,
+    Fenetre { du: i64, au: i64 },
+    Derniere,
+    Premiere,
+}
+
+fn cadre(question: &str, today: &str) -> Cadre {
+    match comprendre(question, today) {
+        Some(Quand::Fenetre { du, au }) => Cadre::Fenetre { du, au },
+        Some(Quand::Derniere) => Cadre::Derniere,
+        Some(Quand::Premiere) => Cadre::Premiere,
+        None => Cadre::Aucun,
+    }
+}
+
+/// La ligne tombe-t-elle dans la fenêtre (toujours dans le cadre pour Aucun/Superlatif) ?
+fn garde(date: &str, cadre: &Cadre) -> bool {
+    match cadre {
+        Cadre::Fenetre { du, au } => {
+            let j = jour_absolu(date);
+            j >= *du && j <= *au
+        }
+        _ => true,
+    }
+}
+
+/// La sélection des lignes selon le cadre.
+/// - fenêtre : le corpus est réduit aux lignes de la période, puis BM25 ;
+/// - la dernière / la première fois : ce sont les lignes pertinentes (BM25, score > 0)
+///   qui décident, et la plus récente (ou la plus ancienne) gagne — le repère dans le
+///   temps est la date que la ligne porte, pas une durée calculée.
+/// Rend (indices retenus, taille du corpus, note pour le lecteur).
+fn selection(toutes: &[Ligne], question: &str, cadre: &Cadre, k: usize) -> (Vec<usize>, usize, String) {
+    match cadre {
+        Cadre::Fenetre { du, au } => {
+            let dans: Vec<usize> = (0..toutes.len())
+                .filter(|&i| {
+                    let j = jour_absolu(&toutes[i].date);
+                    j >= *du && j <= *au
+                })
+                .collect();
+            let corpus: Vec<Ligne> = dans.iter().map(|&i| toutes[i].clone()).collect();
+            let picks: Vec<usize> = bm25(&corpus, question, k).into_iter().map(|x| dans[x]).collect();
+            let note = format!(
+                "FENETRE TEMPORELLE — du {} au {} (j{} → j{}) : lecture restreinte à cette période, {} ligne(s) y tombent.\n",
+                date_iso(*du).unwrap_or_default(),
+                date_iso(*au).unwrap_or_default(),
+                du,
+                au,
+                dans.len()
+            );
+            (picks, dans.len(), note)
+        }
+        Cadre::Derniere | Cadre::Premiere => {
+            let pertinentes = bm25(toutes, question, toutes.len().max(1));
+            let cle = |i: usize| (toutes[i].date.clone(), toutes[i].repere.clone());
+            let choisi = if *cadre == Cadre::Derniere {
+                pertinentes.iter().copied().max_by_key(|&i| cle(i))
+            } else {
+                pertinentes.iter().copied().min_by_key(|&i| cle(i))
+            };
+            let note = match choisi {
+                Some(i) => format!(
+                    "{} — parmi {} ligne(s) pertinente(s), la plus {} est datée du {} : la date vient de la ligne elle-même.\n",
+                    if *cadre == Cadre::Derniere { "LA DERNIERE FOIS" } else { "LA PREMIERE FOIS" },
+                    pertinentes.len(),
+                    if *cadre == Cadre::Derniere { "récente" } else { "ancienne" },
+                    toutes[i].date
+                ),
+                None => "Aucune ligne pertinente pour ce superlatif.\n".to_string(),
+            };
+            (choisi.map(|i| vec![i]).unwrap_or_default(), toutes.len(), note)
+        }
+        Cadre::Aucun => (bm25(toutes, question, k), toutes.len(), String::new()),
+    }
+}
+
 /// Le contexte complet prêt à lire : lignes datées (anciennes → récentes) + protocole.
 pub fn contexte(evs: &[Event], question: &str, today: &str, k: usize) -> String {
     let toutes = lignes(evs);
-    let mut picks = bm25(&toutes, question, k);
+    let cadre = cadre(question, today);
+    let (mut picks, corpus, note) = selection(&toutes, question, &cadre, k);
     picks.sort_by(|a, b| toutes[*a].date.cmp(&toutes[*b].date).then(toutes[*a].repere.cmp(&toutes[*b].repere)));
     let mut out = format!("CONTEXTE — « {question} » · aujourd'hui {today}\n");
+    out.push_str(&note);
     out.push_str(&format!(
         "{} ligne(s) retenue(s) sur {} — de la plus ancienne à la plus récente. Chaque ligne : [date] (âge, jour absolu) [réf] texte\n",
         picks.len(),
-        toutes.len()
+        corpus
     ));
     for i in &picks {
         let l = &toutes[*i];
@@ -193,7 +276,11 @@ pub fn contexte_large(
     k_lignes: usize,
 ) -> String {
     use crate::conversations;
-    let sess = conversations::from_events(evs);
+    let cadre = cadre(question, today);
+    let sess: Vec<conversations::Session> = conversations::from_events(evs)
+        .into_iter()
+        .filter(|s| garde(&s.date, &cadre))
+        .collect();
     if sess.is_empty() {
         return contexte(evs, question, today, k_lignes);
     }
@@ -232,6 +319,15 @@ pub fn contexte_large(
     top.sort_by(|a, b| a.date.cmp(&b.date));
 
     let mut out = format!("CONTEXTE LARGE — « {question} » · aujourd'hui {today}\n");
+    if let Cadre::Fenetre { du, au } = &cadre {
+        out.push_str(&format!(
+            "FENETRE TEMPORELLE — du {} au {} (j{} → j{}) : seules les sessions et les lignes de cette période sont lues.\n",
+            date_iso(*du).unwrap_or_default(),
+            date_iso(*au).unwrap_or_default(),
+            du,
+            au
+        ));
+    }
     out.push_str(&format!(
         "{} session(s) retenue(s) sur {} — de la plus ancienne à la plus récente.\n",
         top.len(),
@@ -251,7 +347,7 @@ pub fn contexte_large(
     }
 
     // OBSERVATIONS — ce que le cœur a retenu (faits + occurrences datées), avant les sessions
-    let souvenirs = lignes(evs);
+    let souvenirs: Vec<Ligne> = lignes(evs).into_iter().filter(|l| garde(&l.date, &cadre)).collect();
     if !souvenirs.is_empty() {
         let mut o = bm25(&souvenirs, question, 25);
         o.sort_by(|a, b| souvenirs[*a].date.cmp(&souvenirs[*b].date));
@@ -370,5 +466,46 @@ mod tests {
         assert!(c.contains("arrosez-le") || c.contains("Arrosez-le"));
         assert!(c.contains("TOTAL:"));
         assert!(c.contains("PROTOCOLE — DEUX PASSES"));
+    }
+
+    #[test]
+    fn la_fenetre_retrecit_le_corpus_puis_bm25() {
+        let d = tmp("fenetre");
+        let j = Journal::in_home(&d);
+        j.add("fait_cree", "A-2", Some("F-AAA"), Some("plantes"), None, json!({"texte":"acheté un sansevieria","valide_du":"2026-03-05"})).unwrap();
+        j.add("fait_cree", "A-2", Some("F-BBB"), Some("plantes"), None, json!({"texte":"acheté un peace lily","valide_du":"2026-03-20"})).unwrap();
+        let evs = j.read_all().unwrap();
+        let c = contexte(&evs, "Qu'ai-je acheté entre le 15 mars 2026 et le 22 mars 2026 ?", "2026-03-30", 10);
+        assert!(c.contains("FENETRE TEMPORELLE"), "la note de fenêtre est écrite : {c}");
+        assert!(c.contains("F-BBB"));
+        assert!(!c.contains("F-AAA"), "le fait hors fenêtre est écarté");
+    }
+
+    #[test]
+    fn la_derniere_fois_prend_la_ligne_la_plus_recente() {
+        let d = tmp("derniere");
+        let j = Journal::in_home(&d);
+        j.add("fait_cree", "A-2", Some("F-AAA"), Some("plantes"), None, json!({"texte":"acheté un sansevieria","valide_du":"2026-03-05"})).unwrap();
+        j.add("fait_cree", "A-2", Some("F-BBB"), Some("plantes"), None, json!({"texte":"acheté un peace lily","valide_du":"2026-03-20"})).unwrap();
+        let evs = j.read_all().unwrap();
+        let c = contexte(&evs, "Quelle était la dernière fois où j'ai acheté une plante ?", "2026-03-30", 10);
+        assert!(c.contains("LA DERNIERE FOIS"), "la note de superlatif est écrite : {c}");
+        assert!(c.contains("F-BBB"));
+        assert!(!c.contains("F-AAA"), "seule la plus récente est gardée");
+    }
+
+    #[test]
+    fn la_fenetre_filtre_aussi_les_sessions_du_contexte_large() {
+        let d = tmp("large-fenetre");
+        let j = Journal::in_home(&d);
+        let t1 = vec![crate::conversations::Tour { role: "user".into(), texte: "Le sansevieria est dans le salon.".into() }];
+        let t2 = vec![crate::conversations::Tour { role: "user".into(), texte: "Le peace lily est dans la cuisine.".into() }];
+        crate::conversations::ajouter(&j, "2026-03-05", "s1", "jardin", &t1, "s:test").unwrap();
+        crate::conversations::ajouter(&j, "2026-03-20", "s2", "jardin", &t2, "s:test").unwrap();
+        let evs = j.read_all().unwrap();
+        let c = contexte_large(&evs, "Qu'ai-je fait entre le 15 mars 2026 et le 22 mars 2026 ?", "2026-03-30", 12, 80);
+        assert!(c.contains("FENETRE TEMPORELLE"));
+        assert!(c.contains("### SESSION 2026-03-20"));
+        assert!(!c.contains("### SESSION 2026-03-05"), "la session hors fenêtre n'est pas lue");
     }
 }
