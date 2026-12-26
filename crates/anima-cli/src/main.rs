@@ -28,6 +28,7 @@ fn usage() {
     println!("  anima dossier [sujet] [--json] — le dossier de preuves : faits vivants, chaîne ancien → nouveau, contestations");
     println!("  anima jours <AAAA-MM-JJ> [AAAA-MM-JJ] — écart en jours entre deux dates (ou depuis aujourd'hui)");
     println!("  anima temps \"<expression>\" [--le AAAA-MM-JJ] — algèbre du temps : « il y a 3 jours » → 2026-12-23");
+    println!("  anima calendrier [AAAA-MM]        (index des jours ; grille d'un mois)");
     println!("  anima sujet <touch|next|echeance|absence> <sujet> <texte|date> [--ref] [--deduit] [--vault <vault>]");
     println!("  anima mini <sujet> [\"<question>\"] [--vault] · rappel [--vault]");
     println!("  anima hot | tiers | echeances [--horizon N] [--today] · voyant <sujet>  [--vault]");
@@ -441,6 +442,47 @@ fn jours_cmd(args: &[String]) {
             Some(n) => println!("{} → {} : {} jours", ds[0], ds[1], n),
             None => println!("date invalide"),
         },
+    }
+}
+
+fn calendrier_cmd(args: &[String]) {
+    use anima_core::calendrier::Calendrier;
+    let h = home::anima_home();
+    let j = Journal::in_home(&h);
+    let evs = j.read_all().unwrap_or_default();
+    let cal = Calendrier::depuis(&evs);
+    if let Some(m) = args.first() {
+        let parts: Vec<&str> = m.split('-').collect();
+        let a: i32 = parts.first().and_then(|x| x.parse().ok()).unwrap_or(0);
+        let mo: u32 = parts.get(1).and_then(|x| x.parse().ok()).unwrap_or(0);
+        if a == 0 || mo == 0 || mo > 12 {
+            println!("usage : anima calendrier [AAAA-MM]");
+            return;
+        }
+        let g = cal.grille_mois(a, mo);
+        println!(
+            "{} — {} jour(s), {} touché(s)",
+            m,
+            g.len(),
+            g.iter().filter(|x| x.is_some()).count()
+        );
+        let mut ligne = String::new();
+        for (i, d) in g.iter().enumerate() {
+            let marque = if d.is_some() { "■" } else { "·" };
+            ligne.push_str(&format!("{:>2}{} ", i + 1, marque));
+            if (i + 1) % 7 == 0 {
+                println!("{}", ligne);
+                ligne.clear();
+            }
+        }
+        if !ligne.trim().is_empty() {
+            println!("{}", ligne);
+        }
+        return;
+    }
+    println!("{}", cal.resume());
+    for (_, jour) in cal.jours.iter().rev().take(30) {
+        println!("- {} : {}", jour.date, jour.resume());
     }
 }
 
@@ -2087,6 +2129,7 @@ fn main() {
         Some("dossier") => dossier_cmd(&args[1..]),
         Some("jours") => jours_cmd(&args[1..]),
         Some("temps") => temps_cmd(&args[1..]),
+        Some("calendrier") => calendrier_cmd(&args[1..]),
         Some("journal") => journal_cmd(&args[1..]),
         Some("fait") => fait_cmd(&args[1..]),
         Some("index") => index_cmd(&args[1..]),
