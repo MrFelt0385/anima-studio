@@ -93,6 +93,11 @@ pub fn comprendre(question: &str, today: &str) -> Option<Quand> {
         return Some(w);
     }
 
+    // 2 quater. Jours de semaine relatifs : lundi dernier, vendredi prochain, last Friday.
+    if let Some(w) = jour_relatif(&q, t) {
+        return Some(w);
+    }
+
     // 2 bis. Ancrages : depuis le X, avant le X, après le X.
     if let Some(c) = r.depuis_n.captures(&q) {
         if let (Some(n), Some(u)) = (nombre(&c[1]), Some(c[2].to_string())) {
@@ -150,6 +155,73 @@ pub fn comprendre(question: &str, today: &str) -> Option<Quand> {
     }
 
     None
+}
+
+/// Numéro d'un jour de semaine : 0 = lundi … 6 = dimanche.
+fn num_jour(mot: &str) -> Option<u32> {
+    Some(match mot {
+        "lundi" | "monday" => 0,
+        "mardi" | "tuesday" => 1,
+        "mercredi" | "wednesday" => 2,
+        "jeudi" | "thursday" => 3,
+        "vendredi" | "friday" => 4,
+        "samedi" | "saturday" => 5,
+        "dimanche" | "sunday" => 6,
+        _ => return None,
+    })
+}
+
+/// Jour de semaine d'un jour absolu (le 1970-01-01, j0, était un jeudi).
+fn jour_sem(t: i64) -> u32 {
+    (t + 3).rem_euclid(7) as u32
+}
+
+/// Jours de semaine relatifs : « lundi dernier », « vendredi prochain »,
+/// « last Friday », « next Monday », « this Monday ».
+fn jour_relatif(q: &str, t: i64) -> Option<Quand> {
+    let r = regles();
+    let (num, sens): (u32, i64) = if let Some(c) = r.jour_rel.captures(q) {
+        let n = num_jour(&c[1].to_lowercase())?;
+        let d = c[2].to_lowercase();
+        let sens = if d.starts_with("prochain") || d.starts_with("suivant") {
+            1
+        } else if d == "dernier" || d == "dernière" || d == "derniere" || d.starts_with("pass") {
+            -1
+        } else {
+            return None;
+        };
+        (n, sens)
+    } else if let Some(c) = r.en_jour_rel.captures(q) {
+        let n = num_jour(&c[2].to_lowercase())?;
+        let sens = match &c[1] {
+            "last" => -1,
+            "next" => 1,
+            "this" => 0,
+            _ => return None,
+        };
+        (n, sens)
+    } else {
+        return None;
+    };
+    let w = jour_sem(t) as i64;
+    let j = match sens {
+        -1 => {
+            let mut d = (w - num as i64).rem_euclid(7);
+            if d == 0 {
+                d = 7;
+            }
+            t - d
+        }
+        1 => {
+            let mut d = (num as i64 - w).rem_euclid(7);
+            if d == 0 {
+                d = 7;
+            }
+            t + d
+        }
+        _ => t - w + num as i64,
+    };
+    Some(Quand::Fenetre { du: j, au: j })
 }
 
 /// Ensembles périodiques (TIMEX3 SET) : un jour de semaine désigné par un quantificateur.
@@ -218,6 +290,8 @@ struct R {
     jour_apres: Regex,
     day_before_after: Regex,
     ensemble: Regex,
+    jour_rel: Regex,
+    en_jour_rel: Regex,
 }
 
 const MOIS_MOT: &str = "janvier|janv|january|jan|février|fevrier|february|feb|mars|march|avril|avr|april|mai|may|juin|june|juillet|juil|july|août|aout|august|aug|septembre|sept|september|sep|octobre|oct|october|novembre|nov|november|décembre|decembre|dec|december|déc";
@@ -261,6 +335,8 @@ fn regles() -> &'static R {
             jour_apres: Regex::new(r"\b(?:le\s+)?jour\s+(?:après|apres|after)\s+(.+)$").unwrap(),
             day_before_after: Regex::new(r"\b(?:the\s+)?day\s+(before|after)\s+(.+)$").unwrap(),
             ensemble: Regex::new(r"\b(?:tous\s+les|toutes\s+les|chaque|every)\s+(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?\b").unwrap(),
+            jour_rel: Regex::new(r"\b(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s+(dernier|dernière|derniere|passé|passée|passe|prochain|prochaine|suivant|suivante)\b").unwrap(),
+            en_jour_rel: Regex::new(r"\b(last|next|this)\s+(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b").unwrap(),
         }
     })
 }
@@ -687,6 +763,22 @@ mod tests {
         assert_eq!(q("le lundi 3 mai 2025"), Some(f("2025-05-03", "2025-05-03")));
         // un jour sans quantificateur reste sans réponse typée
         assert_eq!(q("le lundi"), None);
+    }
+
+    #[test]
+    fn jours_de_semaine_relatifs() {
+        let t = "2026-12-26"; // un samedi
+        assert_eq!(q("lundi dernier"), Some(f("2026-12-21", "2026-12-21")));
+        assert_eq!(q("vendredi dernier"), Some(f("2026-12-25", "2026-12-25")));
+        assert_eq!(q("vendredi prochain"), Some(f("2027-01-01", "2027-01-01")));
+        assert_eq!(q("last Friday"), Some(f("2026-12-25", "2026-12-25")));
+        assert_eq!(q("next Monday"), Some(f("2026-12-28", "2026-12-28")));
+        assert_eq!(q("this Monday"), Some(f("2026-12-21", "2026-12-21")));
+        // Si aujourd'hui est déjà ce jour-là, « dernier » recule d'une semaine.
+        assert_eq!(
+            comprendre("lundi dernier", "2026-12-21"),
+            Some(f("2026-12-14", "2026-12-14"))
+        );
     }
 
     #[test]

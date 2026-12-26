@@ -76,6 +76,8 @@ since. `starts`, `finishes`, `overlaps` are not used yet.
 | depuis A / since A | interval | [A, j] | Fenetre |
 | avant A / before A | interval | (−∞, A−1] | Fenetre |
 | après A / after A | interval | [A+1, j] | Fenetre |
+| lundi dernier / last Friday | point | the previous such weekday (7 days if today is it) | Fenetre |
+| vendredi prochain / next Monday | point | the next such weekday (7 days if today is it) | Fenetre |
 | la dernière fois / the last time | selection | argmax date among matches | `Quand::Derniere` |
 | la première fois / the first time | selection | argmin date among matches | `Quand::Premiere` |
 
