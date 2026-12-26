@@ -79,3 +79,17 @@ pub fn texte(s: &Session) -> String {
         .collect::<Vec<_>>()
         .join("\n")
 }
+
+/// Sessions qui n'ont encore aucune occurrence au registre (source `s:<id>`).
+/// Sert de file d'attente : une session ingérée une fois n'y revient pas.
+pub fn a_ingerer(evs: &[Event]) -> Vec<Session> {
+    let reg = crate::registre::Registre::from_events(evs);
+    let sources: Vec<&str> = reg.occurrences.iter().map(|o| o.source.as_str()).collect();
+    from_events(evs)
+        .into_iter()
+        .filter(|s| {
+            let marque = format!("s:{}", s.id);
+            !sources.iter().any(|x| *x == marque || x.starts_with(&format!("{marque} ")))
+        })
+        .collect()
+}

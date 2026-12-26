@@ -323,7 +323,10 @@ textarea.champ{resize:vertical;min-height:56px;font-family:inherit}
         <input class="champ" id="q-ctx" placeholder="Pose ta question…">
         <button class="btn" id="ctx-go">Lire</button>
       </div>
-      <pre class="paquet" id="ctx-out" style="max-height:70vh;overflow:auto"></pre>
+      <pre class="paquet" id="ctx-out" style="max-height:60vh;overflow:auto"></pre>
+      <h2>File d'ingestion</h2>
+      <div class="sous" id="ing-resume">—</div>
+      <ul id="ing-liste" style="max-height:20vh;overflow:auto;font-size:13px"></ul>
     </section>
   </main>
 </div>
@@ -675,6 +678,16 @@ function rafraichir() {
       $("#ctx-out").textContent = r.ok ? r.contexte : r.message;
     } catch (e) { $("#ctx-out").textContent = String(e); }
   });
+  async function chargeIngestion() {
+    if (!EN_TAURI || !$("#ing-resume")) return;
+    try {
+      const r = await window.__TAURI__.core.invoke("ingestion_a_faire");
+      const s = r.sessions || [];
+      $("#ing-resume").textContent = s.length ? `${s.length} session(s) à ingérer` : "Rien à ingérer";
+      $("#ing-liste").innerHTML = s.map(x => `<li>${esc(x.date)} · ${esc(x.id)} · ${esc(x.titre)} (${x.tours} tours)</li>`).join("");
+    } catch (e) { $("#ing-resume").textContent = String(e); }
+  }
+  document.querySelectorAll('#nav button[data-v="contexte"]').forEach(b => b.addEventListener("click", chargeIngestion));
   $("#nav").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-v]"); if (b) montrer(b.dataset.v);
   });

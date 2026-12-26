@@ -1946,6 +1946,25 @@ fn registre_cmd(args: &[String]) {
     }
 }
 
+fn ingestion_cmd(args: &[String]) {
+    if !has_flag(args, "--a-faire") {
+        println!("{}", anima_core::ingestion::guide());
+        return;
+    }
+    let h = home::anima_home();
+    let j = Journal::in_home(&h);
+    let evs = j.read_all().unwrap_or_default();
+    let pending = anima_core::conversations::a_ingerer(&evs);
+    if has_flag(args, "--json") {
+        println!("{}", serde_json::to_string(&pending).unwrap_or_default());
+        return;
+    }
+    println!("{} session(s) à ingérer", pending.len());
+    for s in &pending {
+        println!("- {} | {} | {} | {} tours", s.id, s.date, s.titre, s.tours.len());
+    }
+}
+
 fn contexte_cmd(args: &[String]) {
     let question = match args.first() {
         Some(q) => q.clone(),
@@ -2072,7 +2091,7 @@ fn main() {
         Some("registre") => registre_cmd(&args[1..]),
         Some("contexte") => contexte_cmd(&args[1..]),
         Some("session") => conv_session_cmd(&args[1..]),
-        Some("ingestion") => println!("{}", anima_core::ingestion::guide()),
+        Some("ingestion") => ingestion_cmd(&args[1..]),
         Some(cmd) => {
             eprintln!("anima : commande inconnue « {cmd} » (voir anima --help)");
             std::process::exit(2);

@@ -188,13 +188,24 @@ fn contexte_large(question: String) -> Value {
     json!({ "ok": true, "contexte": ctx })
 }
 
+/// File d'ingestion : les sessions qui n'ont encore aucune occurrence.
+#[tauri::command]
+fn ingestion_a_faire() -> Value {
+    let j = Journal::in_home(&home::anima_home());
+    let evs = j.read_all().unwrap_or_default();
+    let p = anima_core::conversations::a_ingerer(&evs);
+    json!({ "ok": true, "sessions": p.iter().map(|s| json!({
+        "id": s.id, "date": s.date, "titre": s.titre, "tours": s.tours.len()
+    })).collect::<Vec<_>>() })
+}
+
 fn main() {
     if std::env::args().any(|a| a == "--dump") {
         println!("{}", serde_json::to_string(&snapshot_value()).unwrap_or_default());
         return;
     }
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![snapshot, journal_verify, creer_fait, ecarter_fait, dormir_fait, ajouter_preuve, prefs, ecrire_prefs, contexte_large])
+        .invoke_handler(tauri::generate_handler![snapshot, journal_verify, creer_fait, ecarter_fait, dormir_fait, ajouter_preuve, prefs, ecrire_prefs, contexte_large, ingestion_a_faire])
         .run(tauri::generate_context!())
         .expect("erreur ANIMA Studio");
 }
