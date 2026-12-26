@@ -79,6 +79,10 @@ the last run). The feature is kept only if it gains at least two points on that 
    LongMemEval, proof present in 23/23 contexts (22/23 without the window bias).
 5. **Targeted LLM run** (26/12, `bench/scripts/cible_temps_llm.py`): the 24 temporally
    framed questions only, same reader/judge as v68 — **17/24 against 15/24** without the
-   temporal algebra (3 gains, 1 loss: the reader answered "no record" though the proof was
-   in the context). The full 500 bench is not launched.
+   temporal algebra. The full 500 bench is not launched.
+6. **Refinements tried** (same 24 questions): a ±3 day tolerance around the window (after
+   the exact window, before the rest) → 17/24 unchanged; capping the window to half the
+   line budget so the global BM25 keeps its share → 17/24, the one loss repaired (the
+   context was 80 lines of the same day). The proof is in 24/24 contexts. The remaining
+   misses are the reader's (proof present, answer "no record") or the game's own date drift.
    on the `front` branch.

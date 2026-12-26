@@ -137,6 +137,23 @@ const NOMS_JOURS: [&str; 7] = [
     "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche",
 ];
 
+/// Tolérance autour d'une fenêtre calculée : une expression relative (« il y a deux
+/// semaines ») n'est pas précise au jour près. Les lignes à ±3 jours passent après
+/// celles de la fenêtre, avant le reste du journal.
+const TOLERANCE_FENETRE: i64 = 3;
+
+/// 0 = dans la fenêtre, 1 = à ±3 jours autour, 2 = ailleurs.
+fn rang_fenetre(date: &str, du: i64, au: i64) -> u8 {
+    let j = jour_absolu(date);
+    if j >= du && j <= au {
+        0
+    } else if j >= du - TOLERANCE_FENETRE && j <= au + TOLERANCE_FENETRE {
+        1
+    } else {
+        2
+    }
+}
+
 /// La ligne tombe-t-elle dans la fenêtre (toujours dans le cadre pour Aucun/Superlatif) ?
 fn garde(date: &str, cadre: &Cadre) -> bool {
     match cadre {
@@ -162,11 +179,27 @@ fn selection(toutes: &[Ligne], question: &str, cadre: &Cadre, k: usize) -> (Vec<
                     j >= *du && j <= *au
                 })
                 .collect();
+            let autour: Vec<usize> = (0..toutes.len())
+                .filter(|&i| rang_fenetre(&toutes[i].date, *du, *au) == 1)
+                .collect();
+            // La fenêtre ne mange au plus que la moitié du budget : le BM25 global
+            // garde sa place (sans quoi une fenêtre bavarde noie la bonne ligne).
+            let budget = (k + 1) / 2;
             let corpus: Vec<Ligne> = dans.iter().map(|&i| toutes[i].clone()).collect();
-            let mut picks: Vec<usize> = bm25(&corpus, question, k)
+            let mut picks: Vec<usize> = bm25(&corpus, question, budget)
                 .into_iter()
                 .map(|x| dans[x])
                 .collect();
+            let corpus_autour: Vec<Ligne> = autour.iter().map(|&i| toutes[i].clone()).collect();
+            for x in bm25(&corpus_autour, question, budget) {
+                let i = autour[x];
+                if picks.len() >= budget {
+                    break;
+                }
+                if !picks.contains(&i) {
+                    picks.push(i);
+                }
+            }
             if picks.len() < k {
                 for i in bm25(toutes, question, k) {
                     if !picks.contains(&i) {
@@ -178,12 +211,13 @@ fn selection(toutes: &[Ligne], question: &str, cadre: &Cadre, k: usize) -> (Vec<
                 }
             }
             let note = format!(
-                "FENETRE TEMPORELLE — du {} au {} (j{} → j{}) : {} ligne(s) y tombent, elles sont classées en premier ; le reste du journal suit si la place le permet.\n",
+                "FENETRE TEMPORELLE — du {} au {} (j{} → j{}) : {} ligne(s) y tombent ; elles passent en premier, puis les lignes à ±{} jours, puis le reste du journal.\n",
                 date_iso(*du).unwrap_or_default(),
                 date_iso(*au).unwrap_or_default(),
                 du,
                 au,
-                dans.len()
+                dans.len(),
+                TOLERANCE_FENETRE
             );
             (picks, toutes.len(), note)
         }
@@ -268,12 +302,9 @@ pub fn contexte(evs: &[Event], question: &str, today: &str, k: usize) -> String 
     let (mut picks, corpus, note) = selection(&toutes, question, &cadre, k);
     match &cadre {
         Cadre::Fenetre { du, au } => picks.sort_by(|a, b| {
-            let hors = |i: usize| {
-                let j = jour_absolu(&toutes[i].date);
-                !(j >= *du && j <= *au)
-            };
-            hors(*a)
-                .cmp(&hors(*b))
+            let rang = |i: usize| rang_fenetre(&toutes[i].date, *du, *au);
+            rang(*a)
+                .cmp(&rang(*b))
                 .then(toutes[*a].date.cmp(&toutes[*b].date))
                 .then(toutes[*a].repere.cmp(&toutes[*b].repere))
         }),
@@ -416,16 +447,28 @@ pub fn contexte_large(
     if let Cadre::Fenetre { du, au } = &cadre {
         // Biais : BM25 sur les segments de la fenêtre d'abord, puis complément BM25 global.
         let dans: Vec<usize> = (0..segs.len())
-            .filter(|&i| {
-                let j = jour_absolu(&segs[i].date);
-                j >= *du && j <= *au
-            })
+            .filter(|&i| rang_fenetre(&segs[i].date, *du, *au) == 0)
             .collect();
+        let autour: Vec<usize> = (0..segs.len())
+            .filter(|&i| rang_fenetre(&segs[i].date, *du, *au) == 1)
+            .collect();
+        // La fenêtre ne mange au plus que la moitié du budget : le BM25 global garde sa part.
+        let budget = (k_lignes + 1) / 2;
         let corpus: Vec<Ligne> = dans.iter().map(|&i| segs[i].clone()).collect();
-        let mut p: Vec<usize> = bm25(&corpus, question, k_lignes)
+        let mut p: Vec<usize> = bm25(&corpus, question, budget)
             .into_iter()
             .map(|x| dans[x])
             .collect();
+        let corpus_autour: Vec<Ligne> = autour.iter().map(|&i| segs[i].clone()).collect();
+        for x in bm25(&corpus_autour, question, budget) {
+            let i = autour[x];
+            if p.len() >= budget {
+                break;
+            }
+            if !p.contains(&i) {
+                p.push(i);
+            }
+        }
         for i in picks.iter().copied() {
             if !p.contains(&i) {
                 p.push(i);
@@ -457,19 +500,18 @@ pub fn contexte_large(
     }
     let mut top: Vec<&conversations::Session> =
         sess.iter().filter(|s| compte.contains_key(&s.id)).collect();
-    let dans_fenetre = |d: &str| -> bool {
+    let rang = |d: &str| -> u8 {
         if let Cadre::Fenetre { du, au } = &cadre {
-            let j = jour_absolu(d);
-            j >= *du && j <= *au
+            rang_fenetre(d, *du, *au)
         } else {
-            false
+            0
         }
     };
     top.sort_by(|a, b| {
         compte
             .get(&b.id)
             .cmp(&compte.get(&a.id))
-            .then_with(|| dans_fenetre(&b.date).cmp(&dans_fenetre(&a.date)))
+            .then_with(|| rang(&a.date).cmp(&rang(&b.date)))
             .then_with(|| a.date.cmp(&b.date))
     });
     top.truncate(k_sessions);
@@ -487,7 +529,7 @@ pub fn contexte_large(
         compte
             .get(&b.id)
             .cmp(&compte.get(&a.id))
-            .then_with(|| dans_fenetre(&b.date).cmp(&dans_fenetre(&a.date)))
+            .then_with(|| rang(&a.date).cmp(&rang(&b.date)))
             .then_with(|| a.date.cmp(&b.date))
     };
     top.sort_by(|a, b| ordre(a, b));
@@ -495,7 +537,7 @@ pub fn contexte_large(
     let mut out = format!("CONTEXTE LARGE — « {question} » · aujourd'hui {today}\n");
     if let Cadre::Fenetre { du, au } = &cadre {
         out.push_str(&format!(
-            "FENETRE TEMPORELLE — du {} au {} (j{} → j{}) : ses segments sont classés en premier, le reste du journal suit si la place le permet.\n",
+            "FENETRE TEMPORELLE — du {} au {} (j{} → j{}) : ses segments passent en premier, puis ceux à ±3 jours, puis le reste du journal.\n",
             date_iso(*du).unwrap_or_default(),
             date_iso(*au).unwrap_or_default(),
             du,
