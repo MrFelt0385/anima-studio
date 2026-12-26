@@ -118,8 +118,11 @@ table.tab tr:hover td{background:rgba(28,26,22,.028)}
 .chrono-ligne > span{min-width:0;overflow-wrap:anywhere}
 .chrono-ligne .sq{font-family:var(--mono);font-size:11px;color:var(--encre-3)}
 .chrono-ligne .ts{font-family:var(--mono);font-size:11.5px;color:var(--encre-2)}
-.chrono-ligne .kd{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+.chrono-ligne .kd{font-size:12px;color:var(--accent)}
+.chrono-ligne .kd code{display:block;font:11px var(--mono);color:var(--encre-3)}
+#type-chrono{max-width:100%}
 .chrono-ligne .tx{color:var(--encre-2)}
+#chrono-vide:empty{padding:0}
 .vide{color:var(--encre-3);font-style:italic;padding:24px 4px}
 .btn{border:1px solid var(--filet-fort);border-radius:var(--r-s);padding:6px 12px;font-size:12.5px;color:var(--encre-2);background:rgba(255,255,255,.55);
   transition:background .15s var(--sortie),border-color .15s var(--sortie),transform .12s var(--sortie)}
@@ -255,6 +258,12 @@ textarea.champ{resize:vertical;min-height:56px;font-family:inherit}
     <section class="vue" id="v-chrono">
       <h1 data-i18n="h_chrono">Chronologie</h1>
       <div class="sous" data-i18n="s_chrono">Le journal, du plus récent au plus ancien.</div>
+      <div class="barre">
+        <label for="type-chrono" data-i18n="chrono_type">Type</label>
+        <select class="champ petit" id="type-chrono" aria-controls="chrono"></select>
+        <button class="btn" type="button" id="chrono-tout" data-i18n="chrono_tout" hidden>Tout afficher</button>
+      </div>
+      <div id="chrono-vide" class="vide" role="status"></div>
       <div id="chrono"></div>
     </section>
 
@@ -361,6 +370,15 @@ const I18N = {
     btn_creer:"Créer le fait", btn_annuler:"Annuler",
     h_sujets:"Sujets", s_sujets:"Les notes humaines du vault — lues, jamais réécrites.",
     h_chrono:"Chronologie", s_chrono:"Le journal, du plus récent au plus ancien.",
+    chrono_type:"Type", chrono_types:"Tous les types", chrono_tout:"Tout afficher",
+    chrono_vide:"Aucun événement", chrono_absent:"Aucun événement de ce type",
+    types: {
+      sujet_cree:"Sujet créé", sujet_maj:"Sujet mis à jour", fait_cree:"Fait créé",
+      fait_supplante:"Fait remplacé", fait_ecarte:"Fait écarté", fait_dormant:"Fait mis en sommeil",
+      decision:"Décision", correction:"Correction", echec:"Échec", observation_session:"Observation de session",
+      validation:"Validation", alias:"Alias", archivage:"Archivage", preuve_apportee:"Preuve ajoutée",
+      efface:"Effacement", fait_contrat:"Épinglage modifié", occurrence_cree:"Occurrence créée", session_cree:"Session créée",
+    },
     h_acteurs:"Acteurs", s_acteurs:"Qui parle, qui écrit, qui décide.",
     h_echeances:"Échéances", s_echeances:"Les dates des sujets, du plus proche au plus lointain.",
     h_pref:"Préférences", s_pref:"Langue, branchements et nouveautés.",
@@ -412,6 +430,15 @@ const I18N = {
     btn_creer:"Create the fact", btn_annuler:"Cancel",
     h_sujets:"Topics", s_sujets:"The vault's human notes — read, never rewritten.",
     h_chrono:"Timeline", s_chrono:"The journal, newest first.",
+    chrono_type:"Type", chrono_types:"All types", chrono_tout:"Show all",
+    chrono_vide:"No events yet", chrono_absent:"No events of this type",
+    types: {
+      sujet_cree:"Topic created", sujet_maj:"Topic updated", fait_cree:"Fact created",
+      fait_supplante:"Fact superseded", fait_ecarte:"Fact rejected", fait_dormant:"Fact made dormant",
+      decision:"Decision", correction:"Correction", echec:"Failure", observation_session:"Session observation",
+      validation:"Validation", alias:"Alias", archivage:"Archive", preuve_apportee:"Evidence added",
+      efface:"Erasure", fait_contrat:"Pin status changed", occurrence_cree:"Occurrence created", session_cree:"Session created",
+    },
     h_acteurs:"Actors", s_acteurs:"Who speaks, who writes, who decides.",
     h_echeances:"Deadlines", s_echeances:"Topic deadlines, soonest first.",
     h_pref:"Preferences", s_pref:"Language, connections and what's new.",
@@ -592,15 +619,38 @@ function rendreSujets() {
     </div>`).join("");
 }
 
+function libType(code) {
+  const types = I18N[LANG].types;
+  return Object.hasOwn(types, code) ? types[code] : "";
+}
+
 function rendreChrono() {
-  const evs = [...(SNAP.evenements || [])].reverse();
-  $("#chrono").innerHTML = evs.map(e => `
-    <div class="chrono-ligne">
-      <span class="sq">${esc(e.seq)}</span>
-      <span class="ts">${esc((e.ts || "").replace("T", " ").slice(0, 16))}</span>
-      <span class="kd">${esc(e.kind)}</span>
-      <span class="tx"><b>${esc(e.sujet || "")}</b> ${esc(txtPayload(e.payload))}</span>
-    </div>`).join("");
+  const menu = $("#type-chrono");
+  const choix = menu.value;
+  const evs = SNAP.evenements || [];
+  const types = new Set(evs.map(e => e.kind));
+  // Un type absent du nouveau journal reste sélectionné jusqu'au choix de l'utilisateur.
+  if (choix) types.add(choix);
+  menu.replaceChildren(new Option(t("chrono_types"), ""));
+  for (const code of types) {
+    const libelle = libType(code);
+    menu.add(new Option(libelle ? libelle + " · " + code : code, code));
+  }
+  menu.value = choix;
+
+  const visibles = evs.filter(e => !choix || e.kind === choix).reverse();
+  $("#chrono-tout").hidden = !choix;
+  $("#chrono-vide").textContent = !evs.length ? t("chrono_vide") : visibles.length ? "" : t("chrono_absent");
+  $("#chrono").innerHTML = visibles.map(e => {
+    const libelle = libType(e.kind);
+    return `
+      <div class="chrono-ligne">
+        <span class="sq">${esc(e.seq)}</span>
+        <span class="ts">${esc((e.ts || "").replace("T", " ").slice(0, 16))}</span>
+        <span class="kd">${libelle ? `${esc(libelle)}<code>${esc(e.kind)}</code>` : esc(e.kind)}</span>
+        <span class="tx"><b>${esc(e.sujet || "")}</b> ${esc(txtPayload(e.payload))}</span>
+      </div>`;
+  }).join("");
 }
 
 function rendreActeurs() {
@@ -709,6 +759,13 @@ function rafraichir() {
   $("#liste-faits").addEventListener("click", (e) => {
     const b = e.target.closest(".ligne-fait"); if (!b) return;
     faitSel = b.dataset.id; rendreFaits();
+  });
+  const typeChrono = $("#type-chrono");
+  typeChrono.addEventListener("change", rendreChrono);
+  $("#chrono-tout").addEventListener("click", () => {
+    typeChrono.value = "";
+    rendreChrono();
+    typeChrono.focus();
   });
   $("#q-faits").addEventListener("input", (e) => { filtreQ = e.target.value.trim(); rendreFaits(); });
   document.querySelectorAll(".p-preuve").forEach(p => p.addEventListener("click", () => {
