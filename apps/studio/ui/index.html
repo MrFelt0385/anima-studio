@@ -115,6 +115,7 @@ table.tab tr:hover td{background:rgba(28,26,22,.028)}
 .chrono-ligne{display:grid;grid-template-columns:44px 128px 110px 1fr;gap:12px;padding:10px 8px;border-bottom:1px solid var(--filet);
   font-size:13.5px;align-items:baseline;border-radius:var(--r-s);transition:background .14s var(--sortie)}
 .chrono-ligne:hover{background:rgba(28,26,22,.028)}
+.chrono-ligne > span{min-width:0;overflow-wrap:anywhere}
 .chrono-ligne .sq{font-family:var(--mono);font-size:11px;color:var(--encre-3)}
 .chrono-ligne .ts{font-family:var(--mono);font-size:11.5px;color:var(--encre-2)}
 .chrono-ligne .kd{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
@@ -149,6 +150,10 @@ textarea.champ{resize:vertical;min-height:56px;font-family:inherit}
 @media (max-width:1100px){.app{grid-template-columns:1fr}.rail{position:static;height:auto;border-right:none;border-bottom:1px solid var(--filet);
   flex-direction:row;align-items:center;flex-wrap:wrap;padding:14px 18px;gap:14px}.nav{flex-direction:row;flex-wrap:wrap}
   .pied-rail{margin:0}.main{padding:24px 20px 50px}.reveil-grille,.faits-grille{grid-template-columns:1fr}}
+@media (max-width:700px){
+  .chrono-ligne{grid-template-columns:4ch auto 1fr;gap:5px 12px}
+  .chrono-ligne .tx{grid-column:2 / -1}
+}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
