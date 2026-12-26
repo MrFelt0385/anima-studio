@@ -122,3 +122,17 @@ poisoning, and the view in the Studio app (issue #12).
 Reserved for the LLM step, always under user validation: implicit conflicts (STALE),
 semantic duplicates, and drafting a fact for an empty topic - the doctor would propose,
 the user accepts, then the event is written.
+
+## 9. LLM tier (26 Dec)
+
+The engine stays LLM-free. `anima docteur --dossier` prints a JSON dossier (live facts + topic
+map); the runner `bench/scripts/docteur_llm.py` reads it on stdin, asks a model for implicit
+conflicts / semantic duplicates / plain inconsistencies, and prints JSON propositions;
+`anima docteur --propositions <file>` shows them as L1, L2... alongside the deterministic
+O1..., and `--appliquer L1` applies one after a guard (every cited fact must exist in the
+journal). Nothing is written without `--appliquer`.
+
+First run on the real vault: 3 propositions — a conflict (F-3VHTK4F5 says delegation escalates
+to deepseek on model failure, F-0CD33YPJ says never), a conflict to settle by hand
+(Qwen4-35B-A3B in MLX: holds vs discarded), and a semantic duplicate the word heuristic
+missed (F-6QSBY2B0 ~ F-Z9EGNVPR on noritaka-anime).
