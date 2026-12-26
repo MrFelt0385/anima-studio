@@ -6,9 +6,8 @@ would solve and what makes it hard. None of them is implemented unless noted.
 ## 1. Ingestion — one pass per session, never twice
 
 **Done (v0.1.0-alpha.6).** `anima ingestion --a-faire [--json]` lists the sessions that
-have no occurrence yet (an occurrence's `source` is `s:<session id>`); the Studio app
-shows the same queue in the Contexte tab. This makes the initial import resumable and
-prevents a second pass over a session already ingested.
+have no occurrence yet (an occurrence's `source` is `s:<session id>`). This makes the
+initial import resumable and prevents a second pass over a session already ingested.
 
 **Still open:** the queue is a list, not a runner. Nothing launches the extraction.
 
@@ -94,8 +93,6 @@ Left, in order of expected impact:
   consolidation exist; the offline pass that proposes merges, supersessions or anchor
   summaries does not. *Problem:* it needs a model; proposals must be reviewable, and the
   journal stays the truth.
-- **Memory health in the app — à finir.** `anima sante` exists in the CLI (orphans,
-  contested facts, overdue deadlines, idle topics); the Studio UI does not show it.
 - **Temporal algebra in the engine — done (26 Dec).** Date translator (windows, civil
   periods, Reichenbach reference time, relative weekdays, weekday sets, approximate
   durations, calendar months), wired into the reader as a bias, calendar index. Design and
@@ -109,34 +106,6 @@ Left, in order of expected impact:
   the Python bench are published; running LongMemEval on one's own data is still manual.
 - **Multilingual stemming — à finir.** The index already uses 4-grams (language-free); no
   smarter multilingual stemming.
-- **Interactive ledger timeline — à finir.** The Chrono view lists journal events; no
-  supersession graph.
-
-## Choose the judge from the app (local or cloud) — idea
-
-**Idea (maintainer, 26 Dec).** Let the user choose the third-party judge in the Studio app
-itself: a local model (mlxcel-server / llama.cpp) or a cloud provider with its own key.
-
-**Why.** The 81.4 % number is self-judged; the third-party re-score (docs/JUGE_TIERS.md)
-was run offline by two fixed judges. Letting each user pick their own judge puts the check
-in the user's hands and makes the verdict reproducible.
-
-**Problems.** The app has no evaluation screen yet; what is judged (a benchmark run? a
-question on the user's own vault?) has to be decided. A cloud judge needs a key and a cost
-line — the local-first, zero-key promise stays the default. The core itself must stay
-deterministic and LLM-free.
-
-## Studio calendar view — to do (front, not built)
-
-**What.** A month grid in the Studio: the days where the journal has something are lit
-(facts, occurrences, deadlines), clicking a day filters the Chronologie on that day.
-
-**What exists.** The engine has the index: `crates/anima-core/src/calendrier.rs`
-(`Calendrier::depuis`, `grille_mois`, gaps, counts) and `anima calendrier [AAAA-MM]`.
-The snapshot would need to carry the day list.
-
-**Status.** To do — front-end work for the Tauri app, open to a contributor
-(`apps/studio/ui/GUIDE.md`, Open ideas). Not for the core team now.
 
 ## Query expansion — measured, not adopted
 

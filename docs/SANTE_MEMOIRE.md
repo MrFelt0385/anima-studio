@@ -74,7 +74,6 @@ fact**; topic count. Journal statuses and `valide_du` already exist.
 | Forgetting | Bemula: honour explicit requests | no user-request deletion path measured |
 | Poisoning | OWASP ASI06 | nothing |
 | Age / dormancy | decay + reactivation | dormant status exists, no score |
-| Readability | health view in the app | CLI only — issue #12 |
 
 ## 6. Proposal: one number, four letters
 
@@ -105,7 +104,7 @@ implemented). And a per-topic line: last touch, live facts, contested, deadline.
 First run on the real vault (52 facts, 13 topics): indice 94 %, 1 supersession chain,
 2 topics without fact, 0 perime, 0 doublon, 0 sans source.
 Still missing: implicit-conflict detection (needs a reader, cf. STALE), forget requests,
-poisoning, and the view in the Studio app (issue #12).
+poisoning.
 
 ## 8. Memory doctor (26 Dec)
 
