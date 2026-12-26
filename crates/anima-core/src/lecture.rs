@@ -467,6 +467,11 @@ fn date_absolue(p: &str, date_session: &str) -> Option<String> {
 fn date_relative(p: &str, date_session: &str) -> Option<String> {
     match comprendre(p, date_session) {
         Some(Quand::Fenetre { du, au }) => {
+            // Une fenêtre large (« this week », « last month », « January 2022 ») n'est pas
+            // une date d'événement : seuls le jour et le week-end entrent au registre.
+            if au - du > 3 {
+                return None;
+            }
             let d1 = date_iso(du)?;
             if du == au {
                 Some(d1)
@@ -483,24 +488,33 @@ fn date_relative(p: &str, date_session: &str) -> Option<String> {
 fn registre_dates(top: &[&crate::conversations::Session], limite: usize) -> String {
     let mut v: Vec<(String, String)> = Vec::new();
     for s in top {
+        let date_sess: String = s.date.split('[').next().unwrap_or(&s.date).trim().to_string();
+        if date_sess.len() != 10 {
+            continue;
+        }
         for t in &s.tours {
+            // Les dates d'événements personnels sont dites par l'utilisateur ; les tours de
+            // l'assistant charrient séries TV, statistiques et dates historiques.
+            if t.role != "user" {
+                continue;
+            }
             for phrase in t.texte.split(|c| c == '.' || c == '!' || c == '?' || c == '\n') {
                 let p = phrase.trim();
                 if p.chars().count() < 15 {
                     continue;
                 }
-                let d = date_absolue(p, &s.date).or_else(|| date_relative(p, &s.date));
+                let d = date_absolue(p, &date_sess).or_else(|| date_relative(p, &date_sess));
                 if let Some(d) = d {
                     // Ne garder que les dates proches de la session : une date d'événement
                     // est antérieure (ou égale) à la session, à moins d'un an — sinon c'est
                     // une date historique citée (« établi en 1873 ») qui noie le registre.
                     let d0 = d.split(' ').next().unwrap_or("");
-                    let (j0, js) = (jour_absolu(d0), jour_absolu(&s.date));
+                    let (j0, js) = (jour_absolu(d0), jour_absolu(&date_sess));
                     if js - 400 > j0 || j0 > js {
                         continue;
                     }
                     let court: String = p.chars().take(110).collect();
-                    v.push((d.clone(), format!("- {} | session du {} | « {} »", d, s.date, court)));
+                    v.push((d.clone(), format!("- {} | session du {} | « {} »", d, date_sess, court)));
                 }
             }
         }
