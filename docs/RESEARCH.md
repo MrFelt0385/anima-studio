@@ -208,6 +208,30 @@ translator still applies. Scripts: `bench/scripts/expansion_test.py`,
 `bench/scripts/cible_temps_llm_exp.py`. Next: 3 more passes per arm (0.4 $) to clear the
 noise, and an expansion limited to questions where the first BM25 pass is weak.
 
+## Temporal memory designs — what the field does about event dates (26 Dec)
+
+- **SodaMem — Evidence-Grounded Temporal Graph Memory for LLM Agents** (arXiv
+  2608.08055, Aug 2026): 92.8 % on LongMemEval-S (464/500, best of N=3) at $0.00161 per
+  question with deepseek-v4-flash — the same reader model as our bench. FactEvents typed
+  with mandatory provenance spans; three temporal axes — **mention time, occurrence time,
+  validity**; a timeline-resolution layer that resolves relative dates at ingest; typed
+  SUPERSEDES / CONTRADICTS / UPDATES edges; a validity gate (hard) but a **soft time
+  window as a ranking bonus** (β = 0.3), not a filter; multi-tunnel recall (graph + BM25 +
+  dense) fused by connection density; a **planner–reader loop** with tools (search,
+  inspect, session_expand, timeline, count, compute) and a separate reader that cites
+  evidence. Repo: github.com/SodaMem/SodaMem.
+- **Beyond Dialogue Time: Temporal Semantic Memory for Personalized LLM Agents** (arXiv
+  2601.07468): names the failure we hit — memories organised by dialogue time instead of
+  their actual occurrence time, plus « temporal fragmentation » of point-wise memories.
+- **Zep** (arXiv 2501.13956): bi-temporal knowledge graph (valid time + ingestion time),
+  LongMemEval up to +18.5 %.
+
+Reading for ANIMA: the event-date registry added today in `lecture.rs` is SodaMem's
+*occurrence time* axis. The missing pieces it names are (1) resolving relative dates at
+ingest, not at read time, (2) validity closure and supersession edges, (3) a planner–reader
+loop with tools (session_expand, timeline, count, compute), (4) a dense tunnel next to
+BM25.
+
 ## Literature pointers (27 Dec) — outside work worth knowing
 
 A reading of « The Hedonic Treadmill of Agentic Memory » (Parth, @parthmig, X article,
