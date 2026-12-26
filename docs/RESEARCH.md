@@ -232,6 +232,28 @@ ingest, not at read time, (2) validity closure and supersession edges, (3) a pla
 loop with tools (session_expand, timeline, count, compute), (4) a dense tunnel next to
 BM25.
 
+## Counting — what the field says (26 Dec)
+
+- **TallyMem — When Agent Memory Needs to Compute: Evidence Access and Executable
+  Aggregation** (arXiv 2610.19474, Oct 2026): a reader given all 150 steps of a trajectory
+  still miscounts five of eight action types; on a fully visible history accuracy falls
+  from 100 % at ~14 events to 80 % at ~53 (the *aggregation load*). TallyMem separates
+  deciding WHAT to count from counting: before the question it builds an **event ledger**
+  from the trajectory; at question time a model writes an **event specification** (scope,
+  event predicate, operation) and a **deterministic executor** evaluates it over the
+  whole ledger; count / list / first / last + supporting step IDs join the evidence.
+  Gains: +13.8 points exact match on MINTEval (Qwen3-32B 35.2 → 49.0), controlled probe
+  82.8 → 93.8 %, AMA-Bench +1.3. Residual errors are mostly bad event specifications.
+- **Understanding Counting Mechanisms in Large Language and Vision-Language Models**
+  (CVPR 2026): counting is a separate, fragile ability (tokenisation, item aggregation).
+- **Same Ranking, Different Winner: How Scoring Targets Shape LLM Memory Benchmarks**
+  (EMNLP 2026 findings): which stored form gets retrieval credit (raw turn / extracted
+  fact / canonical) silently changes benchmark conclusions — state the scoring target.
+
+For ANIMA: our numbered REGISTRE DES OCCURRENCES is the ledger; the missing half is the
+spec + deterministic execution — the reader says what to count (key, exclusions,
+operation), code counts over the ledger, the reader answers with the count and the IDs.
+
 ## Literature pointers (27 Dec) — outside work worth knowing
 
 A reading of « The Hedonic Treadmill of Agentic Memory » (Parth, @parthmig, X article,
