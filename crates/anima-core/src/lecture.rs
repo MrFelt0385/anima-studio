@@ -764,6 +764,13 @@ fn contexte_large_de(
             .then_with(|| rang(&a.date).cmp(&rang(&b.date)))
             .then_with(|| a.date.cmp(&b.date))
     });
+    // Sous une fenêtre temporelle, moins de sessions mais plus larges : les sessions
+    // d'un même jour se disputent la fenêtre (essai 26/12, à mesurer).
+    let k_sessions = if matches!(cadre, Cadre::Fenetre { .. }) {
+        k_sessions.min(10)
+    } else {
+        k_sessions
+    };
     top.truncate(k_sessions);
     // les 2 sessions les plus récentes sont toujours jointes (le présent éclaire le passé)
     let mut par_date: Vec<&conversations::Session> = sess.iter().collect();
@@ -855,12 +862,21 @@ fn contexte_large_de(
     }
     out.push_str(&format!("TOTAL: {}\n\n", picks.len()));
 
-    // Le reste du budget va aux sessions, à parts égales (~19 000 tokens au total).
+    // Le reste du budget va aux sessions (~19 000 tokens au total). Une session qui
+    // tombe dans la fenêtre temporelle reçoit trois parts : c'est elle qui porte
+    // l'événement demandé, et sa troncature coupait le tour utile.
     const MAX_CHARS: usize = 80_000;
     let reste = MAX_CHARS.saturating_sub(out.len());
-    let par = reste / top.len().max(1);
+    let poids = |s: &conversations::Session| -> usize {
+        if matches!(cadre, Cadre::Fenetre { .. }) && rang(&s.date) == 0 {
+            3
+        } else {
+            1
+        }
+    };
+    let total_poids: usize = top.iter().map(|s| poids(s)).sum::<usize>().max(1);
     for s in &top {
-        let max = par.saturating_sub(120);
+        let max = (reste / total_poids * poids(s)).saturating_sub(120);
         let corps = conversations::texte(s);
         let corps: String = if corps.chars().count() <= max {
             corps
