@@ -110,3 +110,17 @@ Left, in order of expected impact:
   smarter multilingual stemming.
 - **Interactive ledger timeline — à finir.** The Chrono view lists journal events; no
   supersession graph.
+
+## Choose the judge from the app (local or cloud) — idea
+
+**Idea (maintainer, 26 Dec).** Let the user choose the third-party judge in the Studio app
+itself: a local model (mlxcel-server / llama.cpp) or a cloud provider with its own key.
+
+**Why.** The 81.4 % number is self-judged; the third-party re-score (docs/JUGE_TIERS.md)
+was run offline by two fixed judges. Letting each user pick their own judge puts the check
+in the user's hands and makes the verdict reproducible.
+
+**Problems.** The app has no evaluation screen yet; what is judged (a benchmark run? a
+question on the user's own vault?) has to be decided. A cloud judge needs a key and a cost
+line — the local-first, zero-key promise stays the default. The core itself must stay
+deterministic and LLM-free.
