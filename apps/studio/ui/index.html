@@ -698,6 +698,9 @@ function rafraichir() {
   });
   document.addEventListener("keydown", (e) => {
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const el = e.target;
+    if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
     const tabs = [...document.querySelectorAll("#nav button")];
     const i = tabs.findIndex(t => t.getAttribute("aria-current") === "true");
     const n = (i + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
