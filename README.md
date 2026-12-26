@@ -97,7 +97,17 @@ yes/no judge, temperature 0. Public protocol and full log in [`docs/RESEARCH.md`
 | Simple pipeline (v0) | **0.472** |
 | SEL5+T — selector `b + 0.5·dense`, top-5 sessions, temporal prompt | **0.772** |
 | Two-pass reading — the reader writes an evidence table, then answers from it (E1-11) | **0.814** (407/500) |
+| **Through the engine's own context** — ingestion → occurrence registry → `anima contexte --large` → two-pass reading (26 Dec) | **0.840** (420/500) |
 | Oracle context (upper bound) | 0.858 |
+
+**The engine's own path (26 Dec).** The 0.814 line is the best *protocol* number, built by the
+bench script. The 0.840 line is what the engine itself produces end to end: the sessions are
+ingested per session into the journal (assistant turns included, ≈70 dated occurrences per
+question), read back with `anima contexte --large` (BM25 over turns, observations, ~20 sessions,
+80 000-character budget, `[jN]` day numbers, the question's own date as reference) and answered
+by the two-pass reader. Cost for the 500 questions: $2.28 reading + $1.98 ingestion.
+By type: assistant 98.2 %, user 97.1 %, knowledge-update 96.2 %, temporal 83.5 %, multi-session
+69.2 %, preference 63.3 %. This is a single run with a single judge (the reader model).
 
 What the measurements showed, and what they destroyed:
 
@@ -137,7 +147,8 @@ crates/anima-core/   core: facts, journal, sujets (vault), wake, mini, search, c
                      chaleur (heat/tiers/deadlines), session notes, parité (plugin logic)
 crates/anima-cli/    the `anima` command line (also the JSON façade the plugin calls)
 crates/anima-bench/  reproducible stage-0 bench: LongMemEval_S BM25 in Rust (no LLM, no key)
-apps/studio/         Tauri 2 desktop app (read-only + manual writes: fact, proof, reject, sleep)
+apps/studio/         Tauri 2 desktop app (read-only + manual writes: fact, proof, reject, sleep;
+                     the Contexte tab reads the engine's dated context for a question)
 python/              shim (mem API → anima CLI) — being retired
 docs/                VISION, RESEARCH, PARITE_PLUGIN, PLAN_V1 (all English)
 scripts/             install.sh — one-command installer from the latest release;
@@ -178,8 +189,10 @@ with 4-grams) in a few seconds.
 | `anima_dossier` | the proof dossier of living facts, with the old → new chain and contests |
 | `anima_search` | BM25 search over the facts |
 | `anima_why` | why ANIMA believes something: quote, date, source, proof level, supersession chain, journal events. Takes a ref (`F-…`) or a question |
-| `anima_contexte` | the dated reading context for a question: relevant facts and occurrences, oldest → newest, day ages and ordinals, `TOTAL: N`, then the two-pass protocol |
+| `anima_contexte` | the dated reading context for a question: relevant facts and occurrences, oldest → newest, day ages and ordinals, `TOTAL: N`, then the two-pass protocol. `large: true` adds the sessions (wide context) |
+| `anima_ingestion` | the extraction recipe the agent follows to fill the registry (per session, assistant included) |
 | `anima_fact` | **write** — only with `--allow-write`: add a fact to the journal |
+| `anima_occurrence` | **write** — only with `--allow-write`: record a dated occurrence (date, topic, what, status, quote, source) |
 
 Claude Code:
 
@@ -258,6 +271,22 @@ One occurrence = date | topic | what | status (`fait` / `plan`) | verbatim quote
 Stored as journal events (`occurrence_cree`), the registry is rebuilt from them, sorted by
 date; the core filters by topic and date range and counts. The reader copies the count
 instead of recounting from memory.
+
+## Sessions, the wide context and ingestion
+
+```bash
+anima session import sessions.jsonl     # one session per line: {id, date, titre, tours:[{role, texte}]}
+anima session                           # the dated sessions held in the journal
+anima ingestion                         # the extraction recipe an agent follows (per session, 6–30 lines)
+anima registre import occ.jsonl         # batch of occurrences produced by that pass
+anima contexte "<question>"             # dated context: facts + occurrences
+anima contexte "<question>" --large [--today 2023-05-20] [--sessions 20] [--k 80]
+```
+
+`--large` builds the reading context from the sessions themselves: segments BM25-ranked over
+the turns, the observations block (facts + occurrences), time landmarks, the two most recent
+sessions, everything dated with `[jN]` day numbers, within a ~80 000-character budget, then
+the two-pass protocol. `--today` sets the reference day (default: today).
 
 ## Memory health
 
