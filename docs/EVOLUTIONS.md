@@ -75,15 +75,12 @@ and avoiding a flood of soft statements.
 
 ## 6. From the external review (Grok, 26 Dec) — what is left
 
-What already exists is not repeated: the MCP server ships in the CLI (`anima mcp`, with
-`anima_contexte`, `anima_ingestion`, `anima_occurrence`, `anima_why`, `anima_search`…), and
-`anima sante` already reports orphans, contested facts, overdue deadlines, idle topics.
+Already in the repo, so not repeated: the MCP server (`anima mcp`) with ready-to-paste configs
+for Claude Code, Cursor and Claude Desktop (README); `anima import` (ChatGPT, Claude, Claude
+Code); `anima export` (md / json); `anima sante`; the Rust stage-0 bench.
 
 Left, in order of expected impact:
 
-- **Agent bridges** — ready-made MCP configs and hooks for Claude Code, Cursor, Continue,
-  Aider, OpenWebUI. *Why:* adoption lever #1. *Problem:* each client has its own config
-  format and changes often; the docs must be tested against real clients.
 - **Hybrid retrieval, optional** — keep BM25 as the default (fast, local, free) and add an
   opt-in dense mode (ONNX / bge / nomic) on top. *Why:* the failures left are recall
   failures on multi-session questions. *Problem:* embeddings add a model to ship or
@@ -92,31 +89,27 @@ Left, in order of expected impact:
 - **Entity index + supersession chains** — track mentions of people, projects, objects and
   follow "actually it's X, not Y" without an LLM. *Why:* multi-session counting is the
   weakest type (69.2%). *Problem:* entity resolution is NLP-lite — the line between a
-  cheap regex and a hidden "smart" layer is thin, and the registry already carries
-  `statut` / date supersession by hand.
-- **Consolidation cycle ("dream")** — an offline, optional pass that proposes topic merges,
-  supersessions or anchor summaries, always under human control. *Why:* memory hygiene.
-  *Problem:* it needs a model (local or paid); proposals must be reviewable, and the
+  cheap regex and a hidden "smart" layer is thin.
+- **Consolidation cycle ("dream") — à finir.** Session status `consolidated` and the heat
+  consolidation exist; the offline pass that proposes merges, supersessions or anchor
+  summaries does not. *Problem:* it needs a model; proposals must be reviewable, and the
   journal stays the truth.
-- **Memory health in the app** — surface `anima sante` in the Studio UI (topic coverage,
-  orphan facts, density, last activity). *Why:* `anima sante` exists but is CLI-only.
-  *Problem:* read-only display; the numbers must match the CLI exactly.
+- **Memory health in the app — à finir.** `anima sante` exists in the CLI (orphans,
+  contested facts, overdue deadlines, idle topics); the Studio UI does not show it.
 - **Verbatim contracts** — mark certain sentences (proofs, decisions, numbers) as
-  non-negotiable and always injected first. *Why:* a stronger verbatim promise. *Problem:*
-  the journal is immutable — a contract needs its own event kind and a way to release it.
-- **Temporal algebra in the engine** — operators ("3 days before", "last time", "between
-  X and Y") instead of delegating the arithmetic to the model. *Why:* temporal reasoning
-  was the biggest failure source before `--today` (49/101 failures). *Problem:* needs a
-  date parser; `[jN]` ordinals already carry half of it.
+  non-negotiable and always injected first. *Problem:* the journal is immutable — a
+  contract needs its own event kind and a way to release it.
+- **Temporal algebra in the engine — à finir.** `[jN]` ordinals and ISO dates are
+  annotated; the operators ("3 days before", "last time", "between X and Y") are not there.
+  *Problem:* needs a date parser.
 - **Shared journal / multi-agent with permissions** — namespaces, read-only vs write
-  access. *Why:* teams and multi-agent setups. *Problem:* contradicts the single-user,
-  local-first design at the start; a permission model is a big change for the journal.
-- **Interoperable export/import** — an open journal format to migrate from or to other
-  memory systems. *Why:* lock-in is a fear buyers have. *Problem:* a format has to be
-  specified, versioned and tested; the importers today are one-way (ChatGPT, Claude).
-- **Bench harness for the user's own vault** — let anyone run LongMemEval, or a subset,
-  on their own data. *Why:* proof of use. *Problem:* the dataset is 265 MB; the harness
-  needs an LLM key to measure reading (extraction + judge), so "free" is not guaranteed.
-- **Longer-term bonuses** — multilingual stemming, an interactive ledger timeline
-  (supersession graph), and a "frontier reader routing" (a big model only on hard
-  questions — already tested and rejected in `RESEARCH.md` for cost).
+  access. *Problem:* contradicts the single-user, local-first design at the start.
+- **Interoperable export/import — à finir.** `anima export` (md / json) and the `anima
+  import` adapters exist; an open, versioned journal format for migrating to or from other
+  systems does not.
+- **Bench harness for the user's own vault — à finir.** `anima-bench` (stage 0, Rust) and
+  the Python bench are published; running LongMemEval on one's own data is still manual.
+- **Multilingual stemming — à finir.** The index already uses 4-grams (language-free); no
+  smarter multilingual stemming.
+- **Interactive ledger timeline — à finir.** The Chrono view lists journal events; no
+  supersession graph.
