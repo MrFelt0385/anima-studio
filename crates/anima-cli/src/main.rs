@@ -27,6 +27,7 @@ fn usage() {
     println!("  anima janus [sujet] [--json] — lecture arrière : d'où vient un sujet (pivot + trace)");
     println!("  anima dossier [sujet] [--json] — le dossier de preuves : faits vivants, chaîne ancien → nouveau, contestations");
     println!("  anima jours <AAAA-MM-JJ> [AAAA-MM-JJ] — écart en jours entre deux dates (ou depuis aujourd'hui)");
+    println!("  anima temps \"<expression>\" [--le AAAA-MM-JJ] — algèbre du temps : « il y a 3 jours » → 2026-12-23");
     println!("  anima sujet <touch|next|echeance|absence> <sujet> <texte|date> [--ref] [--deduit] [--vault <vault>]");
     println!("  anima mini <sujet> [\"<question>\"] [--vault] · rappel [--vault]");
     println!("  anima hot | tiers | echeances [--horizon N] [--today] · voyant <sujet>  [--vault]");
@@ -440,6 +441,41 @@ fn jours_cmd(args: &[String]) {
             Some(n) => println!("{} → {} : {} jours", ds[0], ds[1], n),
             None => println!("date invalide"),
         },
+    }
+}
+
+fn temps_cmd(args: &[String]) {
+    use anima_core::temps::{comprendre, date_iso, Quand};
+    let mut today = anima_core::facts::today();
+    let mut mots: Vec<&str> = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        if args[i] == "--le" && i + 1 < args.len() {
+            today = args[i + 1].clone();
+            i += 2;
+        } else {
+            mots.push(args[i].as_str());
+            i += 1;
+        }
+    }
+    let q = mots.join(" ");
+    if q.trim().is_empty() {
+        println!("usage : anima temps \"<expression>\" [--le AAAA-MM-JJ]");
+        return;
+    }
+    match comprendre(&q, &today) {
+        Some(Quand::Fenetre { du, au }) => {
+            let d1 = date_iso(du).unwrap_or_else(|| "?".into());
+            let d2 = date_iso(au).unwrap_or_else(|| "?".into());
+            if du == au {
+                println!("« {q} » (aujourd'hui {today}) → {d1} ({})", anima_core::wake::jour_n(&d1));
+            } else {
+                println!("« {q} » (aujourd'hui {today}) → du {d1} au {d2} — {} jour(s)", au - du + 1);
+            }
+        }
+        Some(Quand::Derniere) => println!("« {q} » → la dernière fois"),
+        Some(Quand::Premiere) => println!("« {q} » → la première fois"),
+        None => println!("« {q} » → aucune expression de date reconnue"),
     }
 }
 
@@ -2050,6 +2086,7 @@ fn main() {
         Some("janus") => janus_cmd(&args[1..]),
         Some("dossier") => dossier_cmd(&args[1..]),
         Some("jours") => jours_cmd(&args[1..]),
+        Some("temps") => temps_cmd(&args[1..]),
         Some("journal") => journal_cmd(&args[1..]),
         Some("fait") => fait_cmd(&args[1..]),
         Some("index") => index_cmd(&args[1..]),

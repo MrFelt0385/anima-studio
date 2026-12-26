@@ -27,6 +27,7 @@ pub mod conversations;
 pub mod ingestion;
 pub mod source;
 pub mod sujets;
+pub mod temps;
 pub mod sante;
 pub mod session;
 pub mod sessions;
