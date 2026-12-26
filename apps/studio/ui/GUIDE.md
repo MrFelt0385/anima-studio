@@ -89,6 +89,10 @@ arrow-key guard.
 - **interactive ledger timeline**: supersession graph (the Chrono view lists events, no graph);
 - **choose the judge** (local model or cloud provider) from the app — idea noted by the
   maintainer, not designed yet.
+- **calendar view**: a month grid where the days that have something in the journal are lit
+  (the day index already exists in the core: `crates/anima-core/src/calendrier.rs`,
+  `anima calendrier [AAAA-MM]`; the snapshot would have to carry the day list). Clicking a
+  day filters the Chronologie on that day. **To do — not built yet**, free for a contributor.
 
 ## 6. Rules (do not break)
 

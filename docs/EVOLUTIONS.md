@@ -124,3 +124,15 @@ in the user's hands and makes the verdict reproducible.
 question on the user's own vault?) has to be decided. A cloud judge needs a key and a cost
 line — the local-first, zero-key promise stays the default. The core itself must stay
 deterministic and LLM-free.
+
+## Studio calendar view — to do (front, not built)
+
+**What.** A month grid in the Studio: the days where the journal has something are lit
+(facts, occurrences, deadlines), clicking a day filters the Chronologie on that day.
+
+**What exists.** The engine has the index: `crates/anima-core/src/calendrier.rs`
+(`Calendrier::depuis`, `grille_mois`, gaps, counts) and `anima calendrier [AAAA-MM]`.
+The snapshot would need to carry the day list.
+
+**Status.** To do — front-end work for the Tauri app, open to a contributor
+(`apps/studio/ui/GUIDE.md`, Open ideas). Not for the core team now.
