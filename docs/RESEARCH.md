@@ -184,3 +184,22 @@ LLM targeted run, same 24: 17/24 before, 17/24 (best segments only), 16/24 (head
 on a single pass: take 3 passes per configuration. The open lever is the query side
 (expansion: religious activity → service/church/Thursday), which the LongMemEval paper
 measures at +6.8 to +11.3 pts on temporal questions.
+
+## Query expansion (26 Dec) — the lever that moved the reader
+
+The reader cannot use what is absent: with a bare BM25 the question "religious activity"
+shares no word with the turn that answers ("Maundy Thursday service at the Episcopal
+Church"). A cheap LLM expansion (one call, ≤ 80 output tokens, 8-12 words: synonyms,
+places, verbs) appended to the question before `anima contexte` brings the answer back:
+keyword-in-context 21/24 → 22/24 (Episcopal enters; "church, service, worship…").
+
+Targeted LLM run on the same 24, three passes with expansion: 18, 17, 19 → mean 18.0/24
+against 16.75/24 over four passes without it (17, 17, 16, 17). The gain is not yet
+significant on 24 questions (noise ±1), but it is the only lever that added a new correct
+question (religious activity, 0→1 in all three passes) without a structural loss.
+
+Where it lives: not in the deterministic engine — the caller (the agent) expands the
+question and passes the expanded string to `anima contexte`; the window from the temporal
+translator still applies. Scripts: `bench/scripts/expansion_test.py`,
+`bench/scripts/cible_temps_llm_exp.py`. Next: 3 more passes per arm (0.4 $) to clear the
+noise, and an expansion limited to questions where the first BM25 pass is weak.
