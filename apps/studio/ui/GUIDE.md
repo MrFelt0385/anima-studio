@@ -8,8 +8,11 @@ there to reuse, what is still open, and the rules not to break. This file lives 
 
 - `apps/studio/ui/index.html` — the **whole front**: HTML + CSS + JS in one file, no build
   step, no framework, no CDN, no external font (it must work offline).
-- `apps/studio/ui/snapshot.json` (+ `snapshot.js`) — a sample snapshot to work in a plain
-  browser.
+- `apps/studio/ui/snapshot-exemple.json` — a fictional snapshot (2 facts, 4 events) to
+  work in a plain browser. Copy it to `snapshot.json` (the ignore list keeps any
+  `snapshot.json` out of git, so your real journal never gets committed).
+- `apps/studio/ui/snapshot.json` — the real snapshot of your own `~/.anima`, written by
+  the app; ignored by git, never committed.
 - `apps/studio/src-tauri/src/main.rs` — the Tauri commands the front can call.
 - `anima-studio --dump` — prints the exact JSON the UI consumes (the snapshot contract).
 - `docs/UX_REVIEW.md` — the UI review and priorities (P1 → P3).
@@ -19,9 +22,14 @@ there to reuse, what is still open, and the rules not to break. This file lives 
 
 ```sh
 cd apps/studio/ui
-python3 -m http.server 8766
-# open http://127.0.0.1:8766/index.html  — preview mode: write actions hidden
+cp snapshot-exemple.json snapshot.json   # fictional data; snapshot.json is git-ignored
+python3 -m http.server 8766 --bind 127.0.0.1
+# open http://127.0.0.1:8766/index.html — preview mode: write actions hidden
 ```
+
+Without a `snapshot.json` the page says « ni Tauri ni snapshot » (no Tauri, no snapshot):
+in a browser that is the expected message when the file is missing. To use your own
+data instead, run `anima-studio --dump > snapshot.json` (real data — it stays local).
 
 ## 3. The 8 views (left rail)
 

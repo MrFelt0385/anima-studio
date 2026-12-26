@@ -1,0 +1,164 @@
+{
+  "version": "exemple",
+  "today": "2026-01-15",
+  "home": "",
+  "vault": "",
+  "journal_ok": true,
+  "journal_msg": "4 événement(s), chaîne valide",
+  "gen_ms": 2,
+  "lint": [],
+  "evenements": [
+    {
+      "seq": 1,
+      "ts": "2026-01-10T09:00:00+01:00",
+      "kind": "fait_cree",
+      "sujet": "demo",
+      "objet": "F-DEMO001",
+      "acteur": "A-DEMO",
+      "ref": "E-DEMO001",
+      "prev": "",
+      "hash": "",
+      "payload": {
+        "texte": "Le sujet de démonstration a été ouvert pour essayer l'interface sans données réelles.",
+        "preuve": "etabli",
+        "type": "fait",
+        "valide_du": "2026-01-10",
+        "source": "exemple",
+        "tags": ["demo"],
+        "origines": [],
+        "remplace": "",
+        "reserves": [],
+        "pour_le_compte_de": "",
+        "vu": true
+      }
+    },
+    {
+      "seq": 2,
+      "ts": "2026-01-11T10:30:00+01:00",
+      "kind": "preuve_apportee",
+      "sujet": "demo",
+      "objet": "F-DEMO001",
+      "acteur": "A-DEMO",
+      "ref": "E-DEMO002",
+      "prev": "",
+      "hash": "",
+      "payload": {
+        "niveau": "demontre"
+      }
+    },
+    {
+      "seq": 3,
+      "ts": "2026-01-12T14:00:00+01:00",
+      "kind": "fait_cree",
+      "sujet": "demo",
+      "objet": "F-DEMO002",
+      "acteur": "A-DEMO",
+      "ref": "E-DEMO003",
+      "prev": "",
+      "hash": "",
+      "payload": {
+        "texte": "Deuxième fait de démonstration : la chronologie doit savoir le filtrer.",
+        "preuve": "rapporte",
+        "type": "fait",
+        "valide_du": "2026-01-12",
+        "source": "exemple",
+        "tags": ["demo"],
+        "origines": [],
+        "remplace": "",
+        "reserves": [],
+        "pour_le_compte_de": "",
+        "vu": true
+      }
+    },
+    {
+      "seq": 4,
+      "ts": "2026-01-13T08:15:00+01:00",
+      "kind": "fait_supplante",
+      "sujet": "demo",
+      "objet": "F-DEMO001",
+      "acteur": "A-DEMO",
+      "ref": "E-DEMO004",
+      "prev": "",
+      "hash": "",
+      "payload": {
+        "remplace": "F-DEMO002"
+      }
+    }
+  ],
+  "faits": [
+    {
+      "id": "F-DEMO001",
+      "sujet": "demo",
+      "texte": "Le sujet de démonstration a été ouvert pour essayer l'interface sans données réelles.",
+      "type": "fait",
+      "preuve": "etabli",
+      "statut": "supplante",
+      "valide_du": "2026-01-10",
+      "valide_jusqu_a": "2026-01-13",
+      "source": "exemple",
+      "tags": ["demo"],
+      "origines": [],
+      "remplace": "",
+      "remplace_par": "F-DEMO002",
+      "reserves": [],
+      "contestations": [],
+      "acteur": "A-DEMO",
+      "pour_le_compte_de": "",
+      "vu": true
+    },
+    {
+      "id": "F-DEMO002",
+      "sujet": "demo",
+      "texte": "Deuxième fait de démonstration : la chronologie doit savoir le filtrer.",
+      "type": "fait",
+      "preuve": "rapporte",
+      "statut": "vive",
+      "valide_du": "2026-01-12",
+      "valide_jusqu_a": "",
+      "source": "exemple",
+      "tags": ["demo"],
+      "origines": [],
+      "remplace": "F-DEMO001",
+      "remplace_par": "",
+      "reserves": [],
+      "contestations": [],
+      "acteur": "A-DEMO",
+      "pour_le_compte_de": "",
+      "vu": true
+    }
+  ],
+  "sujets": [
+    {
+      "topic": "demo",
+      "title": "Sujet de démonstration",
+      "status": "actif",
+      "cible": "Essayer l'interface avec un snapshot fictif.",
+      "intention": "Voir les huit vues sans exposer un vrai journal.",
+      "prochain_pas": "Remplacer ce fichier par un snapshot réel.",
+      "echeance": "2026-02-01",
+      "horizon": "",
+      "chaud": "",
+      "domaine": "",
+      "fichier": "",
+      "last_touch": "2026-01-13",
+      "sous_cibles": []
+    }
+  ],
+  "acteurs": [
+    {
+      "ref": "A-DEMO",
+      "nom": "Démonstration",
+      "role": "humain",
+      "actif": true,
+      "autorite": [],
+      "canal": "",
+      "modele": "",
+      "modele_depuis": "",
+      "portee": []
+    }
+  ],
+  "wake": {
+    "text": "# L0 — exemple\n\nPaquet de réveil de démonstration : aucun contenu réel.",
+    "refs": ["F-DEMO002"]
+  }
+}
