@@ -82,6 +82,11 @@ pub fn comprendre(question: &str, today: &str) -> Option<Quand> {
         return Some(w);
     }
 
+    // « before today » / « avant aujourd'hui » : une borne sur le passé, pas le jour même.
+    if r.avant_today.is_match(&q) {
+        return Some(Quand::Fenetre { du: EPOQUE_LOIN, au: t - 1 });
+    }
+
     // 2. Relatives de base : aujourd'hui, hier, avant-hier, demain.
     if let Some(w) = relative_jour(&q, t) {
         return Some(w);
@@ -101,8 +106,8 @@ pub fn comprendre(question: &str, today: &str) -> Option<Quand> {
     // 2 bis. Ancrages : depuis le X, avant le X, après le X.
     if let Some(c) = r.depuis_n.captures(&q) {
         if let (Some(n), Some(u)) = (nombre(&c[1]), Some(c[2].to_string())) {
-            let n = jours_unite(n, &u);
-            return Some(Quand::Fenetre { du: t - n, au: t });
+            let d = decaler(t, n, &u);
+            return Some(Quand::Fenetre { du: d, au: t });
         }
     }
     if let Some(c) = r.depuis.captures(&q) {
@@ -121,23 +126,24 @@ pub fn comprendre(question: &str, today: &str) -> Option<Quand> {
         }
     }
 
+
     // 3. Relatives : il y a N jours, N days ago, dans N jours.
     if let Some(c) = r.ilya.captures(&q) {
         if let Some(n) = nombre(&c[1]) {
-            let n = jours_unite(n, &c[2].to_lowercase());
-            return Some(Quand::Fenetre { du: t - n, au: t - n });
+            let j = decaler(t, n, &c[2].to_lowercase());
+            return Some(Quand::Fenetre { du: j, au: j });
         }
     }
     if let Some(c) = r.ago.captures(&q) {
         if let Some(n) = nombre(&c[1]) {
-            let n = jours_unite(n, &c[2].to_lowercase());
-            return Some(Quand::Fenetre { du: t - n, au: t - n });
+            let j = decaler(t, n, &c[2].to_lowercase());
+            return Some(Quand::Fenetre { du: j, au: j });
         }
     }
     if let Some(c) = r.dans.captures(&q) {
         if let Some(n) = nombre(&c[1]) {
-            let n = jours_unite(n, &c[2].to_lowercase());
-            return Some(Quand::Fenetre { du: t + n, au: t + n });
+            let j = decaler(t, -n, &c[2].to_lowercase());
+            return Some(Quand::Fenetre { du: j, au: j });
         }
     }
     if let Some((d, a)) = span_relatif(&q, t) {
@@ -290,6 +296,7 @@ struct R {
     jour_apres: Regex,
     day_before_after: Regex,
     ensemble: Regex,
+    avant_today: Regex,
     jour_rel: Regex,
     en_jour_rel: Regex,
 }
@@ -335,6 +342,7 @@ fn regles() -> &'static R {
             jour_apres: Regex::new(r"\b(?:le\s+)?jour\s+(?:après|apres|after)\s+(.+)$").unwrap(),
             day_before_after: Regex::new(r"\b(?:the\s+)?day\s+(before|after)\s+(.+)$").unwrap(),
             ensemble: Regex::new(r"\b(?:tous\s+les|toutes\s+les|chaque|every)\s+(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?\b").unwrap(),
+            avant_today: Regex::new(r"\b(?:avant|before)\s+(?:today|aujourd'hui|aujourdhui|now|maintenant)\b").unwrap(),
             jour_rel: Regex::new(r"\b(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s+(dernier|dernière|derniere|passé|passée|passe|prochain|prochaine|suivant|suivante)\b").unwrap(),
             en_jour_rel: Regex::new(r"\b(last|next|this)\s+(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b").unwrap(),
         }
@@ -565,13 +573,37 @@ fn nombre(s: &str) -> Option<i64> {
 /// Combien de jours pour N unités. Les mois et les années passent par le
 /// calendrier (voir `reculer`) quand on soustrait ; ceci ne sert qu'aux
 /// unités en jours.
-fn jours_unite(n: i64, u: &str) -> i64 {
+/// Recule de `n` unités (n > 0 vers le passé, n < 0 vers le futur).
+/// Les mois et les années sont de l'arithmétique calendaire (ISO 8601), pas
+/// 30 jours par mois : le 1er avril − 2 mois = le 1er février.
+fn decaler(t: i64, n: i64, u: &str) -> i64 {
     match u {
-        "jour" | "jours" | "day" | "days" => n,
-        "semaine" | "semaines" | "week" | "weeks" => n * 7,
-        "mois" | "month" | "months" => n * 30,
-        "an" | "ans" | "année" | "années" | "annee" | "annees" | "year" | "years" => n * 365,
-        _ => n,
+        "jour" | "jours" | "day" | "days" => t - n,
+        "semaine" | "semaines" | "week" | "weeks" => t - n * 7,
+        "mois" | "month" | "months" => decale_mois(t, n),
+        "an" | "ans" | "année" | "années" | "annee" | "annees" | "year" | "years" => {
+            decale_mois(t, n * 12)
+        }
+        _ => t - n,
+    }
+}
+
+/// Décale de `n` mois calendaires, jour borné à la fin du mois d'arrivée
+/// (le 31 janvier + 1 mois = le 28/29 février).
+fn decale_mois(j: i64, n: i64) -> i64 {
+    let Some(d) = date_de(j) else { return j - n * 30 };
+    let total = d.year() as i64 * 12 + (d.month() as i64 - 1) - n;
+    let y = total.div_euclid(12) as i32;
+    let m = (total.rem_euclid(12) + 1) as u32;
+    let jour = d.day().min(jours_du_mois(y, m));
+    jour_de(y, m, jour).unwrap_or(j - n * 30)
+}
+
+fn jours_du_mois(y: i32, m: u32) -> u32 {
+    let (ny, nm) = if m == 12 { (y + 1, 1) } else { (y, m + 1) };
+    match (jour_de(y, m, 1), jour_de(ny, nm, 1)) {
+        (Some(a), Some(b)) => (b - a) as u32,
+        _ => 30,
     }
 }
 
@@ -763,6 +795,30 @@ mod tests {
         assert_eq!(q("le lundi 3 mai 2025"), Some(f("2025-05-03", "2025-05-03")));
         // un jour sans quantificateur reste sans réponse typée
         assert_eq!(q("le lundi"), None);
+    }
+
+    #[test]
+    fn mois_calendaires() {
+        let t = "2026-12-26";
+        assert_eq!(q("il y a 2 mois"), Some(f("2026-10-26", "2026-10-26")));
+        assert_eq!(q("two months ago"), Some(f("2026-10-26", "2026-10-26")));
+        assert_eq!(
+            comprendre("two months ago", "2023-04-01"),
+            Some(f("2023-02-01", "2023-02-01"))
+        );
+        // le jour est borné à la fin du mois d'arrivée
+        assert_eq!(
+            comprendre("il y a 1 mois", "2026-03-31"),
+            Some(f("2026-02-28", "2026-02-28"))
+        );
+        // « before today » est une borne sur le passé, pas le jour même
+        match comprendre("before today", t) {
+            Some(Quand::Fenetre { du, au }) => {
+                assert!(du < 0);
+                assert_eq!(au, jour_iso("2026-12-25").unwrap());
+            }
+            autre => panic!("before today → {autre:?}"),
+        }
     }
 
     #[test]
