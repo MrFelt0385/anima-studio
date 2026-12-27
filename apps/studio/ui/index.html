@@ -196,6 +196,14 @@ textarea.champ{resize:vertical;min-height:56px;font-family:inherit}
 .sante-bloc{margin:10px 0;padding:10px 14px;border:1px solid var(--filet);border-radius:var(--r-s);background:var(--carte);font-size:13.5px}
 .sante-bloc h3{margin:0 0 4px;font-size:15px;font-family:var(--serif)}
 .sante-bloc .st{font-size:12px;color:var(--encre-3)}
+/* ---------- chaînes de suppléance ---------- */
+.chaines{margin:4px 0 16px}
+.chaines h2{font-family:var(--serif);font-size:17px;margin:0 0 6px;font-weight:600}
+.chaine{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 10px;margin:4px 0;border:1px solid var(--filet);border-radius:var(--r-s);background:var(--carte);font-size:13px}
+.chaine button{padding:3px 8px;border:1px solid var(--filet-fort);border-radius:var(--r-s);font-family:var(--mono);font-size:11.5px;background:rgba(255,255,255,.5)}
+.chaine button:hover{background:var(--accent-doux);border-color:var(--accent)}
+.chaine .fl{color:var(--encre-3)}
+.chaine small{color:var(--encre-3);font-size:11px}
 @media (max-width:1100px){.app{grid-template-columns:1fr}.rail{position:static;height:auto;border-right:none;border-bottom:1px solid var(--filet);
   flex-direction:row;align-items:center;flex-wrap:wrap;padding:14px 18px;gap:14px}.nav{flex-direction:row;flex-wrap:wrap}
   .pied-rail{margin:0}.main{padding:24px 20px 50px}.reveil-grille,.faits-grille{grid-template-columns:1fr}}
@@ -312,6 +320,7 @@ textarea.champ{resize:vertical;min-height:56px;font-family:inherit}
         <select class="champ petit" id="type-chrono" aria-controls="chrono"></select>
         <button class="btn" type="button" id="chrono-tout" data-i18n="chrono_tout" hidden>Tout afficher</button>
       </div>
+      <div id="chaines" class="chaines"></div>
       <div id="chrono-vide" class="vide" role="status"></div>
       <div id="chrono"></div>
     </section>
@@ -470,6 +479,7 @@ const I18N = {
     btn_creer:"Créer le fait", btn_annuler:"Annuler",
     h_sujets:"Sujets", s_sujets:"Les notes humaines du vault — lues, jamais réécrites.",
     h_chrono:"Chronologie", s_chrono:"Le journal, du plus récent au plus ancien.",
+    chaines_titre:"Chaînes de suppléance", chaines_fin:"remplace",
     chrono_type:"Type", chrono_types:"Tous les types", chrono_tout:"Tout afficher",
     chrono_vide:"Aucun événement", chrono_absent:"Aucun événement de ce type",
     types: {
@@ -543,6 +553,7 @@ const I18N = {
     btn_creer:"Create the fact", btn_annuler:"Cancel",
     h_sujets:"Topics", s_sujets:"The vault's human notes — read, never rewritten.",
     h_chrono:"Timeline", s_chrono:"The journal, newest first.",
+    chaines_titre:"Supersession chains", chaines_fin:"supersedes",
     chrono_type:"Type", chrono_types:"All types", chrono_tout:"Show all",
     chrono_vide:"No events yet", chrono_absent:"No events of this type",
     types: {
@@ -1252,6 +1263,34 @@ function rendreSante() {
   }).join("") : "<div class='vide'>" + esc(t("sante_aucune_ordo")) + "</div>";
 }
 
+/* ---------- chaînes de suppléance (Chronologie) ---------- */
+function rendreChaines() {
+  const el = $("#chaines"); if (!el) return;
+  const faits = SNAP.faits || [];
+  const byId = new Map(faits.map(f => [f.id, f]));
+  const chaines = [];
+  for (const f of faits) {
+    if (f.remplace || !f.remplace_par) continue;
+    const ch = [f], seen = new Set([f.id]);
+    let cur = f;
+    while (cur && cur.remplace_par && !seen.has(cur.remplace_par)) {
+      cur = byId.get(cur.remplace_par);
+      if (!cur) break;
+      seen.add(cur.id); ch.push(cur);
+    }
+    if (ch.length > 1) chaines.push(ch);
+  }
+  if (!chaines.length) { el.innerHTML = ""; return; }
+  el.innerHTML = "<h2>" + esc(t("chaines_titre")) + " · " + chaines.length + "</h2>" +
+    chaines.map(ch => "<div class='chaine'>" + ch.map((f, i) => {
+      const sup = f.statut !== "vive";
+      return (i ? "<span class='fl'>→</span>" : "") +
+        "<button type='button' data-id='" + esc(f.id) + "' title='" + esc(f.texte || "") + "'>" + esc(f.id) + "</button>" +
+        "<small>" + esc(f.valide_du || "") + "</small>" +
+        (sup ? "<small class='fl'>(" + esc(f.statut || "") + ")</small>" : "");
+    }).join("") + "</div>").join("");
+}
+
 /* ---------- navigation ---------- */
 function montrer(v) {
   document.querySelectorAll(".vue").forEach(x => x.classList.toggle("active", x.id === "v-" + v));
@@ -1276,7 +1315,7 @@ function rafraichir() {
   $("#pied-ver").textContent = "v" + (SNAP.version || "?") + " · " + (SNAP.faits || []).length + " faits" + (SNAP.gen_ms != null ? " · " + SNAP.gen_ms + " ms" : "");
   const dl = $("#sujets-liste");
   if (dl) dl.innerHTML = (SNAP.sujets || []).map(s => `<option value="${esc(s.topic)}">`).join("");
-  rendreReveil(); rendreFaits(); rendreSujets(); rendreChrono(); rendreActeurs(); rendreEcheances(); rendrePrefs(); rafraichirCarte(); construireGraphe(); rendreSante();
+  rendreReveil(); rendreFaits(); rendreSujets(); rendreChrono(); rendreActeurs(); rendreEcheances(); rendrePrefs(); rafraichirCarte(); construireGraphe(); rendreSante(); rendreChaines();
 }
 
 (function init() {
@@ -1324,6 +1363,14 @@ function rafraichir() {
     typeChrono.value = "";
     rendreChrono();
     typeChrono.focus();
+  });
+  const chEl = $("#chaines");
+  if (chEl) chEl.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-id]"); if (!b) return;
+    faitSel = b.dataset.id; filtreQ = ""; filtrePreuve = "";
+    document.querySelectorAll(".p-preuve").forEach(x => x.setAttribute("aria-pressed", x.dataset.p === "" ? "true" : "false"));
+    const q = $("#q-faits"); if (q) q.value = "";
+    montrer("faits"); rendreFaits();
   });
   $("#q-faits").addEventListener("input", (e) => { filtreQ = e.target.value.trim(); rendreFaits(); });
   document.querySelectorAll(".p-preuve").forEach(p => p.addEventListener("click", () => {
