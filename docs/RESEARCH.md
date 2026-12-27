@@ -386,3 +386,23 @@ Literature: Adaptive-RAG (a classifier in front of the pipeline), query routing 
 (arXiv 2505.23052), Mem0 context engineering (LLM-based intent classification) — same
 principle, a cheap router measured by its precision. Here rules suffice for preference,
 and counting is a form of the question, not a type.
+
+
+## T9 — the router in front of the protocol (27 Dec, full 500)
+
+Routes: preference 30 (SYS_REC, one pass) · counting 212 (SYS_COMPTE) · standard 258
+(the v82 protocol). Same context, same reader, same judge.
+
+**429/500 = 0.858** (v82: 425 = 0.850). Paired: 13 gained, 9 lost, McNemar p = 0.52.
+
+- **preference 22 → 29** (+7) — the whole gain is here, zero loss on the 30.
+- **counting 174 → 174** (5 gained, 5 lost) — the T4 +9 did not reproduce; the count is
+  stable at the aggregate with the registry prompt (v90: 59/60 on 60 random successes).
+- **standard 229 → 226** (1 gained, 4 lost) — re-judging noise.
+
+Cost 2.27 $. Note: the reader judge is indulgent on preferences (29/30); the third-party
+judges on the same answers are not (T3: Claude 10/30, Gemini 21/30).
+
+Third-party judges on the same v91 answers: **Claude 390/500 = 0.780** (preference 10/30)
+· **Gemini 409/500 = 0.818** (preference 19/30) — both up vs v82 (385, 406), and both see
+the preference jump (2→10, 12→19).
