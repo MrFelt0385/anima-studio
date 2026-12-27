@@ -21,6 +21,15 @@ ANIMA Studio is a small, local, free **memory engine** for AI assistants: a Rust
 Markdown notes, like your own vault — and every fact is a dated, hash-chained event in a
 journal you can audit line by line. **No account, no cloud, no API key, no LLM in the core.**
 
+## Why now
+
+In Obsidian's own survey ([State of Obsidian 2026](https://obsidian.md/2026/), 3,785
+respondents), **one in five Obsidian users already uses their vault as agent memory or an
+LLM wiki**, and two in five use AI with their vault — most of them by pointing an
+external tool (Claude Code, Codex, Cursor) straight at plain Markdown files. The files are
+there; what is missing is the memory layer on top. That layer is ANIMA Studio.
+See [Who it is for](https://github.com/MrFelt0385/anima-studio/wiki/Who-it-is-for).
+
 ## Why you would want it
 
 - **Your assistant forgets; ANIMA remembers.** Every session starts with a *wake packet*:
