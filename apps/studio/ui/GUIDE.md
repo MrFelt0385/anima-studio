@@ -31,7 +31,7 @@ Without a `snapshot.json` the page says « ni Tauri ni snapshot » (no Tauri, no
 in a browser that is the expected message when the file is missing. To use your own
 data instead, run `anima-studio --dump > snapshot.json` (real data — it stays local).
 
-## 3. The 9 views (left rail)
+## 3. The 10 views (left rail)
 
 | # | view id | FR | EN |
 |---|---|---|---|
@@ -44,6 +44,7 @@ data instead, run `anima-studio --dump > snapshot.json` (real data — it stays 
 | 07 | `preferences` | Préférences | Preferences |
 | 08 | `contexte` | Contexte | Context |
 | 09 | `carte` | Carte | Map |
+| 10 | `graphe` | Graphe | Graph |
 
 `←` / `→` switch views — only when focus is **not** in an input, textarea, select or
 contenteditable (fixed in `acbce06`).
@@ -69,6 +70,13 @@ contenteditable (fixed in `acbce06`).
   `#chrono-vide`, `libType(code)`, `rendreChrono()`.
 - **Faits**: search box `#q-faits` and proof-status filter.
 - **Contexte**: ask the engine a dated context, ingestion queue (`--a-faire`).
+- **Graphe** (#38): a fact at the centre, its **typed links** (`SNAP.liens`, relation written on
+  the edge, e.g. `remplace`), its **entities** (`SNAP.entites`, diamonds; the entity's facts
+  are listed below on click) and its **sources** (`SNAP.faits[].source`, rounded rectangles).
+  Plain `<svg>`, no dependency: pan by drag, wheel zoom (0.4–4×), `Recentrer` resets. Click a
+  fact node to recentre on it; the select/search pick the centre. The snapshot now carries
+  `liens` (from `anima_core::liens::from_events`) and `entites` (`anima_core::entites::from_events`).
+
 - **Carte** (#55): a 3D sphere of the topics on a plain `<canvas>` (2D projection, no
   dependency). Radius = age (recent at the surface, old sédimente in the centre), size =
   number of facts, colour = status, ring = a deadline within 21 days. Angles come from a
@@ -82,7 +90,7 @@ contenteditable (fixed in `acbce06`).
 
 ## 5. What is done / what is open
 
-**Done**: 9 views (incl. the Carte sphere, #55), FR/EN, preferences, write actions, Chronologie responsive + type filter
+**Done**: 10 views (incl. the Carte sphere #55 and the Graph #38), FR/EN, preferences, write actions, Chronologie responsive + type filter
 with empty states, Faits search + proof filter, Contexte (dated context + ingestion queue),
 arrow-key guard.
 

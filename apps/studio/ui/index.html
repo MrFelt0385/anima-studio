@@ -165,6 +165,26 @@ textarea.champ{resize:vertical;min-height:56px;font-family:inherit}
 .carte-fiche .st{font-size:12.5px;color:var(--encre-3)}
 .carte-cle{font-size:12.5px;color:var(--encre-3)}
 .carte-cle i{display:inline-block;width:9px;height:9px;border-radius:50%;margin:0 5px 0 12px;vertical-align:baseline}
+/* ---------- graphe ---------- */
+.graphe-scene{border:1px solid var(--filet);border-radius:var(--r);overflow:hidden;
+  background:radial-gradient(circle at 50% 45%,rgba(255,255,255,.7),rgba(234,226,210,.5) 70%)}
+#graphe-svg{display:block;width:100%;height:560px;touch-action:none;cursor:grab}
+#graphe-svg:active{cursor:grabbing}
+#graphe-svg text{font-family:var(--sans);font-size:11px;fill:var(--encre-2);pointer-events:none}
+#graphe-svg .n-fait circle{fill:#6f3a1c;stroke:none}
+#graphe-svg .n-fait.centre circle{fill:#1c1a16}
+#graphe-svg .n-fait text.id{fill:var(--papier);font-family:var(--mono);font-size:9.5px;text-anchor:middle}
+#graphe-svg .n-fait text.tx{text-anchor:middle;font-size:10.5px}
+#graphe-svg .n-ent polygon{fill:rgba(76,85,96,.16);stroke:#4c5560;stroke-width:1.2}
+#graphe-svg .n-ent text{text-anchor:middle;font-size:11px}
+#graphe-svg .n-src rect{fill:rgba(138,106,30,.14);stroke:#8a6a1e;stroke-width:1.1;rx:4}
+#graphe-svg .n-src text{text-anchor:middle;font-size:10px}
+#graphe-svg .arete{stroke:rgba(28,26,22,.30);stroke-width:1.2;fill:none}
+#graphe-svg .arete.ent{stroke:rgba(76,85,96,.35);stroke-dasharray:3 3}
+#graphe-svg .arete.src{stroke:rgba(138,106,30,.45);stroke-dasharray:2 3}
+#graphe-svg .arete-lbl{font-size:10px;fill:var(--encre-3);font-style:italic;text-anchor:middle}
+#graphe-svg [data-g]{cursor:pointer}
+#graphe-svg .n-fait:hover circle{stroke:var(--encre);stroke-width:2}
 @media (max-width:1100px){.app{grid-template-columns:1fr}.rail{position:static;height:auto;border-right:none;border-bottom:1px solid var(--filet);
   flex-direction:row;align-items:center;flex-wrap:wrap;padding:14px 18px;gap:14px}.nav{flex-direction:row;flex-wrap:wrap}
   .pied-rail{margin:0}.main{padding:24px 20px 50px}.reveil-grille,.faits-grille{grid-template-columns:1fr}}
@@ -189,6 +209,7 @@ textarea.champ{resize:vertical;min-height:56px;font-family:inherit}
       <button data-v="preferences"><i>07</i><span data-i18n="nav_pref">Préférences</span></button>
       <button data-v="contexte"><i>08</i><span>Contexte</span></button>
       <button data-v="carte"><i>09</i><span data-i18n="nav_carte">Carte</span></button>
+      <button data-v="graphe"><i>10</i><span data-i18n="nav_graphe">Graphe</span></button>
     </nav>
     <div class="pied-rail">
       <div class="jstat"><span class="point" id="pt-j"></span><span id="msg-j">journal…</span></div>
@@ -372,6 +393,18 @@ textarea.champ{resize:vertical;min-height:56px;font-family:inherit}
       </div>
       <div class="carte-fiche" id="carte-fiche" hidden></div>
     </section>
+    <!-- GRAPHE -->
+    <section class="vue" id="v-graphe">
+      <h1 data-i18n="h_graphe">Graphe</h1>
+      <div class="sous"><span data-i18n="s_graphe">Un fait, ses liens typés, ses entités et ses sources.</span></div>
+      <div class="barre">
+        <input class="champ" id="g-q" data-i18n-ph="ph_graphe" placeholder="Chercher un fait : texte, sujet, F-…">
+        <select class="champ petit" id="g-fait"></select>
+        <button class="btn" id="g-reset" data-i18n="btn_centre">Recentrer</button>
+      </div>
+      <div class="graphe-scene"><svg id="graphe-svg" viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid meet"><g id="g-scene"></g></svg></div>
+      <div class="carte-fiche" id="g-info" hidden></div>
+    </section>
   </main>
 </div>
 
@@ -390,6 +423,10 @@ const I18N = {
     nav_carte:"Carte", h_carte:"Carte", s_carte:"La mémoire en volume — ce qui est récent flotte à la surface, l'ancien sédimente au centre.",
     btn_play:"Lecture", carte_faits:"fait(s)", carte_sujets:"sujet(s)",
     carte_aide:" · glisser pour tourner, molette pour zoomer, cliquer pour la fiche",
+    nav_graphe:"Graphe", h_graphe:"Graphe", s_graphe:"Un fait, ses liens typés, ses entités et ses sources.",
+    ph_graphe:"Chercher un fait : texte, sujet, F-…", btn_centre:"Recentrer",
+    g_aucun_lien:"aucun lien typé", g_faits:"fait(s)", g_entite:"entité", g_source:"source",
+    g_clique:"cliquer un nœud pour l'explorer", g_liens:"liens", g_entites:"entités", g_sources:"sources",
     h_reveil:"Réveil", s_reveil:"Le paquet servi à l'agent au premier tour — tel quel.",
     budget:"Budget du paquet", budget_u:"tokens / 700",
     h_faits:"Faits", s_faits:"la vérité datée, avec sa preuve.",
@@ -453,6 +490,10 @@ const I18N = {
     nav_carte:"Map", h_carte:"Map", s_carte:"Memory in volume — what is recent floats to the surface, the old sinks to the centre.",
     btn_play:"Play", carte_faits:"fact(s)", carte_sujets:"topic(s)",
     carte_aide:" · drag to turn, wheel to zoom, click for the brief",
+    nav_graphe:"Graph", h_graphe:"Graph", s_graphe:"One fact, its typed links, its entities and its sources.",
+    ph_graphe:"Search a fact: text, topic, F-…", btn_centre:"Recentre",
+    g_aucun_lien:"no typed link", g_faits:"fact(s)", g_entite:"entity", g_source:"source",
+    g_clique:"click a node to explore it", g_liens:"links", g_entites:"entities", g_sources:"sources",
     h_reveil:"Wake", s_reveil:"The packet served to the agent at the first turn — verbatim.",
     budget:"Packet budget", budget_u:"tokens / 700",
     h_faits:"Facts", s_faits:"dated truth, with its proof.",
@@ -971,6 +1012,178 @@ function rafraichirCarte() {
   if (f) f.hidden = true;
 }
 
+/* ---------- le graphe — un fait, ses liens typés, ses entités, ses sources ---------- */
+const GRAPHE = { k: 1, tx: 0, ty: 0, centre: null, sel: null, init: false, drag: null };
+
+function appliquerGraphe() {
+  const g = $("#g-scene");
+  if (g) g.setAttribute("transform", "translate(" + GRAPHE.tx.toFixed(1) + " " + GRAPHE.ty.toFixed(1) + ") scale(" + GRAPHE.k.toFixed(3) + ")");
+}
+
+function initialiserGraphe() {
+  if (GRAPHE.init) return;
+  const svg = $("#graphe-svg");
+  if (!svg) return;
+  GRAPHE.init = true;
+  const toSvg = (e) => {
+    const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+    const m = svg.getScreenCTM();
+    return m ? pt.matrixTransform(m.inverse()) : { x: e.clientX, y: e.clientY };
+  };
+  svg.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const p = toSvg(e);
+    const k2 = Math.max(.4, Math.min(4, GRAPHE.k * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
+    const r = k2 / GRAPHE.k;
+    GRAPHE.tx = p.x - (p.x - GRAPHE.tx) * r;
+    GRAPHE.ty = p.y - (p.y - GRAPHE.ty) * r;
+    GRAPHE.k = k2;
+    appliquerGraphe();
+  }, { passive: false });
+  svg.addEventListener("pointerdown", (e) => {
+    svg.setPointerCapture(e.pointerId);
+    const p = toSvg(e);
+    GRAPHE.drag = { x: p.x, y: p.y, bouge: 0 };
+  });
+  svg.addEventListener("pointermove", (e) => {
+    if (!GRAPHE.drag) return;
+    const p = toSvg(e);
+    const dx = p.x - GRAPHE.drag.x, dy = p.y - GRAPHE.drag.y;
+    GRAPHE.tx += dx; GRAPHE.ty += dy;
+    GRAPHE.drag.x = p.x; GRAPHE.drag.y = p.y;
+    GRAPHE.drag.bouge += Math.abs(dx) + Math.abs(dy);
+    appliquerGraphe();
+  });
+  svg.addEventListener("pointerup", (e) => {
+    const d = GRAPHE.drag; GRAPHE.drag = null;
+    if (!d || d.bouge > 6) return;
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const g = el && el.closest ? el.closest("[data-g]") : null;
+    if (g) choisirGraphe(g.dataset.g);
+  });
+  svg.addEventListener("pointercancel", () => { GRAPHE.drag = null; });
+  const info = $("#g-info");
+  if (info) info.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-g]"); if (b) choisirGraphe(b.dataset.g);
+  });
+  const q = $("#g-q"), f = $("#g-fait"), reset = $("#g-reset");
+  if (q) q.addEventListener("input", majSelectGraphe);
+  if (f) f.addEventListener("change", () => { GRAPHE.centre = f.value; GRAPHE.sel = null; construireGraphe(); });
+  if (reset) reset.addEventListener("click", () => { GRAPHE.k = 1; GRAPHE.tx = 0; GRAPHE.ty = 0; appliquerGraphe(); });
+}
+
+function majSelectGraphe() {
+  const sel = $("#g-fait"); if (!sel) return;
+  const q = (($("#g-q") || {}).value || "").toLowerCase();
+  const faits = (SNAP.faits || []).filter(f => !q || ((f.texte || "") + " " + (f.sujet || "") + " " + f.id).toLowerCase().includes(q));
+  sel.innerHTML = faits.map(f => "<option value='" + esc(f.id) + "'>" + esc(f.id + " · " + (f.texte || "").slice(0, 46)) + "</option>").join("");
+  if (GRAPHE.centre) sel.value = GRAPHE.centre;
+}
+
+function choisirGraphe(cle) {
+  const t = cle.split(":")[0];
+  if (t === "f") { GRAPHE.centre = cle.slice(2); GRAPHE.sel = null; construireGraphe(); infoGraphe(); return; }
+  GRAPHE.sel = cle;
+  infoGraphe();
+}
+
+function infoGraphe() {
+  const el = $("#g-info"); if (!el) return;
+  const faits = SNAP.faits || [], ents = SNAP.entites || [];
+  const sel = GRAPHE.sel;
+  el.hidden = false;
+  if (!sel) {
+    const nL = (SNAP.liens || []).filter(l => l.source === GRAPHE.centre || l.cible === GRAPHE.centre).length;
+    const nE = (ents || []).filter(e => (e.faits || []).includes(GRAPHE.centre)).length;
+    el.innerHTML = "<span class='st'>" + esc(t("g_clique")) + " · " + esc(t("g_liens")) + " " + nL + " · " + esc(t("g_entites")) + " " + nE + "</span>";
+    return;
+  }
+  const cut = sel.indexOf(":");
+  const type = sel.slice(0, cut), cle = sel.slice(cut + 1);
+  if (type === "e") {
+    const e = (ents || []).find(x => x.cle === cle); if (!e) return;
+    el.innerHTML = "<h3>" + esc(t("g_entite")) + " · " + esc(e.nom()) + "</h3><div class='st'>" + esc((e.noms || []).join(", ")) + " · " + (e.faits || []).length + " " + esc(t("g_faits")) + "</div><p>" + (e.faits || []).slice(0, 12).map(id => "<button class='puce' data-g='f:" + esc(id) + "'>" + esc(id) + "</button>").join(" ") + "</p>";
+  } else if (type === "s") {
+    const fs = faits.filter(f => f.source === cle);
+    el.innerHTML = "<h3>" + esc(t("g_source")) + " · " + esc(cle) + "</h3><div class='st'>" + fs.length + " " + esc(t("g_faits")) + "</div><p>" + fs.slice(0, 12).map(f => "<button class='puce' data-g='f:" + esc(f.id) + "'>" + esc(f.id) + "</button>").join(" ") + "</p>";
+  } else {
+    const f = faits.find(x => x.id === cle); if (!f) return;
+    el.innerHTML = "<h3>" + esc(f.id) + " · " + esc(f.sujet || "") + "</h3><div class='st'>" + esc(f.preuve || "") + " · " + esc(f.statut || "") + " · " + esc(f.valide_du || "") + (f.source ? " · " + esc(f.source) : "") + "</div><p>" + esc(f.texte || "") + "</p>";
+  }
+}
+
+function construireGraphe() {
+  initialiserGraphe();
+  const sc = $("#g-scene"); if (!sc) return;
+  const faits = SNAP.faits || [], liens = SNAP.liens || [], ents = SNAP.entites || [];
+  if (!faits.length) { sc.innerHTML = ""; return; }
+  const centre = faits.find(f => f.id === GRAPHE.centre)
+    || faits.find(f => f.id === faitSel)
+    || faits.slice().sort((a, b2) => (b2.valide_du || "").localeCompare(a.valide_du || ""))[0];
+  GRAPHE.centre = centre.id;
+  majSelectGraphe();
+
+  const ls = liens.filter(l => l.source === centre.id || l.cible === centre.id);
+  const es = (ents || []).filter(e => (e.faits || []).includes(centre.id))
+    .sort((a, b2) => (b2.faits || []).length - (a.faits || []).length).slice(0, 8);
+  const setS = new Set();
+  if (centre.source) setS.add(centre.source);
+  ls.forEach(l => { const id = l.source === centre.id ? l.cible : l.source; const f = faits.find(x => x.id === id); if (f && f.source) setS.add(f.source); });
+  const srcs = [...setS].slice(0, 6);
+
+  const cx = 500, cy = 280;
+  const arc = (i, n, a0, a1, r) => {
+    const a = n <= 1 ? (a0 + a1) / 2 : a0 + (a1 - a0) * i / (n - 1);
+    return { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r };
+  };
+  const p = [];
+  const txt = (x, y, s, cls) => "<text x='" + x.toFixed(1) + "' y='" + y.toFixed(1) + "' class='" + (cls || "tx") + "'>" + esc(s) + "</text>";
+
+  // positions
+  const posL = ls.map((l, i) => ({ l, id: l.source === centre.id ? l.cible : l.source, ...arc(i, ls.length, 2.27, 4.01, 165) }));
+  const posE = es.map((e, i) => ({ e, ...arc(i, es.length, -1.22, 1.22, 175) }));
+  const posS = srcs.map((s2, i) => ({ s: s2, ...arc(i, srcs.length, 0.35, 2.79, 255) }));
+
+  // arêtes
+  for (const n of posL) p.push("<line class='arete' x1='" + cx + "' y1='" + cy + "' x2='" + n.x.toFixed(1) + "' y2='" + n.y.toFixed(1) + "'/>");
+  for (const n of posE) p.push("<line class='arete ent' x1='" + cx + "' y1='" + cy + "' x2='" + n.x.toFixed(1) + "' y2='" + n.y.toFixed(1) + "'/>");
+  for (const n of posS) p.push("<line class='arete src' x1='" + cx + "' y1='" + cy + "' x2='" + n.x.toFixed(1) + "' y2='" + n.y.toFixed(1) + "'/>");
+  // étiquettes de relation au milieu des arêtes
+  for (const n of posL) p.push(txt((cx + n.x) / 2, (cy + n.y) / 2 - 4, n.l.relation, "arete-lbl"));
+
+  // le fait central
+  p.push("<g class='n-fait centre' data-g='f:" + esc(centre.id) + "'><title>" + esc(centre.texte || centre.id) + "</title>" +
+    "<circle cx='" + cx + "' cy='" + cy + "' r='30'/>" + txt(cx, cy + 3.5, centre.id, "id") +
+    txt(cx, cy + 46, (centre.texte || "").slice(0, 44) + ((centre.texte || "").length > 44 ? "…" : ""), "tx") + "</g>");
+
+  // faits liés
+  for (const n of posL) {
+    const f = faits.find(x => x.id === n.id);
+    const t = f ? (f.texte || "") : n.id;
+    p.push("<g class='n-fait" + (n.id === GRAPHE.sel ? " centre" : "") + "' data-g='f:" + esc(n.id) + "'><title>" + esc(t) + "</title>" +
+      "<circle cx='" + n.x.toFixed(1) + "' cy='" + n.y.toFixed(1) + "' r='21'/>" + txt(n.x, n.y + 3.3, n.id, "id") +
+      txt(n.x, n.y + 34, t.slice(0, 30) + (t.length > 30 ? "…" : ""), "tx") + "</g>");
+  }
+  // entités
+  for (const n of posE) {
+    const nom = n.e.nom ? n.e.nom() : (n.e.cle || "");
+    const d = 11;
+    p.push("<g class='n-ent' data-g='e:" + esc(n.e.cle) + "'><title>" + esc(nom) + " — " + (n.e.faits || []).length + "</title>" +
+      "<polygon points='" + n.x.toFixed(1) + "," + (n.y - d) + " " + (n.x + d + 3).toFixed(1) + "," + n.y.toFixed(1) + " " + n.x.toFixed(1) + "," + (n.y + d) + " " + (n.x - d - 3).toFixed(1) + "," + n.y.toFixed(1) + "'/>" +
+      txt(n.x, n.y + 27, nom.slice(0, 22) + (nom.length > 22 ? "…" : ""), "") + "</g>");
+  }
+  // sources
+  for (const n of posS) {
+    const w = Math.max(56, Math.min(150, 6.3 * (n.s || "").length + 14));
+    p.push("<g class='n-src' data-g='s:" + esc(n.s) + "'><title>" + esc(n.s) + "</title>" +
+      "<rect x='" + (n.x - w / 2).toFixed(1) + "' y='" + (n.y - 13).toFixed(1) + "' width='" + w.toFixed(1) + "' height='26'/>" +
+      txt(n.x, n.y + 3.5, (n.s || "").slice(0, 24) + ((n.s || "").length > 24 ? "…" : ""), "") + "</g>");
+  }
+  sc.innerHTML = p.join("");
+  appliquerGraphe();
+  if (!GRAPHE.sel) infoGraphe();
+}
+
 /* ---------- navigation ---------- */
 function montrer(v) {
   document.querySelectorAll(".vue").forEach(x => x.classList.toggle("active", x.id === "v-" + v));
@@ -995,7 +1208,7 @@ function rafraichir() {
   $("#pied-ver").textContent = "v" + (SNAP.version || "?") + " · " + (SNAP.faits || []).length + " faits" + (SNAP.gen_ms != null ? " · " + SNAP.gen_ms + " ms" : "");
   const dl = $("#sujets-liste");
   if (dl) dl.innerHTML = (SNAP.sujets || []).map(s => `<option value="${esc(s.topic)}">`).join("");
-  rendreReveil(); rendreFaits(); rendreSujets(); rendreChrono(); rendreActeurs(); rendreEcheances(); rendrePrefs(); rafraichirCarte();
+  rendreReveil(); rendreFaits(); rendreSujets(); rendreChrono(); rendreActeurs(); rendreEcheances(); rendrePrefs(); rafraichirCarte(); construireGraphe();
 }
 
 (function init() {

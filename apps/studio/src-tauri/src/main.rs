@@ -1,6 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use anima_core::{acteurs, arbitre, facts, home, journal::Journal, sujets, wake};
+use anima_core::{acteurs, arbitre, entites, facts, home, journal::Journal, liens, sujets, wake};
 use serde_json::{json, Value};
 use std::path::PathBuf;
 
@@ -70,6 +70,8 @@ fn snapshot_value() -> Value {
         "faits": st.facts,
         "sujets": sujets_v,
         "acteurs": reg.acteurs,
+        "liens": liens::from_events(&evs),
+        "entites": entites::from_events(&evs),
         "evenements": evs,
         "lint": facts::lint(&st),
         "gen_ms": t0.elapsed().as_millis() as u64,
