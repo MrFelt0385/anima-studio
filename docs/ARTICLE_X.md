@@ -15,45 +15,17 @@ Every agent "memory" product does one of two things: it re-embeds the transcript
 
 And it holds **85.8% on LongMemEval-S (429/500)** with a reader that costs 13 cents per million tokens.
 
-Here is how it works, what it scores, and the two dozen dead ends that got us there.
+Here is how it works, what it scores, and the sixteen dead ends that got us there.
 
 ## In 30 seconds
 
-```
-   85.8 %   LongMemEval-S  (429 / 500)
-   91.4 %   the oracle — right sessions handed in
-    0.960   recall@5 — retrieval was never the bottleneck
-    1 000   tokens for the wake packet
-        0   LLM calls inside the engine
-      185   tests, all green
-```
+![Figure 1 — ANIMA Studio at a glance](docs/assets/x-article/fig-01-at-a-glance.png)
 
 One binary, no server, no account → https://github.com/MrFelt0385/anima-studio
 
 ## How it works
 
-```
-  your messages
-        │
-        ▼
- ┌─────────────────────────────────────────────────────┐
- │  JOURNAL — append-only, hash-chained                │
- │  fact · proof · supersession · rejection            │
- └─────────────────────────────────────────────────────┘
-        │              │                 │
-        ▼              ▼                 ▼
-     FACTS          TOPICS            PROOFS
-   dated, live /   Markdown:       quote, date,
-   superseded       goal, next     chain old → new
-        │
-        ▼
- ┌─────────────────────────────────────────────────────┐
- │  WAKE PACKET — 1000 tokens, same order every time   │
- └─────────────────────────────────────────────────────┘
-        │
-        ▼
-   your agent   ◀── "why do you believe this?" → anima why <ref>
-```
+![Figure 2 — how ANIMA Studio works](docs/assets/x-article/fig-02-architecture.png)
 
 ## The bet: a journal is the only truth
 
@@ -84,27 +56,7 @@ The protocol was fixed before the first run:
 3. **Stage 2 — the full 500** only if stage 1 passes.
 4. Every hypothesis is written down *before* it is run.
 
-```
-  pipeline                                         score
-  ───────────────────────────────────────────────────────────
-  simple pipeline                                  47.2 %
-  selector — BM25 + dense, top-5                   77.2 %
-  two-pass reading — the evidence table            81.4 %
-  + temporal window, date & occurrence registries  85.0 %
-  + routed reader prompts                          85.8 %   ← headline
-  oracle context — gold sessions handed in         91.4 %
-  same context, frontier reader (projected)        92.0 %
-```
-
-```
-  47.2 %  ████████████
-  77.2 %  ████████████████████
-  81.4 %  █████████████████████
-  85.0 %  ██████████████████████
-  85.8 %  ██████████████████████▏
-  91.4 %  ███████████████████████▊
-  92.0 %  ███████████████████████▉
-```
+![Figure 3 — the whole ladder on LongMemEval-S, 500 questions](docs/assets/x-article/fig-03-scores.png)
 
 **Read the fine print.** All scores are self-judged (reader = judge, official prompt). The same 429 answers re-scored by two independent judges: **Claude Sonnet 5.6: 0.780** · **Gemini 4 Neon: 0.818**. Both are harsher than the reader — and both see what the reader sees.
 
@@ -115,6 +67,8 @@ The published full-context baseline is 60.2% (GPT-4o). Published systems at 90�
 Retrieval was never the bottleneck: when the right sessions are in the top-5, answers are right 86.5% of the time; when they are not, 35.9%. Recall@5 is 0.960. The reading side was the problem.
 
 The one hypothesis that paid is almost embarrassingly simple: **make the reader write its own evidence table before it answers.**
+
+![Figure 4 — the gesture that paid: write first, answer second](docs/assets/x-article/fig-04-two-pass.png)
 
 ```
 One row per mention: date | speaker | verbatim quote (<= 20 words)
@@ -129,31 +83,11 @@ The gesture is the point: the reader does not decide. It writes first, then answ
 
 The second gesture is smaller: a rule-based router spots the 30 questions that ask for a recommendation ("can you suggest…", "any tips…", but not "the restaurant you recommended") and sends them to a single recommendation prompt. **30/30 caught, zero false positives** on the 500. Those 30 go **22 → 29** — and every judge agrees. The same trick over the 212 counting questions was flat: 174 → 174.
 
-## What died: two dozen dead ends, published
+## What died: sixteen dead ends, published
 
 Everything tried on top of the table is in `docs/RESEARCH.md`, with its number and verdict:
 
-```
-  idea                               autopsy
-  ───────────────────────────────────────────────────────
-  ingestion ledger — 3 forms         −3.9 · −1.4 · −3.1
-  question-type routing              −3.3
-  answering from the table alone     −2.5
-  a 40-word quote                    −2.2
-  role-aware packing                 −1.9
-  a verdict column per row           −1.7
-  four status values                 −0.9
-  relative dates resolved inline     −0.8
-  a verification pass                −0.6
-  exhaustive sweep for counting      −0.3
-  pre-computed counts                −0.3
-  k = 8 sessions                     +0.8 — nothing
-  ───────────────────────────────────────────────────────
-  best-of-3 vote                     projected 0.825
-  tool-using planner–reader          no effect
-  entity expansion                   +4/133, p = 0.29
-  counting prompt over the registry  174 → 174
-```
+![Figure 5 — sixteen dead ends, with their verdicts](docs/assets/x-article/fig-05-graveyard.png)
 
 The ingestion ledger is the one that stings: one line per mention, extracted once, then a per-question dossier — the idea every model I asked ranked first. The extraction duplicates items ("acoustic guitar" vs "Yamaha FG800 acoustic guitar"), and the counting questions stop counting.
 
