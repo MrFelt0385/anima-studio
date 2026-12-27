@@ -31,7 +31,7 @@ Without a `snapshot.json` the page says « ni Tauri ni snapshot » (no Tauri, no
 in a browser that is the expected message when the file is missing. To use your own
 data instead, run `anima-studio --dump > snapshot.json` (real data — it stays local).
 
-## 3. The 11 views (left rail)
+## 3. The 12 views (left rail)
 
 | # | view id | FR | EN |
 |---|---|---|---|
@@ -46,6 +46,7 @@ data instead, run `anima-studio --dump > snapshot.json` (real data — it stays 
 | 09 | `carte` | Carte | Map |
 | 10 | `graphe` | Graphe | Graph |
 | 11 | `sante` | Santé | Health |
+| 12 | `cal` | Calendrier | Calendar |
 
 `←` / `→` switch views — only when focus is **not** in an input, textarea, select or
 contenteditable (fixed in `acbce06`).
@@ -72,6 +73,7 @@ contenteditable (fixed in `acbce06`).
 - **Faits**: search box `#q-faits` and proof-status filter.
 - **Contexte**: ask the engine a dated context, ingestion queue (`--a-faire`).
 - **Santé** (#12): the health view reads `SNAP.sante` (`anima_core::sante::rapport(...).to_json(30, &journal_msg)`) and `SNAP.ordonnances` (`docteur::diagnostiquer(...).iter().map(to_json)`). Big indice, the dimensions (vives / suppl. / écartées / dormantes / sujets / chaînes / faits), one block per non-empty list (orphelins, contestés, périmés, sans source, doublons, échéances dépassées, sujets sans activité, sujets sans fait) and the doctor's prescriptions (soin: fusionner / ecarter / à la main). Read-only for now: `--appliquer` stays CLI.
+- **Calendrier** (#19): month grid from `SNAP.calendrier` (list of touched days: `date`, `j`, `faits`, `occurrences`, `sujets`; filled from `anima_core::calendrier::Calendrier::depuis(&evs)` in `snapshot_value()`). Days with something are lit with their count; `←` / `→` move by month, `Ce mois` resets. Click a lit day → the Chronologie, filtered on that day (events whose `ts`, `payload.valide_du` or `payload.le` match); the chip `AAAA-MM-JJ ✕` clears the filter.
 - **Graphe** (#38): a fact at the centre, its **typed links** (`SNAP.liens`, relation written on
   the edge, e.g. `remplace`), its **entities** (`SNAP.entites`, diamonds; the entity's facts
   are listed below on click) and its **sources** (`SNAP.faits[].source`, rounded rectangles).
@@ -92,7 +94,7 @@ contenteditable (fixed in `acbce06`).
 
 ## 5. What is done / what is open
 
-**Done**: 11 views (incl. the Carte sphere #55, the Graph #38 and Santé #12), FR/EN, preferences, write actions, Chronologie responsive + type filter
+**Done**: 12 views (incl. the Carte sphere #55, the Graph #38, Santé #12 and the Calendar #19), FR/EN, preferences, write actions, Chronologie responsive + type filter
 with empty states, Faits search + proof filter, Contexte (dated context + ingestion queue),
 arrow-key guard.
 
@@ -106,10 +108,7 @@ arrow-key guard.
 - **interactive ledger timeline**: supersession graph (the Chrono view lists events, no graph);
 - **choose the judge** (local model or cloud provider) from the app — idea noted by the
   maintainer, not designed yet.
-- **calendar view**: a month grid where the days that have something in the journal are lit
-  (the day index already exists in the core: `crates/anima-core/src/calendrier.rs`,
-  `anima calendrier [AAAA-MM]`; the snapshot would have to carry the day list). Clicking a
-  day filters the Chronologie on that day. **To do — not built yet**, free for a contributor.
+
 
 ## 6. Rules (do not break)
 

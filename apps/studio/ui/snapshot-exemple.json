@@ -217,5 +217,16 @@
   "seuil_jours": 30,
   "journal": "4 événement(s), chaîne valide"
  },
- "ordonnances": []
+ "ordonnances": [],
+ "calendrier": [
+  {
+   "date": "2026-01-15",
+   "j": 20468,
+   "faits": 2,
+   "occurrences": 0,
+   "sujets": [
+    "demo"
+   ]
+  }
+ ]
 }

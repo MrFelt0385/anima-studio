@@ -19,3 +19,5 @@ contestations, provenance), **Topics**, **Timeline**, **Actors**, **Deadlines**.
 (#55): **Map** — the topics as a 3D sphere, age as depth.
 
 And **Health** (#12): the indice, the dimensions, the doctor's prescriptions.
+
+And **Calendar** (#19): the month grid, lit days, click → timeline.

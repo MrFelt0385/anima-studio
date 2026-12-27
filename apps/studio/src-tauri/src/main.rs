@@ -65,6 +65,12 @@ fn snapshot_value() -> Value {
         Ok(n) => format!("{n} événement(s), chaîne valide"),
         Err(e) => e.clone(),
     };
+    let cal = anima_core::calendrier::Calendrier::depuis(&evs);
+    let jours_cal: Vec<Value> = cal
+        .jours
+        .values()
+        .map(|x| json!({"date": x.date, "j": x.j, "faits": x.faits, "occurrences": x.occurrences, "sujets": x.sujets}))
+        .collect();
     let sante = anima_core::sante::rapport(&st, &sujets_v, &today, 30);
     let ordonnances: Vec<Value> = anima_core::docteur::diagnostiquer(&sante, &st, &sujets_v, &today)
         .iter()
@@ -87,6 +93,7 @@ fn snapshot_value() -> Value {
         "journal_ok": verif.is_ok(),
         "journal_msg": journal_msg.clone(),
         "sante": sante.to_json(30, &journal_msg),
+        "calendrier": jours_cal,
         "ordonnances": ordonnances,
         "prefs": prefs,
         "mcp": mcp_status(),

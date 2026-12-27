@@ -204,6 +204,17 @@ textarea.champ{resize:vertical;min-height:56px;font-family:inherit}
 .chaine button:hover{background:var(--accent-doux);border-color:var(--accent)}
 .chaine .fl{color:var(--encre-3)}
 .chaine small{color:var(--encre-3);font-size:11px}
+/* ---------- calendrier ---------- */
+.cal-barre{display:flex;align-items:center;gap:12px;margin:0 0 14px}
+.cal-barre b{font-family:var(--serif);font-size:20px;text-transform:capitalize;min-width:190px;text-align:center}
+.cal-grille{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;max-width:780px}
+.cal-tete{font-size:11px;color:var(--encre-3);text-transform:uppercase;letter-spacing:.08em;text-align:center;padding:4px 0}
+.cal-jour{height:64px;border:1px solid var(--filet);border-radius:var(--r-s);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12.5px;color:var(--encre-3);background:transparent;gap:1px}
+.cal-jour b{font-family:var(--serif);font-size:16px;font-weight:500}
+.cal-jour.allume{background:var(--accent-doux);border-color:rgba(111,58,28,.35);color:var(--encre)}
+.cal-jour i{font-style:normal;font-family:var(--mono);font-size:10px;color:var(--accent)}
+.cal-jour:hover{border-color:var(--accent)}
+#chrono-jour{font-family:var(--mono);font-size:11.5px}
 @media (max-width:1100px){.app{grid-template-columns:1fr}.rail{position:static;height:auto;border-right:none;border-bottom:1px solid var(--filet);
   flex-direction:row;align-items:center;flex-wrap:wrap;padding:14px 18px;gap:14px}.nav{flex-direction:row;flex-wrap:wrap}
   .pied-rail{margin:0}.main{padding:24px 20px 50px}.reveil-grille,.faits-grille{grid-template-columns:1fr}}
@@ -230,6 +241,7 @@ textarea.champ{resize:vertical;min-height:56px;font-family:inherit}
       <button data-v="carte"><i>09</i><span data-i18n="nav_carte">Carte</span></button>
       <button data-v="graphe"><i>10</i><span data-i18n="nav_graphe">Graphe</span></button>
       <button data-v="sante"><i>11</i><span data-i18n="nav_sante">Santé</span></button>
+      <button data-v="cal"><i>12</i><span data-i18n="nav_cal">Calendrier</span></button>
     </nav>
     <div class="pied-rail">
       <div class="jstat"><span class="point" id="pt-j"></span><span id="msg-j">journal…</span></div>
@@ -319,6 +331,7 @@ textarea.champ{resize:vertical;min-height:56px;font-family:inherit}
         <label for="type-chrono" data-i18n="chrono_type">Type</label>
         <select class="champ petit" id="type-chrono" aria-controls="chrono"></select>
         <button class="btn" type="button" id="chrono-tout" data-i18n="chrono_tout" hidden>Tout afficher</button>
+        <button class="puce" type="button" id="chrono-jour" hidden></button>
       </div>
       <div id="chaines" class="chaines"></div>
       <div id="chrono-vide" class="vide" role="status"></div>
@@ -438,6 +451,18 @@ textarea.champ{resize:vertical;min-height:56px;font-family:inherit}
       <h2 data-i18n="sante_ordo">Ordonnances du docteur</h2>
       <div id="sante-ordo"></div>
     </section>
+    <!-- CALENDRIER -->
+    <section class="vue" id="v-cal">
+      <h1 data-i18n="h_cal">Calendrier</h1>
+      <div class="sous"><span data-i18n="s_cal">Les jours où le journal a écrit quelque chose. Cliquer un jour filtre la chronologie.</span></div>
+      <div class="cal-barre">
+        <button class="btn" id="cal-prec" aria-label="mois précédent">←</button>
+        <b id="cal-titre"></b>
+        <button class="btn" id="cal-suiv" aria-label="mois suivant">→</button>
+        <button class="btn" id="cal-auj" data-i18n="btn_auj">Ce mois</button>
+      </div>
+      <div class="cal-grille" id="cal-grille"></div>
+    </section>
   </main>
 </div>
 
@@ -461,6 +486,7 @@ const I18N = {
     g_aucun_lien:"aucun lien typé", g_faits:"fait(s)", g_entite:"entité", g_source:"source",
     g_clique:"cliquer un nœud pour l'explorer", g_liens:"liens", g_entites:"entités", g_sources:"sources",
     nav_sante:"Santé", h_sante:"Santé", s_sante:"L'indice, les dimensions de la mémoire, les ordonnances du docteur.",
+    nav_cal:"Calendrier", h_cal:"Calendrier", s_cal:"Les jours où le journal a écrit quelque chose. Cliquer un jour filtre la chronologie.", btn_auj:"Ce mois",
     sante_indice:"faits vifs, sourcés, non contestés",
     sante_vives:"vives", sante_supplantees:"suppl.", sante_ecartees:"écartées", sante_dormantes:"dormantes", sante_sujets:"sujets", sante_faits:"faits",
     sante_ordo:"Ordonnances du docteur", sante_aucune_ordo:"aucune ordonnance — la mémoire est saine.", sante_rien:"rien à signaler.", sante_absente:"snapshot sans bloc santé.",
@@ -535,6 +561,7 @@ const I18N = {
     g_aucun_lien:"no typed link", g_faits:"fact(s)", g_entite:"entity", g_source:"source",
     g_clique:"click a node to explore it", g_liens:"links", g_entites:"entities", g_sources:"sources",
     nav_sante:"Health", h_sante:"Health", s_sante:"The index, the memory's dimensions, the doctor's prescriptions.",
+    nav_cal:"Calendar", h_cal:"Calendar", s_cal:"The days the journal wrote something. Click a day to filter the timeline.", btn_auj:"This month",
     sante_indice:"live facts, sourced, not contested",
     sante_vives:"live", sante_supplantees:"sups.", sante_ecartees:"rejected", sante_dormantes:"dormant", sante_sujets:"topics", sante_faits:"facts",
     sante_ordo:"Doctor's prescriptions", sante_aucune_ordo:"no prescription — the memory is healthy.", sante_rien:"nothing to report.", sante_absente:"snapshot without a health block.",
@@ -671,6 +698,7 @@ function rendreReveil() {
 }
 
 let faitSel = null, filtrePreuve = "", filtreQ = "";
+let filtreJour = "";
 function rendreFaits() {
   const faits = (SNAP.faits || []).filter(f => {
     if (filtrePreuve && f.preuve !== filtrePreuve) return false;
@@ -762,8 +790,11 @@ function rendreChrono() {
   }
   menu.value = choix;
 
-  const visibles = evs.filter(e => !choix || e.kind === choix).reverse();
+  const surJour = (e) => !filtreJour || (e.ts || "").slice(0, 10) === filtreJour || ((e.payload || {}).valide_du === filtreJour) || ((e.payload || {}).le === filtreJour);
+  const visibles = evs.filter(e => (!choix || e.kind === choix) && surJour(e)).reverse();
   $("#chrono-tout").hidden = !choix;
+  const bj = $("#chrono-jour");
+  if (bj) { bj.hidden = !filtreJour; bj.textContent = filtreJour + " ✕"; }
   $("#chrono-vide").textContent = !evs.length ? t("chrono_vide") : visibles.length ? "" : t("chrono_absent");
   $("#chrono").innerHTML = visibles.map(e => {
     const libelle = libType(e.kind);
@@ -1291,6 +1322,42 @@ function rendreChaines() {
     }).join("") + "</div>").join("");
 }
 
+/* ---------- calendrier ---------- */
+const CAL = { mois: null };
+
+function rendreCalendrier() {
+  const gr = $("#cal-grille"); if (!gr) return;
+  const jours = SNAP.calendrier || [];
+  const base = (SNAP.today || "").slice(0, 7) || "2026-12";
+  if (!CAL.mois) CAL.mois = base;
+  const [an, mo] = CAL.mois.split("-").map(Number);
+  if (!an || !mo) { CAL.mois = base; return; }
+  const parDate = new Map(jours.map(j => [j.date, j]));
+  const nDays = new Date(an, mo, 0).getDate();
+  const start = (new Date(an, mo - 1, 1).getDay() + 6) % 7;
+  const titre = $("#cal-titre");
+  if (titre) titre.textContent = new Date(an, mo - 1, 1).toLocaleDateString(LANG === "en" ? "en-GB" : "fr-FR", { month: "long", year: "numeric" });
+  const tete = (LANG === "en" ? ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"] : ["lun","mar","mer","jeu","ven","sam","dim"])
+    .map(d => "<div class='cal-tete'>" + d + "</div>").join("");
+  let cells = "";
+  for (let i = 0; i < start; i++) cells += "<div></div>";
+  for (let d = 1; d <= nDays; d++) {
+    const date = CAL.mois + "-" + String(d).padStart(2, "0");
+    const j = parDate.get(date);
+    const n = j ? (j.faits + j.occurrences) : 0;
+    cells += "<button type='button' class='cal-jour" + (j ? " allume" : "") + "' data-date='" + date + "'" +
+      (j ? " title='" + esc((j.sujets || []).join(", ")) + "'" : "") + "><b>" + d + "</b>" + (j ? "<i>" + n + "</i>" : "") + "</button>";
+  }
+  gr.innerHTML = tete + cells;
+}
+
+function decalerMois(delta) {
+  const [an, mo] = (CAL.mois || (SNAP.today || "").slice(0, 7)).split("-").map(Number);
+  const d = new Date(an, mo - 1 + delta, 1);
+  CAL.mois = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+  rendreCalendrier();
+}
+
 /* ---------- navigation ---------- */
 function montrer(v) {
   document.querySelectorAll(".vue").forEach(x => x.classList.toggle("active", x.id === "v-" + v));
@@ -1315,7 +1382,7 @@ function rafraichir() {
   $("#pied-ver").textContent = "v" + (SNAP.version || "?") + " · " + (SNAP.faits || []).length + " faits" + (SNAP.gen_ms != null ? " · " + SNAP.gen_ms + " ms" : "");
   const dl = $("#sujets-liste");
   if (dl) dl.innerHTML = (SNAP.sujets || []).map(s => `<option value="${esc(s.topic)}">`).join("");
-  rendreReveil(); rendreFaits(); rendreSujets(); rendreChrono(); rendreActeurs(); rendreEcheances(); rendrePrefs(); rafraichirCarte(); construireGraphe(); rendreSante(); rendreChaines();
+  rendreReveil(); rendreFaits(); rendreSujets(); rendreChrono(); rendreActeurs(); rendreEcheances(); rendrePrefs(); rafraichirCarte(); construireGraphe(); rendreSante(); rendreChaines(); rendreCalendrier();
 }
 
 (function init() {
@@ -1364,6 +1431,18 @@ function rafraichir() {
     rendreChrono();
     typeChrono.focus();
   });
+  const cr = $("#cal-prec"), cs = $("#cal-suiv"), ca = $("#cal-auj"), cg = $("#cal-grille");
+  if (cr) cr.addEventListener("click", () => decalerMois(-1));
+  if (cs) cs.addEventListener("click", () => decalerMois(1));
+  if (ca) ca.addEventListener("click", () => { CAL.mois = null; rendreCalendrier(); });
+  if (cg) cg.addEventListener("click", (e) => {
+    const b = e.target.closest("button.cal-jour.allume"); if (!b) return;
+    filtreJour = b.dataset.date; filtrePreuve = ""; filtreQ = "";
+    const q = $("#q-faits"); if (q) q.value = "";
+    montrer("chrono"); rendreChrono();
+  });
+  const cj = $("#chrono-jour");
+  if (cj) cj.addEventListener("click", () => { filtreJour = ""; rendreChrono(); });
   const chEl = $("#chaines");
   if (chEl) chEl.addEventListener("click", (e) => {
     const b = e.target.closest("button[data-id]"); if (!b) return;
