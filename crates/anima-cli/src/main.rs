@@ -297,6 +297,28 @@ fn fait_cmd(args: &[String]) {
                 }
             }
         }
+        Some("conteste") => {
+            let id = args.get(1).cloned().unwrap_or_default();
+            let texte = flag(args, "--texte").or_else(|| args.get(2).cloned()).unwrap_or_default();
+            match facts::contester(&j, &id, &texte, &lecteur()) {
+                Ok(()) => println!("{id} contesté"),
+                Err(e) => {
+                    eprintln!("anima fait conteste : {e}");
+                    std::process::exit(1);
+                }
+            }
+        }
+        Some("retracte") => {
+            let r = args.get(1).cloned().unwrap_or_default();
+            let motif = flag(args, "--motif").unwrap_or_default();
+            match facts::retracte(&j, &r, &motif, &lecteur()) {
+                Ok(()) => println!("{r} rétracté"),
+                Err(e) => {
+                    eprintln!("anima fait retracte : {e}");
+                    std::process::exit(1);
+                }
+            }
+        }
         Some("promouvoir") => {
             let id = args.get(1).cloned().unwrap_or_default();
             match facts::promouvoir(&j, &id, &lecteur()) {

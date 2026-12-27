@@ -203,7 +203,16 @@ impl Facts {
     pub fn from_events(evs: &[Event]) -> Facts {
         let mut out = Facts { facts: Vec::new(), problems: Vec::new() };
         let mut idx: HashMap<String, usize> = HashMap::new();
+        // Rétractations : a `retracte` event (objet = the ref of an event) voids that event.
+        let retractees: std::collections::HashSet<String> = evs
+            .iter()
+            .filter(|e| e.kind == "retracte")
+            .filter_map(|e| e.objet.clone())
+            .collect();
         for ev in evs {
+            if retractees.contains(&ev.ref_) {
+                continue;
+            }
             let p = &ev.payload;
             match ev.kind.as_str() {
                 "fait_cree" => {
@@ -278,6 +287,16 @@ impl Facts {
                     match idx.get(&par).copied() {
                         Some(j) => out.facts[j].remplace = old_id,
                         None => out.problems.push(format!("{} : remplaçant {} inconnu", ev.ref_, par)),
+                    }
+                }
+                "conteste" => {
+                    let id = ev.objet.clone().unwrap_or_default();
+                    let par = p.get("par").and_then(Value::as_str).unwrap_or(&ev.acteur).to_string();
+                    let le = p.get("le").and_then(Value::as_str).unwrap_or("").to_string();
+                    let texte = p.get("texte").and_then(Value::as_str).unwrap_or("").to_string();
+                    match idx.get(&id).copied() {
+                        Some(i) => out.facts[i].contestations.push(Contestation { date: le, par, texte }),
+                        None => out.problems.push(format!("{} : conteste {} inconnu", ev.ref_, id)),
                     }
                 }
                 "fait_promu" => {
@@ -641,6 +660,35 @@ pub fn dormir(j: &Journal, id: &str, acteur: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// A contestation: another actor disputes a living fact. The fact stays alive, flagged.
+pub fn contester(j: &Journal, id: &str, texte: &str, acteur: &str) -> Result<(), String> {
+    verifier_autorite(j, acteur, "ecriture")?;
+    let evs = j.read_all().map_err(|e| e.to_string())?;
+    let state = Facts::from_events(&evs);
+    let f = state.get(id).ok_or_else(|| format!("fait introuvable : {id}"))?;
+    let sujet = f.sujet.clone();
+    j.add("conteste", acteur, Some(id), Some(&sujet), None, json!({"le": today(), "par": acteur, "texte": texte}))
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// Retracts one journal event (by its ref `R-…`): it is voided on replay — never deleted
+/// — and what it displaced (a supplanted fact, a proof) comes back as it was.
+pub fn retracte(j: &Journal, ref_event: &str, motif: &str, acteur: &str) -> Result<(), String> {
+    verifier_autorite(j, acteur, "retracter")?;
+    let evs = j.read_all().map_err(|e| e.to_string())?;
+    let cible = evs
+        .iter()
+        .find(|e| e.ref_ == ref_event)
+        .ok_or_else(|| format!("événement introuvable : {ref_event}"))?;
+    if evs.iter().any(|e| e.kind == "retracte" && e.objet.as_deref() == Some(ref_event)) {
+        return Err(format!("{ref_event} est déjà rétracté"));
+    }
+    j.add("retracte", acteur, Some(ref_event), cible.sujet.as_deref(), None, json!({"le": today(), "motif": motif}))
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 /// Promotes a fact from a private space to the shared one (validation authority only).
 pub fn promouvoir(j: &Journal, id: &str, acteur: &str) -> Result<(), String> {
     verifier_autorite(j, acteur, "promouvoir")?;
@@ -955,6 +1003,41 @@ mod tests {
         let f = st.get(&id).unwrap();
         assert_eq!(f.acteur, "A-3");
         assert_eq!(f.pour_le_compte_de, "A-2");
+    }
+
+    #[test]
+    fn contester_flags_a_living_fact() {
+        let j = tmp_journal("conteste");
+        let (id, _) = create(&j, &nf("demo", "Le délai de livraison est de 3 jours.")).unwrap();
+        contester(&j, &id, "le fournisseur annonce 7 jours", "A-2").unwrap();
+        let st = Facts::from_events(&j.read_all().unwrap());
+        let f = st.get(&id).unwrap();
+        assert_eq!(f.statut, Statut::Vive);
+        assert_eq!(f.contestations.len(), 1);
+        assert!(f.contestations[0].texte.contains("7 jours"));
+    }
+
+    #[test]
+    fn retracte_voids_an_event_and_restores_what_it_displaced() {
+        let j = tmp_journal("retracte");
+        let (old, _) = create(&j, &nf("demo", "Le déploiement est fixé au 15 janvier.")).unwrap();
+        let mut n = nf("demo", "Le déploiement est reporté au 22 janvier.");
+        n.remplace = old.clone();
+        let (new, _) = create(&j, &n).unwrap();
+        let evs = j.read_all().unwrap();
+        let supplante = evs
+            .iter()
+            .find(|e| e.kind == "fait_supplante")
+            .expect("événement fait_supplante")
+            .ref_
+            .clone();
+        assert!(retracte(&j, &supplante, "erreur d'écriture", "A-2").is_err(), "l'humain seul rétracte");
+        retracte(&j, &supplante, "erreur d'écriture", "A-1").unwrap();
+        let st = Facts::from_events(&j.read_all().unwrap());
+        assert_eq!(st.get(&old).unwrap().statut, Statut::Vive, "l'ancien revit");
+        assert_eq!(st.get(&new).unwrap().statut, Statut::Vive);
+        assert!(retracte(&j, &supplante, "déjà", "A-1").is_err());
+        assert!(retracte(&j, "R-ZZZZZZZZ", "x", "A-1").is_err());
     }
 
     #[test]

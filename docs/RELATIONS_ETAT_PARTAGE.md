@@ -191,8 +191,16 @@ passes; `ecarter`, `dormir`, `ajouter_preuve` now take the reader's actor as wel
 Tested end to end: a private note is found by A-2 and by nobody else (`search`, `contexte`,
 `wake`); once A-1 promotes it (A-2 refused), A-3 finds it.
 
-**Next.** The `retracte` event (reverse one write, restore what it displaced), the
-`conteste` state when two live facts clash, and the entity index (#10) for typed relations.
+**Done 27 Dec — retraction and contestation.** A `retracte` event (objet = the ref of any
+journal event, `R-…`/`E-…`) voids that event on replay: nothing is deleted, and what the
+event had displaced comes back (retracting a `fait_supplante` wakes the old fact again).
+Only the `validation` authority (A-1) may retract; a double retraction is refused. A
+`conteste` event flags a living fact with a `Contestation` (par, date, texte) — the fact
+stays alive and `anima sante` lists it among the contested. CLI: `anima fait retracte
+<R-…> --motif "…"`, `anima fait conteste <F-…> --texte "…"`.
+
+**Next.** Typed relations — the entity index (#10) and the small closed ontology in the
+journal.
 
 ---
 

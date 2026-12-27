@@ -106,7 +106,7 @@ impl Registre {
 pub fn autorite_pour(action: &str) -> &'static str {
     match action {
         "ecriture" | "supplanter" | "ecarter" | "dormir" | "preuve" => "ecriture",
-        "effacer" | "promouvoir" | "validation" => "validation",
+        "effacer" | "promouvoir" | "validation" | "retracter" => "validation",
         "cibles" | "intention" => "cibles",
         _ => "",
     }
