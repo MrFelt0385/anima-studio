@@ -1,5 +1,9 @@
 # Journal exchange format — `anima-journal` v1
 
+> **Status: frozen.** 27 Dec 2026, for v1.0. These fields, the hash rule and the chain checks
+> are the contract: a change that breaks an older file is a `version: 2`, never an edit.
+> `crates/anima-core/tests/golden_journal_v1.rs` re-verifies a frozen export on every test run.
+
 A single JSON file that carries the whole journal of an ANIMA home. Written by
 `anima export --format journal --out file.json`, checked by `anima verify <file>`, and
 restored into an empty home by `anima import journal <file>`. The aim is a format other
