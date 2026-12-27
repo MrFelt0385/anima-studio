@@ -18,6 +18,7 @@ fn usage() {
     println!("  anima fait show <F-…>");
     println!("  anima fait ecarte <F-…> [--motif texte]");
     println!("  anima fait dormir <F-…>");
+    println!("  anima fait reveiller <F-…>");
     println!("  anima fait preuve <F-…> <niveau> [--ref R-…]");
     println!("  anima fait vrai-au <date> [sujet]");
     println!("  anima fait appris-le <date>");
@@ -27,6 +28,8 @@ fn usage() {
     println!("  anima janus [sujet] [--json] — lecture arrière : d'où vient un sujet (pivot + trace)");
     println!("  anima dossier [sujet] [--json] — le dossier de preuves : faits vivants, chaîne ancien → nouveau, contestations");
     println!("  anima jours <AAAA-MM-JJ> [AAAA-MM-JJ] — écart en jours entre deux dates (ou depuis aujourd'hui)");
+    println!("  anima temps \"<expression>\" [--le AAAA-MM-JJ] — algèbre du temps : « il y a 3 jours » → 2026-12-23");
+    println!("  anima calendrier [AAAA-MM]        (index des jours ; grille d'un mois)");
     println!("  anima sujet <touch|next|echeance|absence> <sujet> <texte|date> [--ref] [--deduit] [--vault <vault>]");
     println!("  anima mini <sujet> [\"<question>\"] [--vault] · rappel [--vault]");
     println!("  anima hot | tiers | echeances [--horizon N] [--today] · voyant <sujet>  [--vault]");
@@ -39,18 +42,22 @@ fn usage() {
     println!("  anima projeter <dossier>   (Markdown : Faits/, Sujets/, MOC — n'écrit que dans ce dossier)");
     println!("  anima ref <REF> · why <REF|question> — pourquoi ANIMA croit ça (preuve, date, chaîne)");
     println!("  anima mcp [--vault <vault>] [--allow-write] — serveur MCP (Model Context Protocol) sur stdio");
+    println!("  anima mcp install [--client claude-code|cursor|claude-desktop|windsurf|codex] [--vault V] [--path F] [--print] — écrit la config MCP");
     println!("  anima oublie <REF> | --sujet <sujet> | --tout [--oui] — purge explicite (rechaîne le journal, écrit l'événement efface)");
     println!("  anima veille [--vault <vault>] — détecte les éditions humaines des notes du vault → événements sujet_maj");
     println!("  anima export --format journal --out <fichier> — journal complet + tête de chaîne (vérifiable hors ligne)");
     println!("  anima verify <fichier> — vérifie une chaîne exportée : seq, prev, hash, refs uniques");
     println!("  anima sante [--vault <vault>] [--jours 30] [--json] — santé mémoire : orphelins, contestés, échéances, inactifs");
+    println!("  anima reve [--json] [--appliquer O1] — la passe de consolidation : quasi-doublons proposés en fusion (n'écrit que sur --appliquer)");
     println!("  anima registre add <AAAA-MM-JJ> <sujet> <quoi> [--statut fait|plan] [--citation \"…\"] [--source s:…] — registre des occurrences");
     println!("  anima registre [--sujet S] [--du AAAA-MM-JJ] [--au AAAA-MM-JJ] [--statut fait|plan] [--json] — liste datée");
     println!("  anima registre import <fichier.jsonl> — import en lot d'occurrences");
-    println!("  anima contexte \"<question>\" [--k N] — contexte daté + TOTAL + protocole deux passes");
+    println!("  anima ingestion [--a-faire [--json]] · --executer [--url U] [--modele M] [--limite N] — la file d'ingestion et son runner (modele OpenAI-compatible, http)");
+    println!("  anima contexte \"<question>\" [--k N] [--sans-liens] [--avec-dormants] — contexte daté + TOTAL + protocole deux passes");
     println!("  anima fait contrat <REF> [--off] — contrat de preuve : ce fait est toujours servi dans le wake");
     println!("  anima import <faits.json> [--source s:…] — réimporte des faits (format de `anima export --format json`)");
-    println!("  anima import chatgpt|claude <conversations.json> [--sujet S] · claude-code <fichier|dossier> — importe un historique");
+    println!("  anima import journal <fichier.json> — relit un export `anima-journal` (v1) dans un ANIMA_HOME vide ; chaîne vérifiée avant écriture");
+    println!("  anima import chatgpt|claude|gemini <conversations.json> [--sujet S] · claude-code|notion <fichier|dossier> — importe un historique");
     println!("  anima --version");
 }
 
@@ -190,7 +197,7 @@ fn fait_cmd(args: &[String]) {
         Some("new") => {
             let pos = positionals(
                 &args[1..],
-                &["--preuve", "--type", "--valide", "--source", "--origines", "--reserves", "--tags", "--remplace", "--acteur", "--pour"],
+                &["--preuve", "--type", "--valide", "--source", "--origines", "--reserves", "--tags", "--remplace", "--acteur", "--pour", "--espace"],
             );
             if pos.len() < 2 {
                 eprintln!("anima fait new : <sujet> <texte> attendus");
@@ -214,8 +221,9 @@ fn fait_cmd(args: &[String]) {
                 .unwrap_or_default();
             nf.vu = !has_flag(args, "--deduit");
             nf.remplace = flag(args, "--remplace").unwrap_or_default();
-            nf.acteur = flag(args, "--acteur").unwrap_or_else(|| "A-2".to_string());
+            nf.acteur = flag(args, "--acteur").unwrap_or_else(lecteur);
             nf.pour_le_compte_de = flag(args, "--pour").unwrap_or_default();
+            nf.espace = flag(args, "--espace").unwrap_or_default();
             match anima_core::arbitre::soumettre(&j, &nf) {
                 Ok(anima_core::arbitre::Issue::Cree(id)) => println!(
                     "fait {id} créé{}",
@@ -286,7 +294,7 @@ fn fait_cmd(args: &[String]) {
         Some("ecarte") => {
             let id = args.get(1).cloned().unwrap_or_default();
             let motif = flag(args, "--motif").unwrap_or_default();
-            match facts::ecarter(&j, &id, &motif, "A-2") {
+            match facts::ecarter(&j, &id, &motif, &lecteur()) {
                 Ok(()) => println!("{id} écarté"),
                 Err(e) => {
                     eprintln!("anima fait ecarte : {e}");
@@ -294,12 +302,54 @@ fn fait_cmd(args: &[String]) {
                 }
             }
         }
+        Some("conteste") => {
+            let id = args.get(1).cloned().unwrap_or_default();
+            let texte = flag(args, "--texte").or_else(|| args.get(2).cloned()).unwrap_or_default();
+            match facts::contester(&j, &id, &texte, &lecteur()) {
+                Ok(()) => println!("{id} contesté"),
+                Err(e) => {
+                    eprintln!("anima fait conteste : {e}");
+                    std::process::exit(1);
+                }
+            }
+        }
+        Some("retracte") => {
+            let r = args.get(1).cloned().unwrap_or_default();
+            let motif = flag(args, "--motif").unwrap_or_default();
+            match facts::retracte(&j, &r, &motif, &lecteur()) {
+                Ok(()) => println!("{r} rétracté"),
+                Err(e) => {
+                    eprintln!("anima fait retracte : {e}");
+                    std::process::exit(1);
+                }
+            }
+        }
+        Some("promouvoir") => {
+            let id = args.get(1).cloned().unwrap_or_default();
+            match facts::promouvoir(&j, &id, &lecteur()) {
+                Ok(()) => println!("{id} promu dans l'espace partagé"),
+                Err(e) => {
+                    eprintln!("anima fait promouvoir : {e}");
+                    std::process::exit(1);
+                }
+            }
+        }
         Some("dormir") => {
             let id = args.get(1).cloned().unwrap_or_default();
-            match facts::dormir(&j, &id, "A-2") {
+            match facts::dormir(&j, &id, &lecteur()) {
                 Ok(()) => println!("{id} endormi"),
                 Err(e) => {
                     eprintln!("anima fait dormir : {e}");
+                    std::process::exit(1);
+                }
+            }
+        }
+        Some("reveiller") => {
+            let id = args.get(1).cloned().unwrap_or_default();
+            match facts::reveiller(&j, &id, &lecteur()) {
+                Ok(()) => println!("{id} réveillé"),
+                Err(e) => {
+                    eprintln!("anima fait reveiller : {e}");
                     std::process::exit(1);
                 }
             }
@@ -312,7 +362,7 @@ fn fait_cmd(args: &[String]) {
                 std::process::exit(2);
             });
             let r = flag(args, "--ref").unwrap_or_default();
-            match facts::ajouter_preuve(&j, &id, pr, &r, "A-2") {
+            match facts::ajouter_preuve(&j, &id, pr, &r, &lecteur()) {
                 Ok(()) => println!("{id} : preuve → {}", pr.libelle()),
                 Err(e) => {
                     eprintln!("anima fait preuve : {e}");
@@ -346,9 +396,10 @@ fn index_cmd(args: &[String]) {
     let _ = home::ensure_home(&h);
     match args.first().map(String::as_str) {
         Some("rebuild") => {
-            let (_, st) = etat(&h);
-            match index::rebuild(&h, &st) {
-                Ok(n) => println!("index reconstruit — {n} fait(s)"),
+            let (j, st) = etat(&h);
+            let liens = anima_core::liens::from_events(&j.read_all().unwrap_or_default());
+            match index::rebuild(&h, &st, &liens) {
+                Ok(n) => println!("index reconstruit — {n} fait(s), {} lien(s)", liens.len()),
                 Err(e) => {
                     eprintln!("anima index rebuild : {e}");
                     std::process::exit(1);
@@ -357,7 +408,7 @@ fn index_cmd(args: &[String]) {
         }
         Some("search") => {
             let q = args[1..].join(" ");
-            match index::search(&h, &q, 10) {
+            match index::search(&h, &q, 10, &lecteur()) {
                 Ok(rows) => {
                     for (id, sujet, preuve, texte) in rows {
                         println!("- {id} [{preuve}] {sujet} — {}", texte.chars().take(140).collect::<String>());
@@ -443,6 +494,91 @@ fn jours_cmd(args: &[String]) {
     }
 }
 
+fn calendrier_cmd(args: &[String]) {
+    use anima_core::calendrier::Calendrier;
+    let h = home::anima_home();
+    let j = Journal::in_home(&h);
+    let evs = j.read_all().unwrap_or_default();
+    let cal = Calendrier::depuis(&evs);
+    if let Some(m) = args.first() {
+        let parts: Vec<&str> = m.split('-').collect();
+        let a: i32 = parts.first().and_then(|x| x.parse().ok()).unwrap_or(0);
+        let mo: u32 = parts.get(1).and_then(|x| x.parse().ok()).unwrap_or(0);
+        if a == 0 || mo == 0 || mo > 12 {
+            println!("usage : anima calendrier [AAAA-MM]");
+            return;
+        }
+        let g = cal.grille_mois(a, mo);
+        println!(
+            "{} — {} jour(s), {} touché(s)",
+            m,
+            g.len(),
+            g.iter().filter(|x| x.is_some()).count()
+        );
+        let mut ligne = String::new();
+        for (i, d) in g.iter().enumerate() {
+            let marque = if d.is_some() { "■" } else { "·" };
+            ligne.push_str(&format!("{:>2}{} ", i + 1, marque));
+            if (i + 1) % 7 == 0 {
+                println!("{}", ligne);
+                ligne.clear();
+            }
+        }
+        if !ligne.trim().is_empty() {
+            println!("{}", ligne);
+        }
+        return;
+    }
+    println!("{}", cal.resume());
+    for (_, jour) in cal.jours.iter().rev().take(30) {
+        println!("- {} : {}", jour.date, jour.resume());
+    }
+}
+
+fn temps_cmd(args: &[String]) {
+    use anima_core::temps::{comprendre, date_iso, Quand};
+    let mut today = anima_core::facts::today();
+    let mut mots: Vec<&str> = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        if args[i] == "--le" && i + 1 < args.len() {
+            today = args[i + 1].clone();
+            i += 2;
+        } else {
+            mots.push(args[i].as_str());
+            i += 1;
+        }
+    }
+    let q = mots.join(" ");
+    if q.trim().is_empty() {
+        println!("usage : anima temps \"<expression>\" [--le AAAA-MM-JJ]");
+        return;
+    }
+    match comprendre(&q, &today) {
+        Some(Quand::Fenetre { du, au }) => {
+            let d1 = date_iso(du).unwrap_or_else(|| "?".into());
+            let d2 = date_iso(au).unwrap_or_else(|| "?".into());
+            if du == au {
+                println!("« {q} » (aujourd'hui {today}) → {d1} ({})", anima_core::wake::jour_n(&d1));
+            } else {
+                println!("« {q} » (aujourd'hui {today}) → du {d1} au {d2} — {} jour(s)", au - du + 1);
+            }
+        }
+        Some(Quand::Decalage { delta, base }) => println!(
+            "« {q} » → {} de « {base} » (décalage {delta:+}) : la date de « {base} » sera résolue par le lecteur",
+            if delta < 0 { "la veille" } else { "le lendemain" }
+        ),
+        Some(Quand::Ensembles { jours }) => {
+            const NOMS: [&str; 7] = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
+            let n: Vec<&str> = jours.iter().map(|&n| NOMS[n as usize]).collect();
+            println!("« {q} » → ensemble : {}", n.join(", "));
+        }
+        Some(Quand::Derniere) => println!("« {q} » → la dernière fois"),
+        Some(Quand::Premiere) => println!("« {q} » → la première fois"),
+        None => println!("« {q} » → aucune expression de date reconnue"),
+    }
+}
+
 fn dossier_cmd(args: &[String]) {
     use anima_core::facts::Statut;
     let h = home::anima_home();
@@ -501,7 +637,7 @@ fn wake_cmd(args: &[String]) {
     let sujets = vault
         .map(|v| anima_core::sujets::charger_sujets(&std::path::Path::new(&v).join("2-Chantiers")))
         .unwrap_or_default();
-    let w = anima_core::wake::build_sujets(&st, &sujets, &today, budget, identite.as_deref());
+    let w = anima_core::wake::build_sujets(&pour_lecteur(&h, &st), &sujets, &today, budget, identite.as_deref());
     println!("{}", w.text);
     eprintln!("— {} tokens (budget {}), {} fait(s) référencé(s)", w.tokens, budget, w.refs.len());
 }
@@ -520,7 +656,7 @@ fn snapshot_cmd(args: &[String]) {
         .map(|v| anima_core::sujets::charger_sujets(&std::path::Path::new(v).join("2-Chantiers")))
         .unwrap_or_default();
     let identite = std::fs::read_to_string(h.join("identity.md")).ok();
-    let w = anima_core::wake::build_sujets(&st, &sujets, &today, 700, identite.as_deref());
+    let w = anima_core::wake::build_sujets(&pour_lecteur(&h, &st), &sujets, &today, 700, identite.as_deref());
     let reg = anima_core::acteurs::charger(&h);
     let verif = j.verify();
     let out = json!({
@@ -1015,7 +1151,7 @@ fn brief_cmd(args: &[String]) {
     let sujets = vault
         .map(|v| anima_core::sujets::charger_sujets(&std::path::Path::new(&v).join("2-Chantiers")))
         .unwrap_or_default();
-    let w = anima_core::wake::build_sujets(&st, &sujets, &today, budget, identite.as_deref());
+    let w = anima_core::wake::build_sujets(&pour_lecteur(&h, &st), &sujets, &today, budget, identite.as_deref());
     println!("{}", w.text);
     eprintln!("— {} tokens (budget {budget}), {} fait(s) référencé(s)", w.tokens, w.refs.len());
 }
@@ -1042,7 +1178,7 @@ fn pull_cmd(args: &[String]) {
 fn search_cmd(args: &[String]) {
     let h = home::anima_home();
     let q = args.join(" ");
-    match index::search(&h, &q, 10) {
+    match index::search(&h, &q, 10, &lecteur()) {
         Ok(rows) => {
             for (id, sujet, preuve, texte) in rows {
                 println!("- {id} [{preuve}] {sujet} — {}", texte.chars().take(140).collect::<String>());
@@ -1118,6 +1254,92 @@ fn export_cmd(args: &[String]) {
             println!("export → {path} ({} faits, format {format})", st.facts.len());
         }
         None => print!("{contenu}"),
+    }
+}
+
+/// `anima import journal <fichier.json>` — relit un export `anima-journal` (v1) dans un
+/// ANIMA_HOME vide : vérifie la chaîne (seq, prev, hash, refs uniques) avant d'écrire.
+fn import_journal_cmd(args: &[String]) {
+    let chemin = match args.iter().find(|a| !a.starts_with("--")) {
+        Some(p) => p.clone(),
+        None => {
+            eprintln!("anima import journal : fichier d'export attendu (anima export --format journal --out <fichier>)");
+            std::process::exit(2);
+        }
+    };
+    let txt = match std::fs::read_to_string(&chemin) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("anima import journal : {e}");
+            std::process::exit(1);
+        }
+    };
+    let v: serde_json::Value = match serde_json::from_str(&txt) {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("anima import journal : JSON invalide — {e}");
+            std::process::exit(1);
+        }
+    };
+    if let Some(f) = v.get("format").and_then(|x| x.as_str()) {
+        if f != "anima-journal" {
+            eprintln!("anima import journal : format « {f} » inconnu (attendu anima-journal)");
+            std::process::exit(1);
+        }
+    }
+    let version = v.get("version").and_then(|x| x.as_u64()).unwrap_or(1);
+    if version != 1 {
+        eprintln!("anima import journal : version {version} non prise en charge (cette version lit la 1)");
+        std::process::exit(1);
+    }
+    let evs: Vec<anima_core::journal::Event> = match v.get("events") {
+        Some(e) => serde_json::from_value(e.clone()).unwrap_or_default(),
+        None => match serde_json::from_value(v.clone()) {
+            Ok(e) => e,
+            Err(_) => txt
+                .lines()
+                .filter(|l| !l.trim().is_empty())
+                .filter_map(|l| serde_json::from_str(l).ok())
+                .collect(),
+        },
+    };
+    if evs.is_empty() {
+        eprintln!("anima import journal : aucun événement lisible dans {chemin}");
+        std::process::exit(1);
+    }
+    if let Err(e) = anima_core::journal::verifier_evenements(&evs) {
+        eprintln!("anima import journal : chaîne invalide — {e}");
+        std::process::exit(1);
+    }
+    let h = home::anima_home();
+    let j = Journal::in_home(&h);
+    let existants = j.read_all().unwrap_or_default();
+    if !existants.is_empty() {
+        eprintln!(
+            "anima import journal : le journal de {} n'est pas vide ({} événement(s)) — importer dans un ANIMA_HOME vide",
+            h.display(),
+            existants.len()
+        );
+        std::process::exit(1);
+    }
+    if let Some(p) = j.path.parent() {
+        let _ = std::fs::create_dir_all(p);
+    }
+    let mut contenu = String::new();
+    for e in &evs {
+        contenu.push_str(&serde_json::to_string(e).unwrap_or_default());
+        contenu.push('\n');
+    }
+    if let Err(e) = std::fs::write(&j.path, contenu) {
+        eprintln!("anima import journal : {e}");
+        std::process::exit(1);
+    }
+    match j.verify() {
+        Ok(n) => println!("journal importé — {n} événement(s), chaîne vérifiée (version {version})"),
+        Err(e) => {
+            eprintln!("anima import journal : vérification après écriture ÉCHEC — {e}");
+            std::process::exit(1);
+        }
     }
 }
 
@@ -1221,8 +1443,125 @@ fn dossier_texte(st: &Facts, filtre: Option<&str>) -> String {
     out
 }
 
+/// `anima lien <source> <relation> <cible>` — a typed link between two living facts.
+/// `anima lien liste [--id F-…]` — the links.
+fn lien_cmd(args: &[String]) {
+    let h = home::anima_home();
+    let j = Journal::in_home(&h);
+    match args.first().map(String::as_str) {
+        Some("liste") | Some("list") => {
+            let evs = j.read_all().unwrap_or_default();
+            let liens = anima_core::liens::from_events(&evs);
+            let id = flag(args, "--id");
+            let mut n = 0;
+            for l in liens.iter().filter(|l| {
+                id.as_deref()
+                    .map(|x| l.source == x || l.cible == x)
+                    .unwrap_or(true)
+            }) {
+                println!("{} —{}→ {} ({}) [{}]", l.source, l.relation, l.cible, l.le, l.ref_);
+                n += 1;
+            }
+            if n == 0 {
+                println!("(aucun lien)");
+            }
+        }
+        _ if args.len() >= 3 => {
+            let (source, relation, cible) = (&args[0], &args[1], &args[2]);
+            match anima_core::liens::creer(&j, source, relation, cible, &lecteur()) {
+                Ok(r) => println!("lien {r} créé : {source} —{relation}→ {cible}"),
+                Err(e) => {
+                    eprintln!("anima lien : {e}");
+                    std::process::exit(1);
+                }
+            }
+        }
+        _ => {
+            eprintln!("usage : anima lien <source> <relation> <cible> | anima lien liste [--id F-…]");
+            eprintln!("relations : {}", anima_core::liens::RELATIONS.join(", "));
+            std::process::exit(2);
+        }
+    }
+}
+
+/// `anima preferences` — les phrases de préférence extraites des tours de l'utilisateur.
+fn preferences_cmd() {
+    let h = home::anima_home();
+    let j = Journal::in_home(&h);
+    let evs = j.read_all().unwrap_or_default();
+    let ps = anima_core::preferences::from_events(&evs);
+    if ps.is_empty() {
+        println!("(aucune préférence)");
+        return;
+    }
+    for p in &ps {
+        println!("- [{}] ({} · {}) {}", p.date, p.nature, p.marque, p.texte);
+    }
+    println!("{} préférence(s)", ps.len());
+}
+
+/// `anima entites [--sujet S]` — the entity index (derived from the living facts).
+/// `anima entite <name>` — the facts that mention it.
+/// `anima entite alias <alias> <canonical>` — declare that two names are one.
+fn entites_cmd(args: &[String]) {
+    let h = home::anima_home();
+    let j = Journal::in_home(&h);
+    let evs = j.read_all().unwrap_or_default();
+    match args.first().map(String::as_str) {
+        Some("alias") if args.len() >= 3 => {
+            match anima_core::entites::creer_alias(&j, &args[1], &args[2], &lecteur()) {
+                Ok(()) => println!("alias « {} » → « {} » enregistré", args[1], args[2]),
+                Err(e) => {
+                    eprintln!("anima entite alias : {e}");
+                    std::process::exit(1);
+                }
+            }
+        }
+        Some(q) if !q.starts_with("--") => {
+            let k = anima_core::entites::cle(q);
+            let es = anima_core::entites::from_events(&evs);
+            match es.iter().find(|e| e.cle == k) {
+                None => println!("(aucune entité « {q} »)"),
+                Some(e) => {
+                    println!(
+                        "{} — {} fait(s) · sujets : {}",
+                        e.nom(),
+                        e.faits.len(),
+                        e.sujets.join(", ")
+                    );
+                    for f in &e.faits {
+                        println!("  {f}");
+                    }
+                }
+            }
+        }
+        _ => {
+            let sujet = flag(args, "--sujet");
+            let es = anima_core::entites::from_events(&evs);
+            let mut n = 0;
+            for e in es.iter().filter(|e| {
+                sujet
+                    .as_deref()
+                    .map(|s| e.sujets.iter().any(|x| x == s))
+                    .unwrap_or(true)
+            }) {
+                println!(
+                    "{} — {} fait(s) · {}",
+                    e.nom(),
+                    e.faits.len(),
+                    e.sujets.join(", ")
+                );
+                n += 1;
+            }
+            if n == 0 {
+                println!("(aucune entité)");
+            }
+        }
+    }
+}
+
 fn search_texte(h: &std::path::Path, q: &str, k: usize) -> Result<String, String> {
-    match index::search(h, q, k) {
+    match index::search(h, q, k, &lecteur()) {
         Ok(rows) => {
             let mut out = String::new();
             for (id, sujet, preuve, texte) in rows {
@@ -1243,7 +1582,17 @@ fn wake_texte(h: &std::path::Path, vault: Option<&str>, budget: Option<usize>, t
         .unwrap_or_default();
     let identite = std::fs::read_to_string(h.join("identity.md")).ok();
     let b = budget.unwrap_or_else(|| anima_core::wake::budget_de(anima_core::wake::Palier::S));
-    anima_core::wake::build_sujets(&st, &sujets, &today, b, identite.as_deref()).text
+    anima_core::wake::build_sujets(&pour_lecteur(&h, &st), &sujets, &today, b, identite.as_deref()).text
+}
+
+/// The reader of a read command: `ANIMA_ACTEUR`, A-2 (the agent) by default.
+fn lecteur() -> String {
+    std::env::var("ANIMA_ACTEUR").unwrap_or_else(|_| "A-2".to_string())
+}
+
+/// Restricts the fact state to what the reader may see: its private space + the shared one.
+fn pour_lecteur(h: &std::path::Path, st: &anima_core::facts::Facts) -> anima_core::facts::Facts {
+    st.pour(&anima_core::acteurs::charger(h), &lecteur())
 }
 
 /// « Pourquoi ANIMA croit ça ? » — the proof record of a fact (or any ref, or a question).
@@ -1253,7 +1602,7 @@ fn why_texte(h: &std::path::Path, target: &str) -> Result<String, String> {
     let evs = j.read_all().map_err(|e| e.to_string())?;
     let mut id = target.trim().to_string();
     if !anima_core::refs::is_valid_ref(&id) {
-        let hit = match index::search(h, &id, 1) {
+        let hit = match index::search(h, &id, 1, &lecteur()) {
             Ok(rows) => rows.first().map(|r| r.0.clone()),
             Err(_) => None,
         };
@@ -1294,6 +1643,11 @@ fn why_texte(h: &std::path::Path, target: &str) -> Result<String, String> {
         if f.acteur.is_empty() { "—" } else { f.acteur.as_str() },
         if f.source.is_empty() { "—" } else { f.source.as_str() }
     ));
+    if let Some(sid) = f.source.strip_prefix("s:") {
+        if let Some(ph) = anima_core::conversations::phrase_source(&evs, sid, &f.texte) {
+            out.push_str(&format!("phrase source : {ph}\n"));
+        }
+    }
     if !f.origines.is_empty() { out.push_str(&format!("origines : {}\n", f.origines.join(", "))); }
     if !f.tags.is_empty() { out.push_str(&format!("tags : {}\n", f.tags.join(", "))); }
     // chain: what this fact replaced, oldest first
@@ -1400,10 +1754,10 @@ fn mcp_call(h: &std::path::Path, vault: Option<&str>, allow_write: bool, name: &
             if a.get("large").and_then(|v| v.as_bool()).unwrap_or(false) {
                 let ks = a.get("sessions").and_then(|v| v.as_u64()).unwrap_or(12) as usize;
                 let kl = a.get("k").and_then(|v| v.as_u64()).unwrap_or(80) as usize;
-                return (anima_core::lecture::contexte_large(&evs, &q, &anima_core::facts::today(), ks, kl), false);
+                return (anima_core::lecture::contexte_large_pour(&evs, &q, &anima_core::facts::today(), ks, kl, &anima_core::acteurs::charger(h), &lecteur()), false);
             }
             let k = a.get("k").and_then(|v| v.as_u64()).unwrap_or(60) as usize;
-            (anima_core::lecture::contexte(&evs, &q, &anima_core::facts::today(), k), false)
+            (anima_core::lecture::contexte_pour(&evs, &q, &anima_core::facts::today(), k, &anima_core::acteurs::charger(h), &lecteur()), false)
         }
         "anima_ingestion" => (anima_core::ingestion::guide().to_string(), false),
         "anima_fact" if allow_write => {
@@ -1454,6 +1808,118 @@ fn mcp_call(h: &std::path::Path, vault: Option<&str>, allow_write: bool, name: &
 
 /// Minimal MCP server (Model Context Protocol) over stdio: newline-delimited JSON-RPC 2.0.
 /// Read-only by default; writes only with `--allow-write`.
+fn mcp_install(args: &[String]) {
+    let client = flag(args, "--client").unwrap_or_default();
+    let vault = flag(args, "--vault").or_else(|| env::var("ANIMA_VAULT").ok());
+    let print_only = has_flag(args, "--print");
+    let mut sargs = vec![json!("mcp")];
+    if let Some(v) = &vault {
+        sargs.push(json!("--vault"));
+        sargs.push(json!(v.clone()));
+    }
+    let entry = json!({"command": "anima", "args": sargs});
+    if client.is_empty() {
+        println!("{}", serde_json::to_string_pretty(&json!({"mcpServers": {"anima": entry}})).unwrap());
+        eprintln!("anima mcp install — paste this into an MCP client, or pick one: --client claude-code|cursor|claude-desktop|windsurf|codex");
+        return;
+    }
+    let home = env::var("HOME").unwrap_or_else(|_| ".".into());
+    if client == "codex" {
+        let path = std::path::PathBuf::from(
+            flag(args, "--path").unwrap_or_else(|| format!("{home}/.codex/config.toml")),
+        );
+        let a: Vec<String> = sargs
+            .iter()
+            .map(|x| format!("\"{}\"", x.as_str().unwrap_or("")))
+            .collect();
+        let block = format!("[mcp_servers.anima]\ncommand = \"anima\"\nargs = [{}]\n", a.join(", "));
+        if print_only {
+            println!("{block}");
+            return;
+        }
+        let cur = std::fs::read_to_string(&path).unwrap_or_default();
+        if cur.contains("[mcp_servers.anima]") {
+            println!("anima mcp install — déjà présent dans {}", path.display());
+            return;
+        }
+        if let Some(p) = path.parent() {
+            let _ = std::fs::create_dir_all(p);
+        }
+        let mut next = cur;
+        if !next.is_empty() {
+            if !next.ends_with('\n') {
+                next.push('\n');
+            }
+            next.push('\n');
+        }
+        next.push_str(&block);
+        match std::fs::write(&path, next) {
+            Ok(_) => println!("anima mcp install — ajouté à {}", path.display()),
+            Err(e) => {
+                eprintln!("anima mcp install : {e}");
+                std::process::exit(1);
+            }
+        }
+        return;
+    }
+    let path = match flag(args, "--path") {
+        Some(p) => std::path::PathBuf::from(p),
+        None => match client.as_str() {
+            "claude-code" => std::path::PathBuf::from(".mcp.json"),
+            "cursor" => std::path::PathBuf::from(format!("{home}/.cursor/mcp.json")),
+            "claude-desktop" => std::path::PathBuf::from(format!(
+                "{home}/Library/Application Support/Claude/claude_desktop_config.json"
+            )),
+            "windsurf" => std::path::PathBuf::from(format!("{home}/.codeium/windsurf/mcp_config.json")),
+            other => {
+                eprintln!("anima mcp install : client inconnu « {other} » (claude-code, cursor, claude-desktop, windsurf, codex)");
+                std::process::exit(2);
+            }
+        },
+    };
+    let mut doc: Value = if path.exists() {
+        match serde_json::from_str(&std::fs::read_to_string(&path).unwrap_or_default()) {
+            Ok(v) => v,
+            Err(e) => {
+                eprintln!("anima mcp install : {} n'est pas du JSON valide ({e}) — rien touché", path.display());
+                std::process::exit(1);
+            }
+        }
+    } else {
+        json!({})
+    };
+    if !doc.is_object() {
+        eprintln!("anima mcp install : {} n'a pas la forme d'un objet JSON — rien touché", path.display());
+        std::process::exit(1);
+    }
+    if doc.get("mcpServers").and_then(|x| x.as_object()).is_none() {
+        doc["mcpServers"] = json!({});
+    }
+    let had = doc["mcpServers"].get("anima").is_some();
+    doc["mcpServers"]["anima"] = entry;
+    let utf = serde_json::to_string_pretty(&doc).unwrap() + "\n";
+    if print_only {
+        print!("{utf}");
+        return;
+    }
+    if let Some(p) = path.parent() {
+        if !p.as_os_str().is_empty() {
+            let _ = std::fs::create_dir_all(p);
+        }
+    }
+    match std::fs::write(&path, utf) {
+        Ok(_) => println!(
+            "anima mcp install — {} {}",
+            if had { "mis à jour dans" } else { "ajouté à" },
+            path.display()
+        ),
+        Err(e) => {
+            eprintln!("anima mcp install : {e}");
+            std::process::exit(1);
+        }
+    }
+}
+
 fn mcp_serve(args: &[String]) {
     use std::io::{BufRead, Write};
     let h = home::anima_home();
@@ -1545,6 +2011,19 @@ fn import_submit(j: &Journal, sujet: &str, source: &str, ts: &str, texte: &str, 
     }
 }
 
+fn files_md(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+    if let Ok(rd) = std::fs::read_dir(dir) {
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                files_md(&p, out);
+            } else if p.extension().map(|x| x == "md").unwrap_or(false) {
+                out.push(p);
+            }
+        }
+    }
+}
+
 fn files_jsonl(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
     if let Ok(rd) = std::fs::read_dir(dir) {
         for e in rd.flatten() {
@@ -1587,6 +2066,18 @@ fn import_conv_cmd(kind: &str, args: &[String]) {
                 convs.push(anima_core::import::claude_code(&txt, &stem, &stem));
             }
         }
+    } else if kind == "notion" {
+        let p = std::path::Path::new(&path);
+        let mut files: Vec<std::path::PathBuf> = Vec::new();
+        if p.is_dir() { files_md(p, &mut files); } else { files.push(p.to_path_buf()); }
+        files.sort();
+        for f in files {
+            if let Ok(txt) = std::fs::read_to_string(&f) {
+                let stem = f.file_stem().and_then(|s| s.to_str()).unwrap_or("page").to_string();
+                let titre = anima_core::import::notion_title(&stem);
+                convs.push(anima_core::import::notion(&txt, &stem, &titre));
+            }
+        }
     } else {
         let raw = match std::fs::read_to_string(&path) {
             Ok(t) => t,
@@ -1596,7 +2087,13 @@ fn import_conv_cmd(kind: &str, args: &[String]) {
             Ok(v) => v,
             Err(e) => { eprintln!("anima import {kind} : JSON invalide — {e}"); std::process::exit(1); }
         };
-        let r = if kind == "chatgpt" { anima_core::import::chatgpt(&v) } else { anima_core::import::claude(&v) };
+        let r = if kind == "chatgpt" {
+            anima_core::import::chatgpt(&v)
+        } else if kind == "gemini" {
+            anima_core::import::gemini(&v)
+        } else {
+            anima_core::import::claude(&v)
+        };
         match r {
             Ok(c) => convs = c,
             Err(e) => { eprintln!("anima import {kind} : {e}"); std::process::exit(1); }
@@ -1622,8 +2119,11 @@ fn import_conv_cmd(kind: &str, args: &[String]) {
 /// Each fact goes through the arbiter: no duplicate, no fact without a source.
 fn import_cmd(args: &[String]) {
     if let Some(first) = args.first() {
-        if first == "chatgpt" || first == "claude" || first == "claude-code" {
+        if first == "chatgpt" || first == "claude" || first == "claude-code" || first == "gemini" || first == "notion" {
             return import_conv_cmd(first, &args[1..]);
+        }
+        if first == "journal" {
+            return import_journal_cmd(&args[1..]);
         }
     }
     let path = match args.iter().find(|a| !a.starts_with("--")) {
@@ -1728,7 +2228,8 @@ fn oublie_cmd(args: &[String]) {
                 cible.libelle(), r.effaces, r.restants, r.ev_ref);
             let evs = j.read_all().unwrap_or_default();
             let st = Facts::from_events(&evs);
-            match index::rebuild(&h, &st) {
+            let liens = anima_core::liens::from_events(&evs);
+            match index::rebuild(&h, &st, &liens) {
                 Ok(n) => println!("index reconstruit ({n} faits indexés)"),
                 Err(e) => eprintln!("index non reconstruit : {e}"),
             }
@@ -1807,6 +2308,143 @@ fn verify_cmd(args: &[String]) {
     }
 }
 
+/// `anima reve [--vault <vault>] [--json] [--appliquer O1]` — la passe de consolidation
+/// hors ligne : le diagnostic du docteur + les quasi-doublons (recouvrement ≥ 60 % des
+/// mots porteurs) proposés en fusion, le plus récent gardé. N'écrit rien sans `--appliquer`.
+fn reve_cmd(args: &[String]) {
+    let h = home::anima_home();
+    let j = Journal::in_home(&h);
+    let (_, st) = etat(&h);
+    let vault = flag(args, "--vault")
+        .or_else(|| std::env::var("ANIMA_VAULT").ok())
+        .unwrap_or_default();
+    let sujets = if vault.is_empty() {
+        Vec::new()
+    } else {
+        anima_core::sujets::charger_sujets(&std::path::Path::new(&vault).join("2-Chantiers"))
+    };
+    let today = anima_core::sante::aujourd_hui();
+    let os = anima_core::reve::plan(&st, &sujets, &today);
+    if let Some(id) = flag(args, "--appliquer") {
+        match os.iter().find(|o| o.id.eq_ignore_ascii_case(&id)) {
+            Some(o) => match anima_core::docteur::appliquer(&j, o, &today) {
+                Ok(msg) => println!("{msg}"),
+                Err(e) => {
+                    eprintln!("{e}");
+                    std::process::exit(1);
+                }
+            },
+            None => {
+                eprintln!("anima reve : ordonnance {id} inconnue");
+                std::process::exit(2);
+            }
+        }
+        return;
+    }
+    if has_flag(args, "--json") {
+        let js: Vec<_> = os.iter().map(|o| o.to_json()).collect();
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({ "propositions": js }))
+                .unwrap_or_default()
+        );
+        return;
+    }
+    println!("le rêve — {} proposition(s) de consolidation", os.len());
+    if os.is_empty() {
+        println!("  rien à consolider : la mémoire dort tranquille");
+    }
+    for o in &os {
+        println!("{}", o.ligne());
+    }
+    println!("Aucune écriture faite. `anima reve --appliquer <id>` applique une proposition (elle devient un événement du journal).");
+}
+
+/// `anima docteur [--vault <vault>] [--jours 30] [--json] [--appliquer O1]` — diagnostic de
+/// la mémoire et ordonnances. Sans `--appliquer`, rien ne s'écrit.
+fn docteur_cmd(args: &[String]) {
+    let h = home::anima_home();
+    let (_, st) = etat(&h);
+    let j = Journal::in_home(&h);
+    let vault = flag(args, "--vault")
+        .or_else(|| std::env::var("ANIMA_VAULT").ok())
+        .unwrap_or_default();
+    let sujets_v = if vault.is_empty() {
+        Vec::new()
+    } else {
+        anima_core::sujets::charger_sujets(&std::path::Path::new(&vault).join("2-Chantiers"))
+    };
+    let today = anima_core::sante::aujourd_hui();
+    let seuil: u32 = flag(args, "--jours").and_then(|s| s.parse().ok()).unwrap_or(30);
+    let s = anima_core::sante::rapport(&st, &sujets_v, &today, seuil);
+    if has_flag(args, "--dossier") {
+        println!("{}", anima_core::docteur::dossier(&st, &sujets_v, &today));
+        return;
+    }
+    let mut os = anima_core::docteur::diagnostiquer(&s, &st, &sujets_v, &today);
+    if let Some(f) = flag(args, "--propositions") {
+        let txt = std::fs::read_to_string(&f).unwrap_or_else(|e| {
+            eprintln!("anima docteur : {f} illisible ({e})");
+            std::process::exit(2);
+        });
+        match anima_core::docteur::lire_propositions(&txt) {
+            Ok(mut v) => os.append(&mut v),
+            Err(e) => {
+                eprintln!("anima docteur : propositions — {e}");
+                std::process::exit(2);
+            }
+        }
+    }
+    if let Some(id) = flag(args, "--appliquer") {
+        match os.iter().find(|o| o.id.eq_ignore_ascii_case(&id)) {
+            Some(o) => {
+                let inconnu = match &o.soin {
+                    anima_core::docteur::Soin::Fusionner { garde, ancien } => {
+                        st.get(garde).is_none() || st.get(ancien).is_none()
+                    }
+                    anima_core::docteur::Soin::Ecarter { fait, .. } => st.get(fait).is_none(),
+                    anima_core::docteur::Soin::ALaMain { .. } => false,
+                };
+                if inconnu {
+                    eprintln!("anima docteur : {} cite un fait inconnu — rien appliqué", o.id);
+                    std::process::exit(2);
+                }
+                match anima_core::docteur::appliquer(&j, o, &today) {
+                    Ok(msg) => println!("{msg}"),
+                    Err(e) => {
+                        eprintln!("{e}");
+                        std::process::exit(1);
+                    }
+                }
+            }
+            None => {
+                eprintln!("anima docteur : ordonnance {id} inconnue");
+                std::process::exit(2);
+            }
+        }
+        return;
+    }
+    if has_flag(args, "--json") {
+        let js: Vec<_> = os.iter().map(|o| o.to_json()).collect();
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({"indice": s.indice, "ordonnances": js}))
+                .unwrap_or_default()
+        );
+        return;
+    }
+    println!("memory doctor — indice {} % · {} ordonnance(s)", s.indice, os.len());
+    if os.is_empty() {
+        println!("  rien à soigner : la mémoire est saine");
+    }
+    for o in &os {
+        println!("{}", o.ligne());
+    }
+    if os.iter().any(|o| o.applicable()) {
+        println!("Aucune écriture faite. `anima docteur --appliquer <id>` (O1, L1…) applique une ordonnance (elle est un événement du journal).");
+    }
+}
+
 /// `anima sante [--vault <vault>] [--jours 30] [--json]` — santé mémoire, lecture seule.
 fn sante_cmd(args: &[String]) {
     let h = home::anima_home();
@@ -1832,8 +2470,8 @@ fn sante_cmd(args: &[String]) {
         return;
     }
     println!(
-        "santé mémoire — {} faits ({} vives, {} suppl., {} écartées, {} dormantes) · {} sujets · journal : {}",
-        s.faits, s.vives, s.supplantees, s.ecartees, s.dormantes, s.sujets, journal_msg
+        "santé mémoire — {} faits ({} vives, {} suppl., {} écartées, {} dormantes) · {} sujets · indice {} % · journal : {}",
+        s.faits, s.vives, s.supplantees, s.ecartees, s.dormantes, s.sujets, s.indice, journal_msg
     );
     if vault.is_empty() {
         println!("(sans --vault ni ANIMA_VAULT : pas de sujets chargés — orphelins/échéances/inactivité non calculés)");
@@ -1856,6 +2494,10 @@ fn sante_cmd(args: &[String]) {
     ligne("échéances dépassées", s.echeances_depassees.iter().map(|(t, d)| format!("{t} — {d}")).collect());
     ligne(&format!("sujets sans activité depuis {seuil} j"), s.sans_activite.iter().map(|(t, d)| format!("{t} — {d}")).collect());
     ligne("sujets sans fait", s.sans_fait.clone());
+    ligne("faits périmés (valide jusqu'à dépassée)", s.perimes.clone());
+    ligne("faits sans source", s.sans_source.clone());
+    ligne("doublons (même sujet, même texte)", s.doublons.iter().map(|(a, b)| format!("{a} ≈ {b}")).collect());
+    println!("  chaînes de supplantation : {}", s.chaines);
 }
 
 fn registre_cmd(args: &[String]) {
@@ -1947,6 +2589,10 @@ fn registre_cmd(args: &[String]) {
 }
 
 fn ingestion_cmd(args: &[String]) {
+    if has_flag(args, "--executer") {
+        ingestion_executer(args);
+        return;
+    }
     if !has_flag(args, "--a-faire") {
         println!("{}", anima_core::ingestion::guide());
         return;
@@ -1965,6 +2611,203 @@ fn ingestion_cmd(args: &[String]) {
     }
 }
 
+/// `anima ingestion --executer [--url U] [--modele M] [--limite N] [--max-tokens N]`
+/// Vide la file : une session en attente → un appel au modèle → ses occurrences écrites
+/// au registre (source s:<id>), à la fin de la session. Une coupure laisse la session
+/// en attente : le run suivant la reprend.
+fn ingestion_executer(args: &[String]) {
+    let h = home::anima_home();
+    let j = Journal::in_home(&h);
+    let evs = j.read_all().unwrap_or_default();
+    let pending = anima_core::conversations::a_ingerer(&evs);
+    if pending.is_empty() {
+        println!("rien à ingérer — aucune session en attente");
+        return;
+    }
+    let url = flag(args, "--url")
+        .or_else(|| std::env::var("ANIMA_LLM_URL").ok())
+        .unwrap_or_else(|| "http://127.0.0.1:8080/v1/chat/completions".to_string());
+    let modele = flag(args, "--modele")
+        .or_else(|| std::env::var("ANIMA_LLM_MODEL").ok())
+        .unwrap_or_else(|| "local".to_string());
+    let cle = flag(args, "--cle").or_else(|| std::env::var("ANIMA_LLM_KEY").ok());
+    let max_tokens: usize = flag(args, "--max-tokens")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(2500);
+    let limite: usize = flag(args, "--limite")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(pending.len())
+        .min(pending.len());
+    if cle.is_some() {
+        println!("appel distant avec clé — le coût est celui du fournisseur (usage affiché par session)");
+    }
+    println!(
+        "{} session(s) en attente · {} à traiter · {} ({})",
+        pending.len(),
+        limite,
+        modele,
+        url
+    );
+    let (mut faites, mut total) = (0usize, 0usize);
+    for s in pending.iter().take(limite) {
+        let corps = serde_json::json!({
+            "model": modele,
+            "temperature": 0,
+            "max_tokens": max_tokens,
+            "messages": [
+                {"role": "system", "content": anima_core::ingestion::GUIDE},
+                {"role": "user", "content": anima_core::ingestion::requete_session(s)},
+            ]
+        });
+        let mut arret = false;
+        let rep = {
+            let mut essais = 0usize;
+            loop {
+                essais += 1;
+                match http_post_json(&url, &corps.to_string(), cle.as_deref()) {
+                    Ok(r) => break r,
+                    Err(e) if essais < 3 => {
+                        eprintln!(
+                            "session {} : essai {essais}/3 échoué ({e}) — nouvelle tentative dans 2 s",
+                            s.id
+                        );
+                        std::thread::sleep(std::time::Duration::from_secs(2));
+                    }
+                    Err(e) => {
+                        eprintln!("session {} : arrêt — {e}", s.id);
+                        arret = true;
+                        break String::new();
+                    }
+                }
+            }
+        };
+        if arret {
+            break;
+        }
+        let v: serde_json::Value = match serde_json::from_str(&rep) {
+            Ok(v) => v,
+            Err(_) => {
+                eprintln!(
+                    "session {} : réponse illisible — {}",
+                    s.id,
+                    rep.chars().take(200).collect::<String>()
+                );
+                break;
+            }
+        };
+        if let Some(err) = v.get("error") {
+            eprintln!("session {} : erreur du modèle — {err}", s.id);
+            break;
+        }
+        let contenu = v["choices"][0]["message"]["content"].as_str().unwrap_or("");
+        let occ = anima_core::ingestion::occurrences_de(contenu);
+        match anima_core::ingestion::ecrire_session(&j, s, &occ) {
+            Ok(n) => {
+                faites += 1;
+                total += n;
+                let u = &v["usage"];
+                let usage = match (u["prompt_tokens"].as_u64(), u["completion_tokens"].as_u64()) {
+                    (Some(a), Some(b)) => format!(" · {a} in / {b} out"),
+                    _ => String::new(),
+                };
+                println!(
+                    "session {} ({}, {} tour(s)) → {} occurrence(s){}",
+                    s.id,
+                    s.date,
+                    s.tours.len(),
+                    n,
+                    usage
+                );
+            }
+            Err(e) => {
+                eprintln!("session {} : écriture refusée — {e}", s.id);
+                break;
+            }
+        }
+    }
+    let reste = anima_core::conversations::a_ingerer(&j.read_all().unwrap_or_default()).len();
+    println!("{faites} session(s) ingérée(s), {total} occurrence(s) — reste {reste} en attente");
+}
+
+/// Décode un corps HTTP « Transfer-Encoding: chunked ».
+fn dechunk(brut: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut reste = brut;
+    loop {
+        let pos = match reste.windows(2).position(|w| w == b"\r\n") {
+            Some(p) => p,
+            None => break,
+        };
+        let ligne = std::str::from_utf8(&reste[..pos]).unwrap_or("");
+        let taille = match usize::from_str_radix(ligne.trim().split(';').next().unwrap_or("").trim(), 16) {
+            Ok(t) => t,
+            Err(_) => break,
+        };
+        let apres = &reste[pos + 2..];
+        if taille == 0 || taille > apres.len() {
+            break;
+        }
+        out.extend_from_slice(&apres[..taille]);
+        let suite = &apres[taille..];
+        reste = suite.strip_prefix(&b"\r\n"[..]).unwrap_or(suite);
+    }
+    out
+}
+
+/// Un POST JSON minimal sur http:// (le cœur n'a pas de réseau ; http:// seulement —
+/// pour un modèle distant en https, passer par un proxy local).
+fn http_post_json(url: &str, body: &str, cle: Option<&str>) -> Result<String, String> {
+    use std::io::{Read, Write};
+    let rest = url.strip_prefix("http://").ok_or_else(|| {
+        format!("URL « {url} » : seul http:// est appelé (pour https, passer par un proxy local)")
+    })?;
+    let (hostport, chemin) = match rest.find('/') {
+        Some(i) => (&rest[..i], &rest[i..]),
+        None => (rest, "/"),
+    };
+    let hp = if hostport.contains(':') {
+        hostport.to_string()
+    } else {
+        format!("{hostport}:80")
+    };
+    let host = hostport.split(':').next().unwrap_or(hostport);
+    let mut flux =
+        std::net::TcpStream::connect(&hp).map_err(|e| format!("connexion {hp} : {e}"))?;
+    let _ = flux.set_read_timeout(Some(std::time::Duration::from_secs(1800)));
+    let _ = flux.set_write_timeout(Some(std::time::Duration::from_secs(60)));
+    let mut req = format!(
+        "POST {chemin} HTTP/1.1\r\nHost: {host}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n",
+        body.len()
+    );
+    if let Some(k) = cle {
+        req.push_str(&format!("Authorization: Bearer {k}"));
+    }
+    req.push_str("\r\n");
+    flux.write_all(req.as_bytes()).map_err(|e| e.to_string())?;
+    flux.write_all(body.as_bytes()).map_err(|e| e.to_string())?;
+    let mut brut = Vec::new();
+    flux.read_to_end(&mut brut).map_err(|e| e.to_string())?;
+    let debut = brut
+        .windows(4)
+        .position(|w| w == b"\r\n\r\n")
+        .ok_or_else(|| "réponse HTTP sans en-têtes".to_string())?;
+    let entetes = String::from_utf8_lossy(&brut[..debut]).to_string();
+    let corps_brut = &brut[debut + 4..];
+    let corps = if entetes.to_lowercase().contains("transfer-encoding: chunked") {
+        String::from_utf8_lossy(&dechunk(corps_brut)).to_string()
+    } else {
+        String::from_utf8_lossy(corps_brut).to_string()
+    };
+    let code = entetes.split_whitespace().nth(1).unwrap_or("");
+    if !code.starts_with('2') {
+        return Err(format!(
+            "HTTP {code} : {}",
+            corps.chars().take(300).collect::<String>()
+        ));
+    }
+    Ok(corps)
+}
+
 fn contexte_cmd(args: &[String]) {
     let question = match args.first() {
         Some(q) => q.clone(),
@@ -1978,13 +2821,25 @@ fn contexte_cmd(args: &[String]) {
     let evs = j.read_all().unwrap_or_default();
     let k: usize = flag(&args[1..], "--k").and_then(|s| s.parse().ok()).unwrap_or(60);
     let today: String = flag(&args[1..], "--today").unwrap_or_else(anima_core::facts::today);
+    let expansion = !has_flag(args, "--sans-liens");
     if has_flag(args, "--large") {
         let ks: usize = flag(&args[1..], "--sessions").and_then(|s| s.parse().ok()).unwrap_or(20);
         let kl: usize = flag(&args[1..], "--k").and_then(|s| s.parse().ok()).unwrap_or(80);
-        println!("{}", anima_core::lecture::contexte_large(&evs, &question, &today, ks, kl));
+        println!("{}", anima_core::lecture::contexte_large_pour_avec(&evs, &question, &today, ks, kl, &anima_core::acteurs::charger(&h), &lecteur(), expansion));
         return;
     }
-    println!("{}", anima_core::lecture::contexte(&evs, &question, &today, k));
+    let reg = anima_core::acteurs::charger(&h);
+    if has_flag(args, "--avec-dormants") {
+        println!(
+            "{}",
+            anima_core::lecture::contexte_pour_dormants(&evs, &question, &today, k, &reg, &lecteur(), true)
+        );
+    } else {
+        println!(
+            "{}",
+            anima_core::lecture::contexte_pour_avec(&evs, &question, &today, k, &reg, &lecteur(), expansion)
+        );
+    }
 }
 
 fn conv_session_cmd(args: &[String]) {
@@ -2050,6 +2905,8 @@ fn main() {
         Some("janus") => janus_cmd(&args[1..]),
         Some("dossier") => dossier_cmd(&args[1..]),
         Some("jours") => jours_cmd(&args[1..]),
+        Some("temps") => temps_cmd(&args[1..]),
+        Some("calendrier") => calendrier_cmd(&args[1..]),
         Some("journal") => journal_cmd(&args[1..]),
         Some("fait") => fait_cmd(&args[1..]),
         Some("index") => index_cmd(&args[1..]),
@@ -2077,17 +2934,28 @@ fn main() {
         Some("plugin") => plugin_cmd(&args[1..]),
         Some("sessions") => sessions_cmd(&args[1..]),
         Some("search") => search_cmd(&args[1..]),
+        Some("lien") => lien_cmd(&args[1..]),
+        Some("entites") | Some("entite") => entites_cmd(&args[1..]),
+        Some("preferences") | Some("preference") => preferences_cmd(),
         Some("stats") => stats_cmd(),
         Some("export") => export_cmd(&args[1..]),
         Some("projeter") => projeter_cmd(&args[1..]),
         Some("ref") => ref_cmd(&args[1..]),
         Some("why") => why_cmd(&args[1..]),
-        Some("mcp") => mcp_serve(&args[1..]),
+        Some("mcp") => {
+            if args.get(1).map(String::as_str) == Some("install") {
+                mcp_install(&args[2..]);
+            } else {
+                mcp_serve(&args[1..]);
+            }
+        }
         Some("import") => import_cmd(&args[1..]),
         Some("oublie") => oublie_cmd(&args[1..]),
         Some("veille") => veille_cmd(&args[1..]),
         Some("verify") => verify_cmd(&args[1..]),
         Some("sante") => sante_cmd(&args[1..]),
+        Some("docteur") => docteur_cmd(&args[1..]),
+        Some("reve") => reve_cmd(&args[1..]),
         Some("registre") => registre_cmd(&args[1..]),
         Some("contexte") => contexte_cmd(&args[1..]),
         Some("session") => conv_session_cmd(&args[1..]),

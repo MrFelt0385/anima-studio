@@ -1,0 +1,84 @@
+{
+  "count": 3,
+  "events": [
+    {
+      "acteur": "A-2",
+      "hash": "caf3c7da169bf5f11532a88b6c3952b947fa3b0d98641b3ca6952372b32b9742",
+      "kind": "fait_cree",
+      "objet": "F-J8M62ES0",
+      "payload": {
+        "espace": "",
+        "origines": [],
+        "pour_le_compte_de": "",
+        "preuve": "demontre",
+        "remplace": "",
+        "reserves": [],
+        "source": "s:golden",
+        "tags": [],
+        "texte": "Le ciel est bleu le matin.",
+        "type": "fait",
+        "valide_du": "2026-12-27",
+        "vu": true
+      },
+      "prev": "",
+      "ref": "E-FEVAD4V5",
+      "seq": 1,
+      "sujet": "golden",
+      "ts": "2026-12-27T21:07:10+01:00"
+    },
+    {
+      "acteur": "A-2",
+      "hash": "7630f27ae6f004eeb9863069ad7354145f6bbece0afa33e8bdd6431a4589709e",
+      "kind": "fait_cree",
+      "objet": "F-3ZJ7F8AD",
+      "payload": {
+        "espace": "",
+        "origines": [],
+        "pour_le_compte_de": "",
+        "preuve": "rapporte",
+        "remplace": "",
+        "reserves": [],
+        "source": "s:golden",
+        "tags": [],
+        "texte": "Le ciel est gris quand il pleut.",
+        "type": "fait",
+        "valide_du": "2026-12-27",
+        "vu": true
+      },
+      "prev": "caf3c7da169bf5f11532a88b6c3952b947fa3b0d98641b3ca6952372b32b9742",
+      "ref": "E-AX82QC2W",
+      "seq": 2,
+      "sujet": "golden",
+      "ts": "2026-12-27T21:07:10+01:00"
+    },
+    {
+      "acteur": "A-2",
+      "hash": "3465601c3b811a16512efe8114293dd30c79338641387c40f02b9b281e39a064",
+      "kind": "fait_cree",
+      "objet": "F-646312CZ",
+      "payload": {
+        "espace": "",
+        "origines": [],
+        "pour_le_compte_de": "",
+        "preuve": "etabli",
+        "remplace": "",
+        "reserves": [],
+        "source": "s:golden",
+        "tags": [],
+        "texte": "Le ciel est bleu a midi.",
+        "type": "fait",
+        "valide_du": "2026-12-27",
+        "vu": true
+      },
+      "prev": "7630f27ae6f004eeb9863069ad7354145f6bbece0afa33e8bdd6431a4589709e",
+      "ref": "E-C8615VAQ",
+      "seq": 3,
+      "sujet": "golden",
+      "ts": "2026-12-27T21:07:10+01:00"
+    }
+  ],
+  "exported_at": "2026-12-27T21:07:10+01:00",
+  "format": "anima-journal",
+  "head": "3465601c3b811a16512efe8114293dd30c79338641387c40f02b9b281e39a064",
+  "version": 1
+}

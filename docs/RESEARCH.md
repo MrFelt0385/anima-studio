@@ -161,3 +161,303 @@ duration (weeks/months ago) was computed from the wrong day (49 of 101 failures 
 
 Remaining: multi-session 69.2 % and preference 63.3 %. The ingestion only sees 6–12 of the 53
 sessions per question; a full-haystack ingestion would cost ~16 $ and ~5 h. Not run.
+
+## Reader diagnostics (26 Dec) — what the reader actually receives
+
+A strict check on the 24 temporally framed questions (longest non-stop-word of the gold
+answer present in the context) gave 21/24, not 24/24: the earlier proof check only looked
+at the *prefix* of the gold turns, which survives any truncation. Three answers were
+absent: the sessions were cut to their first ~3 300 chars (80 000-char budget shared over
+20 sessions), losing mid-session turns (chocolate cake, the Metropolitan, the Episcopal
+Church).
+
+Fix: when a session is longer than its share, keep half as the head (chronology) and fill
+the rest with the session's BM25-best segments (chronological, `…` between cuts). Sweep on
+the same 24 (keyword present in the context): default 21/24 · `--sessions 12` 20 · `--sessions 8`
+22 · `--sessions 5` 20 · `--sessions 8 --k 40` 19 · `--k 60` 20 · `--sessions 3` 20 · `--sessions 4 --k 60` 20.
+The Episcopal Church stays out in every setting: the question shares no word with the turn
+(`religious activity` vs `Maundy Thursday service`).
+
+LLM targeted run, same 24: 17/24 before, 17/24 (best segments only), 16/24 (head + segments),
+17/24 (head + segments, `--sessions 8`) — all within the reader's run-to-run noise
+(7 of 120 questions flip per run in the 500-question measurement). Conclusion cannot rest
+on a single pass: take 3 passes per configuration. The open lever is the query side
+(expansion: religious activity → service/church/Thursday), which the LongMemEval paper
+measures at +6.8 to +11.3 pts on temporal questions.
+
+## Query expansion (26 Dec) — the lever that moved the reader
+
+The reader cannot use what is absent: with a bare BM25 the question "religious activity"
+shares no word with the turn that answers ("Maundy Thursday service at the Episcopal
+Church"). A cheap LLM expansion (one call, ≤ 80 output tokens, 8-12 words: synonyms,
+places, verbs) appended to the question before `anima contexte` brings the answer back:
+keyword-in-context 21/24 → 22/24 (Episcopal enters; "church, service, worship…").
+
+Targeted LLM run on the same 24: six passes with expansion (18, 17, 19, 20, 18, 16) →
+mean 18.0/24 against seven passes without it (17, 17, 16, 17, 18, 17, 18) → mean 17.14/24.
+Permutation test on the means: p = 0.23 — the difference (+0.86 question) is NOT
+statistically demonstrated; the only structural gain is « religious activity » (0→1 in
+every pass). A BM25-weakness trigger was looked for and NOT found: matched segments and
+top BM25 score do not separate the gains (mean 196 matched) from the losses (109) or the
+unchanged (225 / 289). So no cheap trigger; expansion is either applied everywhere
+(≈ 0.0005 $ per question) or not at all.
+
+Where it lives: not in the deterministic engine — the caller (the agent) expands the
+question and passes the expanded string to `anima contexte`; the window from the temporal
+translator still applies. Scripts: `bench/scripts/expansion_test.py`,
+`bench/scripts/cible_temps_llm_exp.py`. Next: 3 more passes per arm (0.4 $) to clear the
+noise, and an expansion limited to questions where the first BM25 pass is weak.
+
+## Temporal memory designs — what the field does about event dates (26 Dec)
+
+- **SodaMem — Evidence-Grounded Temporal Graph Memory for LLM Agents** (arXiv
+  2608.08055, Aug 2026): 92.8 % on LongMemEval-S (464/500, best of N=3) at $0.00161 per
+  question with deepseek-v4-flash — the same reader model as our bench. FactEvents typed
+  with mandatory provenance spans; three temporal axes — **mention time, occurrence time,
+  validity**; a timeline-resolution layer that resolves relative dates at ingest; typed
+  SUPERSEDES / CONTRADICTS / UPDATES edges; a validity gate (hard) but a **soft time
+  window as a ranking bonus** (β = 0.3), not a filter; multi-tunnel recall (graph + BM25 +
+  dense) fused by connection density; a **planner–reader loop** with tools (search,
+  inspect, session_expand, timeline, count, compute) and a separate reader that cites
+  evidence. Repo: github.com/SodaMem/SodaMem.
+- **Beyond Dialogue Time: Temporal Semantic Memory for Personalized LLM Agents** (arXiv
+  2601.07468): names the failure we hit — memories organised by dialogue time instead of
+  their actual occurrence time, plus « temporal fragmentation » of point-wise memories.
+- **Zep** (arXiv 2501.13956): bi-temporal knowledge graph (valid time + ingestion time),
+  LongMemEval up to +18.5 %.
+
+Reading for ANIMA: the event-date registry added today in `lecture.rs` is SodaMem's
+*occurrence time* axis. The missing pieces it names are (1) resolving relative dates at
+ingest, not at read time, (2) validity closure and supersession edges, (3) a planner–reader
+loop with tools (session_expand, timeline, count, compute), (4) a dense tunnel next to
+BM25.
+
+## Counting — what the field says (26 Dec)
+
+- **TallyMem — When Agent Memory Needs to Compute: Evidence Access and Executable
+  Aggregation** (arXiv 2610.19474, Oct 2026): a reader given all 150 steps of a trajectory
+  still miscounts five of eight action types; on a fully visible history accuracy falls
+  from 100 % at ~14 events to 80 % at ~53 (the *aggregation load*). TallyMem separates
+  deciding WHAT to count from counting: before the question it builds an **event ledger**
+  from the trajectory; at question time a model writes an **event specification** (scope,
+  event predicate, operation) and a **deterministic executor** evaluates it over the
+  whole ledger; count / list / first / last + supporting step IDs join the evidence.
+  Gains: +13.8 points exact match on MINTEval (Qwen3-32B 35.2 → 49.0), controlled probe
+  82.8 → 93.8 %, AMA-Bench +1.3. Residual errors are mostly bad event specifications.
+- **Understanding Counting Mechanisms in Large Language and Vision-Language Models**
+  (CVPR 2026): counting is a separate, fragile ability (tokenisation, item aggregation).
+- **Same Ranking, Different Winner: How Scoring Targets Shape LLM Memory Benchmarks**
+  (EMNLP 2026 findings): which stored form gets retrieval credit (raw turn / extracted
+  fact / canonical) silently changes benchmark conclusions — state the scoring target.
+
+For ANIMA: our numbered REGISTRE DES OCCURRENCES is the ledger; the missing half is the
+spec + deterministic execution — the reader says what to count (key, exclusions,
+operation), code counts over the ledger, the reader answers with the count and the IDs.
+
+## Literature pointers (27 Dec) — outside work worth knowing
+
+A reading of « The Hedonic Treadmill of Agentic Memory » (Parth, @parthmig, X article,
+26 Dec 2026: https://x.com/parthmig/status/2136893737414295684) that lines up with what
+we measured — and where it does not.
+
+- **Keep the raw log, make every layer above it swappable.** The article's answer to
+  « how do you know today what will matter later? » is that you cannot; make a wrong
+  guess cheap to fix. Same as our journal-as-truth.
+- **MemGPT (Packer et al., 2023): 32.1 % correct with a summary of the history vs
+  92.5 % when the agent can search the full history.** A summary is a guess; search is
+  not. (Their headline number — not re-run here.)
+- **Three tiers proposed:** a small always-loaded cache of facts, an index into the log,
+  the full log at the bottom → our wake packet + index + journal.
+- **« Dreaming » (Anthropic, agent memory post):** between sessions, re-read transcripts,
+  fix wrong notes, file the rest (sometimes into a wiki). Same idea as our consolidation
+  cycle (issue #11).
+- **Counterpoint — Hatchery, « The bitter lesson for agent memory »:** a pre-written
+  summary is a guess about future questions and loses what it did not guess. In their
+  test a dreamed wiki on top of raw logs helped Sonnet 5.5 and did nothing for
+  Opus 5.5. → keep the raw log as the safety net.
+- **Keyword search:** Hugging Face recall-eval — keyword search misses the answer in its
+  top 30 for 19–33 % of questions → an argument for the hybrid retrieval (issue #9).
+- **Adaption, better agent memory:** the biggest gains were on facts that had changed
+  and on user preferences → our supersession chains (#10) and TypeFait::Preference (#8).
+- **Opus 4.7 / 5:** merely mentioning that a memory folder exists gave a real boost, and
+  strict rules (« save only your failures ») hurt. Reliable workflows still need a
+  system; over-engineering memory does not.
+- **Small idea to keep:** when nothing is relevant, the tool should say so instead of
+  returning the closest match.
+- **Still to read:** Letta « Why memory isn't a plugin »; Anthropic « context
+  engineering » (context rot); Google « sleep framework » (weights = shared knowledge,
+  token-space text = yours).
+
+
+## v82 — the engine after the 27/12 additions (full 500, 27 Dec)
+
+Configuration: `anima contexte --large --today <date>` on main — entities, stemming,
+preferences, temporal window, date and occurrence registries, local occurrences
+(Qwen3.5-9B, 46 per question) — two-pass reader, judge = reader model, official prompt.
+
+**425/500 = 0.850** (v68: 420/500 = 0.840; +5). By type: knowledge-update 73/78 (0.936, −2)
+· multi-session 95/133 (0.714, +3) · single-session-assistant 51/56 (0.911, −4) ·
+single-session-preference 22/30 (0.733, +3) · single-session-user 68/70 (0.971, 0) ·
+temporal 116/133 (0.872, +5). Paired: 33 gained / 28 lost — net +5, inside the noise.
+Cost 2.45 $; context 76,621 chars ≈ 19,200 tokens per question.
+
+Third-party judges on the same answers: **Claude Sonnet 5.6 385/500 = 0.770**
+(preference 2/30) · **Gemini 4 Neon 406/500 = 0.812** (preference 12/30). Gemini needs
+`max_tokens ≥ 400`: with 80 the reasoning fills the budget and 462/500 answers come back
+empty (that first run cost 0.94 $ for nothing).
+
+**Oracle, current protocol** (gold sessions only, same reader, same two-pass):
+**457/500 = 0.914** — knowledge-update 76/78 · multi-session 110/133 (0.827) ·
+assistant 56/56 · preference 24/30 (0.800) · user 68/70 · temporal 123/133 (0.925).
+The old 0.858 oracle predates the evidence table: the ceiling of today's protocol is
+0.914, and the engine is 32 questions below it (15 of the gap in multi-session).
+
+Two targeted prompts on the exact v82 context (one change each):
+- preference, SYS_REC (v73c): **29/30** vs 22/30 standard → +7;
+- counting, SYS_COMPTE (v80) on the 38 counting failures: **9/38 recovered** → +9.
+
+Projection if both were routed: 425 + 7 + 9 = **441/500 = 0.882** (upper bound, not a
+measure). Costs: T1 2.45 $ · Claude 0.38 · Gemini 1.40 · oracle 1.41 · T3 0.07 · T4 0.19
+(+0.94 lost on the broken Gemini run).
+
+
+## T5 — best-of-3 vote (27 Dec, stage 1)
+
+Answer sampled 3× at T=0.6 on the same table and same context; a voter (T=0) picks the
+majority answer; judged with the official prompt.
+
+- 120-question sample (75 v82 failures + 45 random successes): vote **56/120 = 0.467**
+  vs 45/120 = 0.375 for v82 on the same questions → 13 gained, 2 lost (0.64 $).
+  But the sample is biased (62 % failures against 15 % in the 500).
+- 100 random successes of the v82: vote **94/100** → **6 lost** (0.58 $).
+- Projected to 500: 425 + 13 − 25.5 ≈ **412 = 0.825**. The samples differ on 85/120
+  (voting is always triggered); the reader is not stable on answers it got right.
+  **Rejected as a lever** — a cast vote loses on the successes more than it gains on the
+  failures. Cost 1.22 $.
+
+
+## T6 — tool-using planner–reader loop (27 Dec, stage 1)
+
+The 75 v82 failures: same context, same table, same answer prompt, same judge, plus a
+planner that could call up to 2 tools per round for 2 rounds (`chercher` / `compter` /
+`date`), then the table and the answer were recomposed with the tool results.
+
+**15/75 = 0.200** — but the planner asked for a tool on only **8/75** questions:
+**2/8 with tools** (25 %) vs **13/67 without tools** (19 %, purely re-judging noise —
+re-running the same prompt at T=0 flips the judge on ~17 % of the questions sitting on
+the boundary). No measurable effect; the planner rarely sees that something is missing.
+Cost 0.53 $.
+
+
+## T8 — A/B entity expansion in the large context (#27), 27 Dec
+
+The 133 multi-session questions, same home, same reader, same judge; A = `--large`
+(entity co-mention expansion), B = `--large --sans-liens` (new flag path:
+`contexte_large_pour_avec(..., expansion)`).
+
+**A 96/133 = 0.722 · B 92/133 = 0.692** → +4 net (6 gained, 2 lost), McNemar exact
+p = 0.29 — not demonstrated. Context size differs by only ~90 chars on average: entity
+expansion adds a handful of lines. Typed-link expansion (`liens::from_events`) has no
+matter on this bench (no typed facts in the haystack) — #27 stays open for that half.
+Cost 1.20 $.
+
+
+## Routing the targeted prompts (27 Dec) — the router is the hard half
+
+Two prompts that pay on the v82 context: SYS_REC on preference questions (29/30 vs 22/30)
+and SYS_COMPTE on counting (9/38 failures recovered). Can a router pick the right one?
+
+- **preference** — positive motif (recommend\w* | suggest\w* | advice | tips | any ideas |
+  what should I | what do you think | do you think | could there be | what would you)
+  minus a past-tense motif (you recommended/suggested | remind me | what was the name |
+  previous chat | last time) → **30/30, 0 false positive on the 500** (precision 1.0,
+  recall 1.0). E1-12's regex agreed only 58 %: it matched "would / like / favorite",
+  and the assistant-typed "the restaurant you recommended" looks like a preference too —
+  the past marks it.
+- **counting** — form-based (how many | how much | total number | number of) →
+  **212 questions**, spread across types (multi-session 111, temporal 55, KU 43, …): the
+  gold type is not the unit. The numbered occurrence registry is in the context
+  (checked 3/3).
+- **what routing costs** — SYS_COMPTE on 60 random v82 counting successes → 59/60
+  (1 loss) → ~3 losses projected on the 174. Net **+6** (+9 − 3) instead of +9.
+- **full routing projection** — 425 + 7 + 6 = **438/500 = 0.876** (0.882 before loss cost).
+
+Literature: Adaptive-RAG (a classifier in front of the pipeline), query routing for RAG
+(arXiv 2505.23052), Mem0 context engineering (LLM-based intent classification) — same
+principle, a cheap router measured by its precision. Here rules suffice for preference,
+and counting is a form of the question, not a type.
+
+
+## T9 — the router in front of the protocol (27 Dec, full 500)
+
+Routes: preference 30 (SYS_REC, one pass) · counting 212 (SYS_COMPTE) · standard 258
+(the v82 protocol). Same context, same reader, same judge.
+
+**429/500 = 0.858** (v82: 425 = 0.850). Paired: 13 gained, 9 lost, McNemar p = 0.52.
+
+- **preference 22 → 29** (+7) — the whole gain is here, zero loss on the 30.
+- **counting 174 → 174** (5 gained, 5 lost) — the T4 +9 did not reproduce; the count is
+  stable at the aggregate with the registry prompt (v90: 59/60 on 60 random successes).
+- **standard 229 → 226** (1 gained, 4 lost) — re-judging noise.
+
+Cost 2.27 $. Note: the reader judge is indulgent on preferences (29/30); the third-party
+judges on the same answers are not (T3: Claude 10/30, Gemini 21/30).
+
+Third-party judges on the same v91 answers: **Claude 390/500 = 0.780** (preference 10/30)
+· **Gemini 409/500 = 0.818** (preference 19/30) — both up vs v82 (385, 406), and both see
+the preference jump (2→10, 12→19).
+
+
+## T7 — strong reader on the engine's own context (27 Dec)
+
+Claude Sonnet 5.6 reads through the v82 context and the same two-pass protocol (evidence
+table then answer); the judge stays the cheap reader (official prompt).
+
+- **the 75 v82 failures: 42 recovered = 56 %.** By type: preference 8/8 · temporal 10/17
+  · knowledge-update 3/5 · multi-session 19/38 (50 %) · assistant 1/5 · user 1/2.
+- **60 random v82 successes: 59/60 kept (1 loss, 1.7 %)** → ~7 losses projected on 425.
+- **projection: 425 + 42 − 7 = 460/500 = 0.920** (oracle 0.914). The reader is the
+  bottleneck, not the context.
+- cost: ~0.145 $/question at this context size → 500 questions ≈ 72 $; escalation (the
+  strong reader only on the questions the cheap one is unsure about) is the only way to
+  make it affordable, and needs a confidence signal (not built yet).
+- first attempt lost 17.29 $: with `max_tokens=70` the model's reasoning filled the budget
+  and 81/120 answers came back empty (same trap as Gemini at 80); rerun with 400 tokens.
+  Lesson for the bench scripts: always a `if __name__ == "__main__":` guard — an import
+  reran the whole run once.
+
+
+## The 27 Dec campaign — what it taught (one page)
+
+What the engine is worth today, with its own context and the cheap reader: **429/500 =
+0.858** (standard prompts 425 = 0.850). Third-party judges on the same answers: Claude
+0.780, Gemini 0.818. The ceiling of the current protocol (gold sessions): **457 = 0.914**.
+
+Two things paid:
+
+1. **The preference router + SYS_REC**: 22 → 29 on the 30 preference questions, seen by
+   all three judges (reader 29, Claude 10, Gemini 19). +7 questions, the only lever that
+   moved the total.
+2. **A strong reader on the same context** (Claude Sonnet 5.6): 42 of the 75 v82 failures
+   recovered (56 %), 59 of 60 successes kept → **projected 460/500 = 0.920**. The reader
+   is the bottleneck, not the context.
+
+What did not pay (all measured, all written):
+
+- best-of-3 vote: +13 on the failures, −6/100 on the successes → projected 0.825;
+- tool-using planner–reader: tools requested on 8/75, no effect (re-judging noise ~17 % on
+  boundary questions);
+- entity expansion in `--large` (#27): +4/133, McNemar p = 0.29;
+- SYS_COMPTE on counting: 9/38 on the failures but 174 → 174 on the 212 in the full run;
+- routing the counting prompt: flat; the counting subset stays at 0.821.
+
+Numbers to quote with care: +4 on the full run is inside the judge noise (McNemar p = 0.52);
+the 0.920 is a **projection** (42/75 and 59/60), not a full run.
+
+Cost of the campaign: ~51 $ of 57 $, of which 17.29 $ lost on one strong-reader run
+(`max_tokens=70` let the reasoning fill the budget: 81/120 empty answers) and one
+accidental rerun (a module-level `if __name__` guard was missing).
+
+What is left: escalation (the strong reader only on low-confidence questions — needs a
+confidence signal), counting (212 questions, 0.821), multi-session (0.699), the preference
+answer rubric for third-party judges (#44), the audit (#39).

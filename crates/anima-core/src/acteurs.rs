@@ -79,6 +79,37 @@ impl Registre {
     pub fn fait_autorite_cibles(&self, r: &str) -> bool {
         self.a_autorite(r, "cibles")
     }
+
+    /// May this actor do this action? A `humain` actor always may; an inactive or unknown
+    /// actor never may; anyone else needs the authority the action requires.
+    pub fn peut(&self, acteur: &str, action: &str) -> Result<(), String> {
+        let a = self.get(acteur).ok_or_else(|| format!("acteur inconnu : {acteur}"))?;
+        if a.role == "humain" {
+            return Ok(());
+        }
+        if !a.actif {
+            return Err(format!("acteur {acteur} inactif"));
+        }
+        let besoin = autorite_pour(action);
+        if besoin.is_empty() {
+            return Err(format!("action inconnue : {action}"));
+        }
+        if a.autorite.iter().any(|x| x == besoin) {
+            Ok(())
+        } else {
+            Err(format!("{acteur} n'a pas l'autorité « {besoin} » ({action})"))
+        }
+    }
+}
+
+/// Which authority an action requires (empty = no such action).
+pub fn autorite_pour(action: &str) -> &'static str {
+    match action {
+        "ecriture" | "supplanter" | "ecarter" | "dormir" | "preuve" => "ecriture",
+        "effacer" | "promouvoir" | "validation" | "retracter" => "validation",
+        "cibles" | "intention" => "cibles",
+        _ => "",
+    }
 }
 
 pub fn chemin(home: &Path) -> PathBuf {
@@ -177,5 +208,18 @@ mod tests {
         let e = nouvel_acteur_ephemere();
         assert!(e.starts_with("A-"));
         assert!(refs::is_valid_ref(&e));
+    }
+
+    #[test]
+    fn les_droits_par_defaut() {
+        let r = Registre::par_defaut();
+        assert!(r.peut("A-1", "ecriture").is_ok());
+        assert!(r.peut("A-2", "ecriture").is_ok());
+        assert!(r.peut("A-3", "ecriture").is_err(), "un sous-agent sans autorité n'écrit pas");
+        assert!(r.peut("A-5", "ecriture").is_err());
+        assert!(r.peut("A-2", "validation").is_err(), "seul l'humain valide");
+        assert!(r.peut("A-1", "cibles").is_ok());
+        assert!(r.peut("A-2", "cibles").is_err());
+        assert!(r.peut("A-ZZZZZZZZ", "ecriture").is_err());
     }
 }

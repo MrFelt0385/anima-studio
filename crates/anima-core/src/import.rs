@@ -192,6 +192,48 @@ pub fn claude_code(jsonl: &str, id: &str, titre: &str) -> Conv {
     }
 }
 
+/// Google Takeout "Gemini Apps Activity" export: a JSON array of activity items, each with a
+/// `title` (the human prompt) and a `time` (ISO timestamp). One conversation.
+pub fn gemini(v: &Value) -> Result<Vec<Conv>, String> {
+    let arr = v
+        .as_array()
+        .ok_or_else(|| "Gemini export: an array of activity items was expected".to_string())?;
+    let mut msgs = Vec::new();
+    for it in arr {
+        let title = it.get("title").and_then(|x| x.as_str()).unwrap_or("").trim();
+        if title.is_empty() {
+            continue;
+        }
+        let ts = date_iso(it.get("time").and_then(|x| x.as_str()).unwrap_or(""));
+        msgs.push(Msg { ts, texte: title.to_string() });
+    }
+    Ok(vec![Conv {
+        id: "gemini".to_string(),
+        titre: "Gemini activity".to_string(),
+        msgs,
+    }])
+}
+
+/// Notion export page: the page body is one human message (the export carries no date).
+pub fn notion(markdown: &str, id: &str, titre: &str) -> Conv {
+    let texte = markdown.trim();
+    let mut msgs = Vec::new();
+    if !texte.is_empty() {
+        msgs.push(Msg { ts: String::new(), texte: texte.to_string() });
+    }
+    Conv { id: id.to_string(), titre: titre.to_string(), msgs }
+}
+
+/// Notion names a page file `Title <32 hex>.md`: drop the trailing id when it looks like one.
+pub fn notion_title(stem: &str) -> String {
+    if let Some((head, tail)) = stem.rsplit_once(' ') {
+        if tail.len() >= 16 && tail.chars().all(|c| c.is_ascii_hexdigit()) && !head.trim().is_empty() {
+            return head.trim().to_string();
+        }
+    }
+    stem.to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -244,6 +286,29 @@ mod tests {
         assert_eq!(c.msgs.len(), 1);
         assert_eq!(c.msgs[0].texte, "Je veux un thème sombre.");
         assert_eq!(c.msgs[0].ts, "2026-01-02");
+    }
+
+    #[test]
+    fn gemini_reads_prompts_in_order() {
+        let v = json!([
+            {"title": "Quelle est la météo à Bordeaux ?", "time": "2025-03-02T08:10:00.000Z"},
+            {"title": "", "time": "2025-03-02T08:11:00.000Z"},
+            {"title": "Rappelle-moi mon vol.", "time": "2025-03-03T19:00:00.000Z"}
+        ]);
+        let cs = gemini(&v).unwrap();
+        assert_eq!(cs.len(), 1);
+        assert_eq!(cs[0].msgs.len(), 2);
+        assert_eq!(cs[0].msgs[0].ts, "2025-03-02");
+        assert_eq!(cs[0].msgs[1].texte, "Rappelle-moi mon vol.");
+    }
+
+    #[test]
+    fn notion_page_is_one_message_and_title_drops_the_id() {
+        let c = notion("# Courses\n- pain\n- café\n", "page1", "Courses");
+        assert_eq!(c.msgs.len(), 1);
+        assert!(c.msgs[0].texte.starts_with("# Courses"));
+        assert_eq!(notion_title("Courses 1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d"), "Courses");
+        assert_eq!(notion_title("Sans identifiant"), "Sans identifiant");
     }
 
     #[test]

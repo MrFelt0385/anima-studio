@@ -172,6 +172,9 @@ pub struct Fact {
     /// Contrat de preuve : un fait « non négociable » est toujours servi dans le wake.
     #[serde(default)]
     pub contractuel: bool,
+    /// Espace d'appartenance : "" (ou "partage") = partagé ; "perso:<acteur>" = privé.
+    #[serde(default)]
+    pub espace: String,
 }
 
 /// Real ISO date `YYYY-MM-DD`.
@@ -200,7 +203,16 @@ impl Facts {
     pub fn from_events(evs: &[Event]) -> Facts {
         let mut out = Facts { facts: Vec::new(), problems: Vec::new() };
         let mut idx: HashMap<String, usize> = HashMap::new();
+        // Rétractations : a `retracte` event (objet = the ref of an event) voids that event.
+        let retractees: std::collections::HashSet<String> = evs
+            .iter()
+            .filter(|e| e.kind == "retracte")
+            .filter_map(|e| e.objet.clone())
+            .collect();
         for ev in evs {
+            if retractees.contains(&ev.ref_) {
+                continue;
+            }
             let p = &ev.payload;
             match ev.kind.as_str() {
                 "fait_cree" => {
@@ -255,6 +267,7 @@ impl Facts {
                         tags: str_list(p.get("tags")),
                         vu: p.get("vu").and_then(Value::as_bool).unwrap_or(true),
                         contractuel: p.get("contractuel").and_then(Value::as_bool).unwrap_or(false),
+                        espace: p.get("espace").and_then(Value::as_str).unwrap_or("").to_string(),
                     };
                     idx.insert(id, out.facts.len());
                     out.facts.push(f);
@@ -276,6 +289,23 @@ impl Facts {
                         None => out.problems.push(format!("{} : remplaçant {} inconnu", ev.ref_, par)),
                     }
                 }
+                "conteste" => {
+                    let id = ev.objet.clone().unwrap_or_default();
+                    let par = p.get("par").and_then(Value::as_str).unwrap_or(&ev.acteur).to_string();
+                    let le = p.get("le").and_then(Value::as_str).unwrap_or("").to_string();
+                    let texte = p.get("texte").and_then(Value::as_str).unwrap_or("").to_string();
+                    match idx.get(&id).copied() {
+                        Some(i) => out.facts[i].contestations.push(Contestation { date: le, par, texte }),
+                        None => out.problems.push(format!("{} : conteste {} inconnu", ev.ref_, id)),
+                    }
+                }
+                "fait_promu" => {
+                    let id = ev.objet.clone().unwrap_or_default();
+                    match idx.get(&id).copied() {
+                        Some(i) => out.facts[i].espace = String::new(),
+                        None => out.problems.push(format!("{} : promu {} inconnu", ev.ref_, id)),
+                    }
+                }
                 "fait_ecarte" => {
                     let id = ev.objet.clone().unwrap_or_default();
                     let le = p.get("le").and_then(Value::as_str).unwrap_or("").to_string();
@@ -294,6 +324,16 @@ impl Facts {
                         out.facts[i].statut = Statut::Dormante;
                     } else {
                         out.problems.push(format!("{} : endort {} inconnu", ev.ref_, id));
+                    }
+                }
+                "fait_reveille" => {
+                    let id = ev.objet.clone().unwrap_or_default();
+                    if let Some(&i) = idx.get(&id) {
+                        if out.facts[i].statut == Statut::Dormante {
+                            out.facts[i].statut = Statut::Vive;
+                        }
+                    } else {
+                        out.problems.push(format!("{} : réveille {} inconnu", ev.ref_, id));
                     }
                 }
                 "preuve_apportee" => {
@@ -327,6 +367,27 @@ impl Facts {
 
     pub fn vivants(&self) -> Vec<&Fact> {
         self.facts.iter().filter(|f| f.statut == Statut::Vive).collect()
+    }
+
+    /// The facts visible to `lecteur`: the shared space ("") plus its own private space
+    /// (`perso:<lecteur>`); a `humain` actor sees everything.
+    pub fn pour(&self, reg: &crate::acteurs::Registre, lecteur: &str) -> Facts {
+        let humain = reg.get(lecteur).map(|a| a.role == "humain").unwrap_or(false);
+        let perso = format!("perso:{lecteur}");
+        Facts {
+            facts: self
+                .facts
+                .iter()
+                .filter(|f| {
+                    humain
+                        || f.espace.is_empty()
+                        || f.espace == "partage"
+                        || f.espace == perso
+                })
+                .cloned()
+                .collect(),
+            problems: self.problems.clone(),
+        }
     }
 
     pub fn par_sujet(&self, sujet: &str, tous: bool) -> Vec<&Fact> {
@@ -454,6 +515,7 @@ pub struct NewFact {
     pub remplace: String,
     pub acteur: String,
     pub pour_le_compte_de: String,
+    pub espace: String,
 }
 
 impl Default for NewFact {
@@ -472,13 +534,37 @@ impl Default for NewFact {
             remplace: String::new(),
             acteur: "A-2".to_string(),
             pour_le_compte_de: String::new(),
+            espace: String::new(),
         }
     }
+}
+
+/// Checks an actor's authority against the registry in the journal's home
+/// (`~/.anima/acteurs.json`; the default registry when the file does not exist).
+pub fn verifier_autorite(j: &Journal, acteur: &str, action: &str) -> Result<(), String> {
+    let home = j.path.parent().unwrap_or_else(|| std::path::Path::new("."));
+    crate::acteurs::charger(home).peut(acteur, action)
 }
 
 /// Creates a fact (or returns the existing one if the same text is already there).
 /// Returns (id, created). With `remplace`, the new one supplants the old one (same topic required).
 pub fn create(j: &Journal, nf: &NewFact) -> Result<(String, bool), String> {
+    match verifier_autorite(j, &nf.acteur, "ecriture") {
+        Ok(()) => {}
+        Err(e) => {
+            // An actor without the authority may still write for the account of one who has it.
+            if nf.pour_le_compte_de.is_empty() {
+                return Err(e);
+            }
+            verifier_autorite(j, &nf.pour_le_compte_de, "ecriture")?;
+        }
+    }
+    if !nf.espace.is_empty() && nf.espace != "partage" {
+        let attendu = format!("perso:{}", nf.acteur);
+        if nf.espace != attendu {
+            return Err(format!("espace invalide : {} (attendu « partage » ou « perso:{} »)", nf.espace, nf.acteur));
+        }
+    }
     let sujet = nf.sujet.trim().to_string();
     let texte = nf.texte.trim().to_string();
     if sujet.is_empty() || texte.is_empty() {
@@ -539,6 +625,7 @@ pub fn create(j: &Journal, nf: &NewFact) -> Result<(String, bool), String> {
         "vu": nf.vu,
         "remplace": nf.remplace,
         "pour_le_compte_de": nf.pour_le_compte_de,
+        "espace": nf.espace,
     });
     j.add("fait_cree", &nf.acteur, Some(&id), Some(&sujet), None, payload)
         .map_err(|e| e.to_string())?;
@@ -558,6 +645,7 @@ pub fn create(j: &Journal, nf: &NewFact) -> Result<(String, bool), String> {
 
 /// Sets a fact aside (removed, not replaced). Never erases it.
 pub fn ecarter(j: &Journal, id: &str, motif: &str, acteur: &str) -> Result<(), String> {
+    verifier_autorite(j, acteur, "ecriture")?;
     let evs = j.read_all().map_err(|e| e.to_string())?;
     let state = Facts::from_events(&evs);
     let f = state.get(id).ok_or_else(|| format!("fait introuvable : {id}"))?;
@@ -572,6 +660,7 @@ pub fn ecarter(j: &Journal, id: &str, motif: &str, acteur: &str) -> Result<(), S
 
 /// Puts a fact to sleep (out of wake, without erasing it).
 pub fn dormir(j: &Journal, id: &str, acteur: &str) -> Result<(), String> {
+    verifier_autorite(j, acteur, "ecriture")?;
     let evs = j.read_all().map_err(|e| e.to_string())?;
     let state = Facts::from_events(&evs);
     let f = state.get(id).ok_or_else(|| format!("fait introuvable : {id}"))?;
@@ -581,8 +670,68 @@ pub fn dormir(j: &Journal, id: &str, acteur: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Réveille un fait dormant : il redevient servi par le contexte par défaut.
+pub fn reveiller(j: &Journal, id: &str, acteur: &str) -> Result<(), String> {
+    verifier_autorite(j, acteur, "ecriture")?;
+    let evs = j.read_all().map_err(|e| e.to_string())?;
+    let state = Facts::from_events(&evs);
+    let f = state.get(id).ok_or_else(|| format!("fait introuvable : {id}"))?;
+    if f.statut != Statut::Dormante {
+        return Err(format!("{id} n'est pas dormant"));
+    }
+    let sujet = f.sujet.clone();
+    j.add("fait_reveille", acteur, Some(id), Some(&sujet), None, json!({"le": today()}))
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// A contestation: another actor disputes a living fact. The fact stays alive, flagged.
+pub fn contester(j: &Journal, id: &str, texte: &str, acteur: &str) -> Result<(), String> {
+    verifier_autorite(j, acteur, "ecriture")?;
+    let evs = j.read_all().map_err(|e| e.to_string())?;
+    let state = Facts::from_events(&evs);
+    let f = state.get(id).ok_or_else(|| format!("fait introuvable : {id}"))?;
+    let sujet = f.sujet.clone();
+    j.add("conteste", acteur, Some(id), Some(&sujet), None, json!({"le": today(), "par": acteur, "texte": texte}))
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// Retracts one journal event (by its ref `R-…`): it is voided on replay — never deleted
+/// — and what it displaced (a supplanted fact, a proof) comes back as it was.
+pub fn retracte(j: &Journal, ref_event: &str, motif: &str, acteur: &str) -> Result<(), String> {
+    verifier_autorite(j, acteur, "retracter")?;
+    let evs = j.read_all().map_err(|e| e.to_string())?;
+    let cible = evs
+        .iter()
+        .find(|e| e.ref_ == ref_event)
+        .ok_or_else(|| format!("événement introuvable : {ref_event}"))?;
+    if evs.iter().any(|e| e.kind == "retracte" && e.objet.as_deref() == Some(ref_event)) {
+        return Err(format!("{ref_event} est déjà rétracté"));
+    }
+    j.add("retracte", acteur, Some(ref_event), cible.sujet.as_deref(), None, json!({"le": today(), "motif": motif}))
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// Promotes a fact from a private space to the shared one (validation authority only).
+pub fn promouvoir(j: &Journal, id: &str, acteur: &str) -> Result<(), String> {
+    verifier_autorite(j, acteur, "promouvoir")?;
+    let evs = j.read_all().map_err(|e| e.to_string())?;
+    let state = Facts::from_events(&evs);
+    let f = state.get(id).ok_or_else(|| format!("fait introuvable : {id}"))?;
+    if f.espace.is_empty() || f.espace == "partage" {
+        return Err(format!("{id} est déjà dans l'espace partagé"));
+    }
+    let sujet = f.sujet.clone();
+    j.add("fait_promu", acteur, Some(id), Some(&sujet), None, json!({"le": today()}))
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 /// Adds a proof (raises the proof level; dated by the event).
 pub fn ajouter_preuve(j: &Journal, id: &str, preuve: Preuve, ref_source: &str, acteur: &str) -> Result<(), String> {
+    verifier_autorite(j, acteur, "ecriture")?;
     let evs = j.read_all().map_err(|e| e.to_string())?;
     let state = Facts::from_events(&evs);
     let f = state.get(id).ok_or_else(|| format!("fait introuvable : {id}"))?;
@@ -879,6 +1028,89 @@ mod tests {
         let f = st.get(&id).unwrap();
         assert_eq!(f.acteur, "A-3");
         assert_eq!(f.pour_le_compte_de, "A-2");
+    }
+
+    #[test]
+    fn contester_flags_a_living_fact() {
+        let j = tmp_journal("conteste");
+        let (id, _) = create(&j, &nf("demo", "Le délai de livraison est de 3 jours.")).unwrap();
+        contester(&j, &id, "le fournisseur annonce 7 jours", "A-2").unwrap();
+        let st = Facts::from_events(&j.read_all().unwrap());
+        let f = st.get(&id).unwrap();
+        assert_eq!(f.statut, Statut::Vive);
+        assert_eq!(f.contestations.len(), 1);
+        assert!(f.contestations[0].texte.contains("7 jours"));
+    }
+
+    #[test]
+    fn retracte_voids_an_event_and_restores_what_it_displaced() {
+        let j = tmp_journal("retracte");
+        let (old, _) = create(&j, &nf("demo", "Le déploiement est fixé au 15 janvier.")).unwrap();
+        let mut n = nf("demo", "Le déploiement est reporté au 22 janvier.");
+        n.remplace = old.clone();
+        let (new, _) = create(&j, &n).unwrap();
+        let evs = j.read_all().unwrap();
+        let supplante = evs
+            .iter()
+            .find(|e| e.kind == "fait_supplante")
+            .expect("événement fait_supplante")
+            .ref_
+            .clone();
+        assert!(retracte(&j, &supplante, "erreur d'écriture", "A-2").is_err(), "l'humain seul rétracte");
+        retracte(&j, &supplante, "erreur d'écriture", "A-1").unwrap();
+        let st = Facts::from_events(&j.read_all().unwrap());
+        assert_eq!(st.get(&old).unwrap().statut, Statut::Vive, "l'ancien revit");
+        assert_eq!(st.get(&new).unwrap().statut, Statut::Vive);
+        assert!(retracte(&j, &supplante, "déjà", "A-1").is_err());
+        assert!(retracte(&j, "R-ZZZZZZZZ", "x", "A-1").is_err());
+    }
+
+    #[test]
+    fn la_promotion_exige_la_validation() {
+        let j = tmp_journal("promu");
+        let mut n = nf("demo", "Note privée à promouvoir.");
+        n.espace = "perso:A-2".into();
+        let (id, _) = create(&j, &n).unwrap();
+        assert!(promouvoir(&j, &id, "A-2").is_err(), "A-2 ne peut pas promouvoir");
+        promouvoir(&j, &id, "A-1").unwrap();
+        let st = Facts::from_events(&j.read_all().unwrap());
+        assert_eq!(st.get(&id).unwrap().espace, "");
+        assert!(promouvoir(&j, &id, "A-1").is_err(), "déjà partagé");
+    }
+
+    #[test]
+    fn les_espaces_ne_fuient_pas() {
+        let j = tmp_journal("espace");
+        let mut n = nf("demo", "Note privée de A-2.");
+        n.espace = "perso:A-2".into();
+        let (perso, _) = create(&j, &n).unwrap();
+        let (partage, _) = create(&j, &nf("demo", "Note partagée.")).unwrap();
+        let st = Facts::from_events(&j.read_all().unwrap());
+        let reg = crate::acteurs::Registre::par_defaut();
+        let vu2 = st.pour(&reg, "A-2");
+        assert!(vu2.facts.iter().any(|f| f.id == perso) && vu2.facts.iter().any(|f| f.id == partage));
+        let vu3 = st.pour(&reg, "A-3");
+        assert!(vu3.facts.iter().all(|f| f.id != perso), "A-3 ne voit pas le privé de A-2");
+        assert!(vu3.facts.iter().any(|f| f.id == partage));
+        let vu1 = st.pour(&reg, "A-1");
+        assert!(vu1.facts.iter().any(|f| f.id == perso), "l'humain voit tout");
+        // un acteur n'écrit pas dans le privé d'un autre
+        let mut m = nf("demo", "Tentative d'écriture chez A-3.");
+        m.espace = "perso:A-3".into();
+        assert!(create(&j, &m).is_err());
+    }
+
+    #[test]
+    fn un_acteur_sans_autorite_ne_cree_pas_de_fait() {
+        let j = tmp_journal("autorite");
+        let mut n = nf("demo", "Un sous-agent sans mandat tente d'écrire.");
+        n.acteur = "A-3".into();
+        let e = create(&j, &n).unwrap_err();
+        assert!(e.contains("autorité"), "{e}");
+        let mut m = nf("demo", "Le sous-agent écrit pour A-2.");
+        m.acteur = "A-3".into();
+        m.pour_le_compte_de = "A-2".into();
+        assert!(create(&j, &m).is_ok(), "pour le compte de A-2 doit passer");
     }
 
     #[test]

@@ -1,0 +1,9 @@
+{
+  "name": "anima-studio",
+  "version": "0.1.0",
+  "description": "Thin TypeScript/JavaScript client for ANIMA Studio — shells out to the anima binary",
+  "license": "MIT",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "engines": { "node": ">=18" }
+}

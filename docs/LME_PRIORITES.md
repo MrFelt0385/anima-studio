@@ -126,3 +126,135 @@ segments, REPERES, 2 recent sessions, [jN]) → two-pass reader → judge.
 By type: user 97.1 % · assistant 98.2 % · ku 96.2 % · temporal 83.5 % · multi 69.2 % · preference 63.3 %.
 Earlier estimate 87.4 % was optimistic (built from a mixed v65 run and a re-pass); the measured
 end-to-end number is 84.0 %.
+
+## v72 — the v58 remedies re-tested on today's core context (26 Dec, 19 h)
+
+The 80 failures of v68 were re-run twice on the *current* core context
+(`anima contexte --large --today <date>`, temporal algebra + smart session truncation):
+once with the standard two-pass reader, once with the v58 remedies (numbered registry +
+TOTAL for multi-session, COMPUTED day gaps for temporal, USER PREFERENCES pass for
+preference, ACTUEL / PÉRIMÉ column for knowledge-update). Scripts: `remedes_v72.py`,
+`remedes_v72_base.py` (logs `remedes_v72_res.jsonl`, `remedes_v72_base_res.jsonl`).
+
+| Type | n | standard prompts | with remedies |
+|---|---|---|---|
+| multi-session | 41 | 12 | 11 |
+| temporal-reasoning | 22 | 9 | 10 |
+| single-session-preference | 11 | 5 | 7 |
+| knowledge-update | 3 | 1 | 0 |
+| user / assistant | 3 | 0 | 0 |
+| **Total** | **80** | **27** | **28** |
+
+Reading: **the remedies now bring +1 net (28 vs 27) — noise**. What recovers 27 of the 80
+failures is the current context itself (temporal window bias, smart truncation, ±3 j,
+half-budget cap), not the remedies: `420 + 27 = 447/500 = 89.4 %` projected (upper bound,
+like every failure-only re-pass). The v58 table computed on the old narrow context (12/93
+with remedies alone) is therefore superseded: do not port the remedies into the reader
+prompts; a preference pass (+2/11) is the only one that leans positive and stays
+unproven.
+
+## v72b — free diagnostic of the 53 failures left (26 Dec, 19 h 45)
+
+After v72, 53 questions still fail (the 80 v68 failures minus the 27 recovered by the
+current context). Their context was rebuilt (`anima contexte --large --today`) and
+searched for the significant words of the gold answer (`diag_echecs_v72.py`, free):
+
+| Type | n | gold word in context | ratio of gold words found |
+|---|---|---|---|
+| multi-session | 29 | 14 (48 %) | 0.43 |
+| temporal-reasoning | 13 | 11 (85 %) | 0.72 |
+| single-session-preference | 6 | 6 (100 %) | 0.80 |
+| user / knowledge-update / assistant | 5 | 2 | — |
+| **Total** | **53** | **33 (62 %)** | |
+
+Reading: **33 of 53 failures still have their evidence in the context** — the reader is
+the bottleneck (temporal, preference); **20 have none** — retrieval is (15 of the 29
+multi-session). Skipped preferences read like counting answers ("5 evening-related
+mentions, so there are 5 in total"): the standard count-oriented `SYS_TABLE` /
+`SYS_ANSWER` prompts are unfit for a recommendation question.
+
+## v73 — a recommendation prompt for preference questions (26 Dec, 20 h)
+
+Preference questions are not counting questions: with the standard count-oriented
+`SYS_TABLE` / `SYS_ANSWER` the reader answered "5 evening-related mentions, so there are 5
+in total" to "suggest activities for the evening". New one-pass prompt `SYS_REC` (no
+table: read the context for the user's tastes, recommend ONE concrete thing and name the
+items from the context), `pref_v73.py` / `pref_v73b.py`.
+
+- v73 (first wording): 2/6 on the six failing preference questions — the model still
+  produced "TABLEAU DE PREUVES" tables for three of them.
+- v73b (adds "ONE short sentence of plain prose — never a table, never a heading, never a
+  list", 120 tokens): **6/6** on those six, then **28/30 = 93 %** on all 30 preference
+  questions (v68: 19/30 = 63.3 %). 9 of the 11 v68 preference failures are recovered and
+  the 19 v68 successes are all kept.
+- Against the v72 standard-prompt re-pass on today's context (24/30), the prompt adds
+  +4. Projected total: 447 + 4 = **451/500 = 90.2 %** (projection, not a full re-run).
+
+Remaining misses: qi135 (hotel in Miami → answered about a Seattle hotel) and qi153 (NAS
+→ advice given but the judge wanted the storage-capacity constraint named).
+
+## v73c — refined preference prompt (26 Dec, 20 h)
+
+v73c adds two rules to v73b: transfer the tastes found to whatever the question names even
+if the context never mentions it ("a hotel in Miami" → the room-with-a-view habit), and
+name the user's own situation from the context (a problem, a habit, a purchase).
+
+- v73b 28/30, **v73c 29/30**, v73d (adds "respect a stated constraint or dislike") 28/30 —
+  the spread is noise; v73c is kept. Only miss left: qi138 (evening → suggested a kayak).
+
+## v74 — temporal prompt + code-computed TEMPORAL block (26 Dec, 20 h)
+
+The 13 temporal failures left were re-run with a dedicated `SYS_TIME` prompt and a TEMPORAL
+block computed by code: the question date and, when the question carries a relative time,
+the window (from `anima temps <question> --le <question date>`).
+
+- v74 (first wording): 2/13; v74b (plain-prose rule, 120 tokens): 2/13.
+- Found en route: three forms the questions use were missing from the translator — "the
+  past weekend", "in the past three months", "during the past month". Added to `temps.rs`
+  (132 tests, test `passes_et_weekend`).
+- v74c on the fixed binary: **3/13** (qi294 recovered by the new "past weekend" window;
+  qi301, qi351).
+
+The rest are wrong-event picks (293 MoMA instead of the Met, 295 baby shower instead of
+the wedding, 299 influencer instead of the contract, 304 a museum lecture instead of the
+church) and wrong comparisons (338 says 2/10 is earlier than 1/15). **The model does not
+apply the window to the evidence table** — the next lever would be to filter the table by
+the window in code.
+
+## v80–v81b — counting: occurrence registry, then a TallyMem-style spec + executor (26 Dec, 21 h)
+
+- v80: for a counting question (« how many »), the engine extracts the words to count (what
+  follows « how many » up to the first verb, 5-letter roots) and adds a numbered
+  **REGISTRE DES OCCURRENCES** (user turns whose sentence carries a key, date + quote,
+  cap 40). On the 17 remaining counting failures: **4/17** (71, 72, 108, 205) against
+  0/17 without.
+- v81: TallyMem's split (arXiv 2610.19474) — the reader writes a JSON event specification
+  (include / exclude substrings), a deterministic executor filters the registry, the
+  reader answers with the computed count: **1/17**. v81b (spec must be literal text from
+  the lines, one retry when nothing matches): **2/17** (98, 108).
+- Diagnosis: on 71 the reader's own evidence table has 5 lines and it counts 5 correctly —
+  the count is not the error, the **selection** is (a class project, a team-lead role, a
+  project timeline all counted as « a project I led »). The same split fails the other
+  way: 86 finds 7 weddings where the gold is 3, 109 finds 1 instrument where the gold
+  wants 3. Executing the spec exposes it, but does not fix it: the event predicate is the
+  bottleneck (as TallyMem reports for its residual errors).
+- Next: a ledger of *typed* events (what our local ingestion produces), not phrases.
+
+## 27 Dec — the levers campaign (full detail in docs/RESEARCH.md)
+
+- **v82 (full 500): 425/500 = 0.850** (standard prompts; +5 vs 0.840, inside the noise).
+  Third-party judges: Claude 0.770, Gemini 0.812.
+- **Oracle, current protocol: 457/500 = 0.914** — the ceiling; gap = 32 questions
+  (47 oracle-only minus 15 engine-only), 22 of the 47 are counting.
+- **T3 preference: SYS_REC → 29/30** (vs 22/30). **T4 counting: SYS_COMPTE → 9/38**
+  on the failures, but flat on the full 212 (174 → 174).
+- **T5 vote best-of-3: rejected** (gains on failures +13/75, losses on successes −6/100 →
+  projected 0.825). **T6 planner–reader loop: no effect** (tools on 8/75). **T8 entity
+  expansion: +4/133, p = 0.29** (not demonstrated).
+- **Routing: preference router exact (30/30, 0 FP); counting router has no gain.**
+  v91 (routed): **429/500 = 0.858** — Claude 0.780, Gemini 0.818.
+- **T7 strong reader (Claude Sonnet 5.6) on the same context: 42/75 failures recovered,
+  59/60 successes kept → projected 0.920.** The reader is the bottleneck; escalation
+  (strong reader on low-confidence questions) needs a confidence signal, not built.
+- Next: escalation's confidence signal; counting (212 q, 0.821); multi-session (0.699);
+  the preference rubric for third-party judges (#44).

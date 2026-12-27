@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::fs::{self, OpenOptions};
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 
 use crate::refs;
@@ -16,9 +16,10 @@ use crate::RefKind;
 
 /// Known event kinds (notebook §6).
 pub const KINDS: &[&str] = &[
-    "sujet_cree", "sujet_maj", "fait_cree", "fait_supplante", "fait_ecarte", "fait_dormant",
+    "sujet_cree", "sujet_maj", "fait_cree", "fait_supplante", "fait_ecarte", "fait_dormant", "fait_reveille",
     "decision", "correction", "echec", "observation_session", "validation", "alias", "archivage",
     "preuve_apportee", "efface", "fait_contrat", "occurrence_cree", "session_cree",
+    "lien_cree", "entite_alias", "retracte", "conteste", "fait_promu",
 ];
 
 pub fn is_known_kind(k: &str) -> bool {
@@ -91,6 +92,9 @@ impl Journal {
             return Ok(out);
         }
         let f = fs::File::open(&self.path)?;
+        // Un écrivain tient un verrou exclusif pendant son ajout : le verrou partagé pris
+        // ici attend la fin de l'écriture, au lieu de lire une ligne tronquée.
+        f.lock_shared()?;
         for line in BufReader::new(f).lines() {
             let line = line?;
             if line.trim().is_empty() {
@@ -104,6 +108,10 @@ impl Journal {
     }
 
     /// Appends an event to the end of the journal and returns the written event.
+    ///
+    /// The read-head → compute-seq → write sequence holds an exclusive advisory lock on
+    /// the file, so two writers cannot compute the same `seq` and fork the chain
+    /// (#28 — the write-contention failure mode named by the survey).
     pub fn add(
         &self,
         kind: &str,
@@ -116,7 +124,23 @@ impl Journal {
         if let Some(p) = self.path.parent() {
             fs::create_dir_all(p)?;
         }
-        let evs = self.read_all()?;
+        let mut f = OpenOptions::new()
+            .create(true)
+            .read(true)
+            .append(true)
+            .open(&self.path)?;
+        f.lock()?;
+        let mut txt = String::new();
+        f.read_to_string(&mut txt)?;
+        let mut evs: Vec<Event> = Vec::new();
+        for line in txt.lines() {
+            if line.trim().is_empty() {
+                continue;
+            }
+            let ev: Event = serde_json::from_str(line)
+                .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+            evs.push(ev);
+        }
         let (seq, prev) = match evs.last() {
             Some(e) => (e.seq + 1, e.hash.clone()),
             None => (1, String::new()),
@@ -140,7 +164,6 @@ impl Journal {
             hash: String::new(),
         };
         ev.hash = compute_hash(&ev);
-        let mut f = OpenOptions::new().create(true).append(true).open(&self.path)?;
         writeln!(f, "{}", serde_json::to_string(&ev).unwrap_or_default())?;
         Ok(ev)
     }
@@ -278,5 +301,65 @@ mod tests {
         let f2 = fiche(&evs, "F-CCCC3333").unwrap();
         assert!(f2.contains(&e1.ref_));
         assert!(fiche(&evs, "F-ZZZZ9999").is_none());
+    }
+}
+
+#[cfg(test)]
+mod test_concurrence {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn deux_ecrivains_concurrents_ne_forkent_pas_la_chaine() {
+        let d = std::env::temp_dir().join(format!(
+            "anima-conc-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&d).unwrap();
+        let j = Journal::in_home(&d);
+        let mut hs = Vec::new();
+        for t in 0..4 {
+            let jj = j.clone();
+            hs.push(std::thread::spawn(move || {
+                for i in 0..25 {
+                    jj.add("fait_cree", "A-2", None, Some("demo"), None, json!({"t": t, "i": i}))
+                        .unwrap();
+                }
+            }));
+        }
+        for h in hs {
+            h.join().unwrap();
+        }
+        let evs = j.read_all().unwrap();
+        assert_eq!(evs.len(), 100);
+        assert!(j.verify().is_ok(), "chaîne valide : {:?}", j.verify());
+        let seqs: Vec<u64> = evs.iter().map(|e| e.seq).collect();
+        assert_eq!(seqs, (1..=100).collect::<Vec<u64>>());
+    }
+
+    #[test]
+    fn la_lecture_attend_un_ecrivain() {
+        let d = std::env::temp_dir().join(format!(
+            "anima-readlock-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&d).unwrap();
+        let j = Journal::in_home(&d);
+        j.add("fait_cree", "A-2", None, Some("demo"), None, json!({"i": 0})).unwrap();
+        let f = OpenOptions::new().read(true).write(true).open(&j.path).unwrap();
+        f.lock().unwrap();
+        let j2 = j.clone();
+        let h = std::thread::spawn(move || j2.read_all().map(|v| v.len()));
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        assert!(!h.is_finished(), "la lecture doit attendre le verrou exclusif");
+        drop(f);
+        let n = h.join().unwrap().unwrap();
+        assert_eq!(n, 1);
     }
 }
