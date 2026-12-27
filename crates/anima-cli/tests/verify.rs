@@ -65,3 +65,48 @@ fn export_journal_then_verify_offline_and_detect_tampering() {
     assert!(!out.status.success());
     assert!(String::from_utf8_lossy(&out.stderr).contains("ÉCHEC"));
 }
+
+#[test]
+fn import_journal_restores_an_export_in_an_empty_home() {
+    let h = home("src2");
+    let out = Command::new(bin())
+        .args(["fait", "new", "demo", "Le ciel est bleu", "--preuve", "etabli", "--source", "s:test"])
+        .env("ANIMA_HOME", &h)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let f = h.join("export.json");
+    let out = Command::new(bin())
+        .args(["export", "--format", "journal", "--out", f.to_str().unwrap()])
+        .env("ANIMA_HOME", &h)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+
+    let h2 = home("dst2");
+    let out = Command::new(bin())
+        .args(["import", "journal", f.to_str().unwrap()])
+        .env("ANIMA_HOME", &h2)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let s = String::from_utf8_lossy(&out.stdout);
+    assert!(s.contains("chaîne vérifiée"), "{s}");
+
+    let out = Command::new(bin())
+        .args(["fait", "list"])
+        .env("ANIMA_HOME", &h2)
+        .output()
+        .unwrap();
+    let s = String::from_utf8_lossy(&out.stdout);
+    assert!(s.contains("ciel"), "le fait importé se lit : {s}");
+
+    // A non-empty journal is refused.
+    let out = Command::new(bin())
+        .args(["import", "journal", f.to_str().unwrap()])
+        .env("ANIMA_HOME", &h2)
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("n'est pas vide"));
+}

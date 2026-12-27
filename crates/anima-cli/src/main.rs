@@ -53,6 +53,7 @@ fn usage() {
     println!("  anima contexte \"<question>\" [--k N] — contexte daté + TOTAL + protocole deux passes");
     println!("  anima fait contrat <REF> [--off] — contrat de preuve : ce fait est toujours servi dans le wake");
     println!("  anima import <faits.json> [--source s:…] — réimporte des faits (format de `anima export --format json`)");
+    println!("  anima import journal <fichier.json> — relit un export `anima-journal` (v1) dans un ANIMA_HOME vide ; chaîne vérifiée avant écriture");
     println!("  anima import chatgpt|claude <conversations.json> [--sujet S] · claude-code <fichier|dossier> — importe un historique");
     println!("  anima --version");
 }
@@ -1243,6 +1244,92 @@ fn export_cmd(args: &[String]) {
     }
 }
 
+/// `anima import journal <fichier.json>` — relit un export `anima-journal` (v1) dans un
+/// ANIMA_HOME vide : vérifie la chaîne (seq, prev, hash, refs uniques) avant d'écrire.
+fn import_journal_cmd(args: &[String]) {
+    let chemin = match args.iter().find(|a| !a.starts_with("--")) {
+        Some(p) => p.clone(),
+        None => {
+            eprintln!("anima import journal : fichier d'export attendu (anima export --format journal --out <fichier>)");
+            std::process::exit(2);
+        }
+    };
+    let txt = match std::fs::read_to_string(&chemin) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("anima import journal : {e}");
+            std::process::exit(1);
+        }
+    };
+    let v: serde_json::Value = match serde_json::from_str(&txt) {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("anima import journal : JSON invalide — {e}");
+            std::process::exit(1);
+        }
+    };
+    if let Some(f) = v.get("format").and_then(|x| x.as_str()) {
+        if f != "anima-journal" {
+            eprintln!("anima import journal : format « {f} » inconnu (attendu anima-journal)");
+            std::process::exit(1);
+        }
+    }
+    let version = v.get("version").and_then(|x| x.as_u64()).unwrap_or(1);
+    if version != 1 {
+        eprintln!("anima import journal : version {version} non prise en charge (cette version lit la 1)");
+        std::process::exit(1);
+    }
+    let evs: Vec<anima_core::journal::Event> = match v.get("events") {
+        Some(e) => serde_json::from_value(e.clone()).unwrap_or_default(),
+        None => match serde_json::from_value(v.clone()) {
+            Ok(e) => e,
+            Err(_) => txt
+                .lines()
+                .filter(|l| !l.trim().is_empty())
+                .filter_map(|l| serde_json::from_str(l).ok())
+                .collect(),
+        },
+    };
+    if evs.is_empty() {
+        eprintln!("anima import journal : aucun événement lisible dans {chemin}");
+        std::process::exit(1);
+    }
+    if let Err(e) = anima_core::journal::verifier_evenements(&evs) {
+        eprintln!("anima import journal : chaîne invalide — {e}");
+        std::process::exit(1);
+    }
+    let h = home::anima_home();
+    let j = Journal::in_home(&h);
+    let existants = j.read_all().unwrap_or_default();
+    if !existants.is_empty() {
+        eprintln!(
+            "anima import journal : le journal de {} n'est pas vide ({} événement(s)) — importer dans un ANIMA_HOME vide",
+            h.display(),
+            existants.len()
+        );
+        std::process::exit(1);
+    }
+    if let Some(p) = j.path.parent() {
+        let _ = std::fs::create_dir_all(p);
+    }
+    let mut contenu = String::new();
+    for e in &evs {
+        contenu.push_str(&serde_json::to_string(e).unwrap_or_default());
+        contenu.push('\n');
+    }
+    if let Err(e) = std::fs::write(&j.path, contenu) {
+        eprintln!("anima import journal : {e}");
+        std::process::exit(1);
+    }
+    match j.verify() {
+        Ok(n) => println!("journal importé — {n} événement(s), chaîne vérifiée (version {version})"),
+        Err(e) => {
+            eprintln!("anima import journal : vérification après écriture ÉCHEC — {e}");
+            std::process::exit(1);
+        }
+    }
+}
+
 fn projeter_cmd(args: &[String]) {
     let dest = match args.first() {
         Some(d) => d.clone(),
@@ -1873,6 +1960,9 @@ fn import_cmd(args: &[String]) {
     if let Some(first) = args.first() {
         if first == "chatgpt" || first == "claude" || first == "claude-code" {
             return import_conv_cmd(first, &args[1..]);
+        }
+        if first == "journal" {
+            return import_journal_cmd(&args[1..]);
         }
     }
     let path = match args.iter().find(|a| !a.starts_with("--")) {

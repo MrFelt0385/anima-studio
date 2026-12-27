@@ -19,6 +19,7 @@ pub const KINDS: &[&str] = &[
     "sujet_cree", "sujet_maj", "fait_cree", "fait_supplante", "fait_ecarte", "fait_dormant",
     "decision", "correction", "echec", "observation_session", "validation", "alias", "archivage",
     "preuve_apportee", "efface", "fait_contrat", "occurrence_cree", "session_cree",
+    "lien_cree", "entite_alias", "retracte", "conteste", "fait_promu",
 ];
 
 pub fn is_known_kind(k: &str) -> bool {
