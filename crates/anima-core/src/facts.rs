@@ -476,9 +476,26 @@ impl Default for NewFact {
     }
 }
 
+/// Checks an actor's authority against the registry in the journal's home
+/// (`~/.anima/acteurs.json`; the default registry when the file does not exist).
+pub fn verifier_autorite(j: &Journal, acteur: &str, action: &str) -> Result<(), String> {
+    let home = j.path.parent().unwrap_or_else(|| std::path::Path::new("."));
+    crate::acteurs::charger(home).peut(acteur, action)
+}
+
 /// Creates a fact (or returns the existing one if the same text is already there).
 /// Returns (id, created). With `remplace`, the new one supplants the old one (same topic required).
 pub fn create(j: &Journal, nf: &NewFact) -> Result<(String, bool), String> {
+    match verifier_autorite(j, &nf.acteur, "ecriture") {
+        Ok(()) => {}
+        Err(e) => {
+            // An actor without the authority may still write for the account of one who has it.
+            if nf.pour_le_compte_de.is_empty() {
+                return Err(e);
+            }
+            verifier_autorite(j, &nf.pour_le_compte_de, "ecriture")?;
+        }
+    }
     let sujet = nf.sujet.trim().to_string();
     let texte = nf.texte.trim().to_string();
     if sujet.is_empty() || texte.is_empty() {
@@ -558,6 +575,7 @@ pub fn create(j: &Journal, nf: &NewFact) -> Result<(String, bool), String> {
 
 /// Sets a fact aside (removed, not replaced). Never erases it.
 pub fn ecarter(j: &Journal, id: &str, motif: &str, acteur: &str) -> Result<(), String> {
+    verifier_autorite(j, acteur, "ecriture")?;
     let evs = j.read_all().map_err(|e| e.to_string())?;
     let state = Facts::from_events(&evs);
     let f = state.get(id).ok_or_else(|| format!("fait introuvable : {id}"))?;
@@ -572,6 +590,7 @@ pub fn ecarter(j: &Journal, id: &str, motif: &str, acteur: &str) -> Result<(), S
 
 /// Puts a fact to sleep (out of wake, without erasing it).
 pub fn dormir(j: &Journal, id: &str, acteur: &str) -> Result<(), String> {
+    verifier_autorite(j, acteur, "ecriture")?;
     let evs = j.read_all().map_err(|e| e.to_string())?;
     let state = Facts::from_events(&evs);
     let f = state.get(id).ok_or_else(|| format!("fait introuvable : {id}"))?;
@@ -583,6 +602,7 @@ pub fn dormir(j: &Journal, id: &str, acteur: &str) -> Result<(), String> {
 
 /// Adds a proof (raises the proof level; dated by the event).
 pub fn ajouter_preuve(j: &Journal, id: &str, preuve: Preuve, ref_source: &str, acteur: &str) -> Result<(), String> {
+    verifier_autorite(j, acteur, "ecriture")?;
     let evs = j.read_all().map_err(|e| e.to_string())?;
     let state = Facts::from_events(&evs);
     let f = state.get(id).ok_or_else(|| format!("fait introuvable : {id}"))?;
@@ -879,6 +899,19 @@ mod tests {
         let f = st.get(&id).unwrap();
         assert_eq!(f.acteur, "A-3");
         assert_eq!(f.pour_le_compte_de, "A-2");
+    }
+
+    #[test]
+    fn un_acteur_sans_autorite_ne_cree_pas_de_fait() {
+        let j = tmp_journal("autorite");
+        let mut n = nf("demo", "Un sous-agent sans mandat tente d'écrire.");
+        n.acteur = "A-3".into();
+        let e = create(&j, &n).unwrap_err();
+        assert!(e.contains("autorité"), "{e}");
+        let mut m = nf("demo", "Le sous-agent écrit pour A-2.");
+        m.acteur = "A-3".into();
+        m.pour_le_compte_de = "A-2".into();
+        assert!(create(&j, &m).is_ok(), "pour le compte de A-2 doit passer");
     }
 
     #[test]

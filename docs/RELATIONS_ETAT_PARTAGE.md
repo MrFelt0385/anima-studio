@@ -165,6 +165,18 @@ permissions*). No namespace, no policy, no promotion.
 **Not taken.** Neo4j, CRDTs (one central journal — no replication), the jury/vote
 mechanisms of the 100-agent study.
 
+**Done 27 Dec — the rights core.** `acteurs::peut(acteur, action)` reads the registry and
+maps each action to the authority it needs (`ecriture`, `validation`, `cibles`; the
+`humain` role passes always, unknown or inactive actors never). It is enforced in the
+four core write paths — `facts::create`, `ecarter`, `dormir`, `ajouter_preuve`: an actor
+without `ecriture` is refused, unless it writes `pour_le_compte_de` someone who has it
+(`A-3`, the sub-agent, passes only when it acts for `A-2`). Tests: `les_droits_par_defaut`,
+`un_acteur_sans_autorite_ne_cree_pas_de_fait`.
+
+**Next.** The `espace` field (default `partage`, `perso:<acteur>`) and the read side —
+an actor reads its private space plus the shared one; then the promotion event, the
+`retracte` event, and the scope rule on the search and the wake packet.
+
 ---
 
 ## Sources
