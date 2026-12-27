@@ -5,7 +5,7 @@
 //! en jours ([jN] + jour absolu), puis annonce le protocole deux passes.
 
 use crate::chaleur::age_days;
-use crate::facts::Facts;
+use crate::facts::{Facts, Statut};
 use crate::journal::Event;
 use crate::registre::Registre;
 use crate::temps::{comprendre, date_iso, Quand};
@@ -77,8 +77,15 @@ pub fn lignes_preferences(evs: &[Event]) -> Vec<Ligne> {
 
 /// Toutes les lignes datées du magasin : faits vivants + occurrences + préférences.
 pub fn lignes(evs: &[Event]) -> Vec<Ligne> {
+    lignes_avec(evs, false)
+}
+
+/// Les lignes, avec ou sans les faits `Dormante` (le contexte normal ne sert que les
+/// vivants ; `--avec-dormants` ouvre la porte — un fait mis au repos reste atteignable,
+/// le survey déconseille l'oubli agressif : une exception doit survivre).
+pub fn lignes_avec(evs: &[Event], dormants: bool) -> Vec<Ligne> {
     let f = Facts::from_events(evs);
-    let mut out = lignes_de(&f, evs);
+    let mut out = lignes_de_avec(&f, evs, dormants);
     out.extend(lignes_preferences(evs));
     out.sort_by(|a, b| a.date.cmp(&b.date).then(a.repere.cmp(&b.repere)));
     out
@@ -87,17 +94,32 @@ pub fn lignes(evs: &[Event]) -> Vec<Ligne> {
 /// The same lines, restricted to the facts `lecteur` may see (shared + its private
 /// space; a `humain` actor sees everything).
 pub fn lignes_pour(evs: &[Event], reg: &crate::acteurs::Registre, lecteur: &str) -> Vec<Ligne> {
+    lignes_pour_avec(evs, reg, lecteur, false)
+}
+
+/// Idem, avec ou sans les faits dormants.
+pub fn lignes_pour_avec(
+    evs: &[Event],
+    reg: &crate::acteurs::Registre,
+    lecteur: &str,
+    dormants: bool,
+) -> Vec<Ligne> {
     let f = Facts::from_events(evs).pour(reg, lecteur);
-    let mut out = lignes_de(&f, evs);
+    let mut out = lignes_de_avec(&f, evs, dormants);
     out.extend(lignes_preferences(evs));
     out.sort_by(|a, b| a.date.cmp(&b.date).then(a.repere.cmp(&b.repere)));
     out
 }
 
 fn lignes_de(f: &Facts, evs: &[Event]) -> Vec<Ligne> {
+    lignes_de_avec(f, evs, false)
+}
+
+fn lignes_de_avec(f: &Facts, evs: &[Event], dormants: bool) -> Vec<Ligne> {
     let mut out: Vec<Ligne> = f
-        .vivants()
-        .into_iter()
+        .facts
+        .iter()
+        .filter(|x| x.statut == Statut::Vive || (dormants && x.statut == Statut::Dormante))
         .map(|x| Ligne {
             date: if x.valide_du.is_empty() { "0000-00-00".into() } else { x.valide_du.clone() },
             sujet: x.sujet.clone(),
@@ -390,6 +412,21 @@ pub fn contexte_pour_avec(
 ) -> String {
     let toutes = lignes_pour(evs, reg, lecteur);
     let liens = if expansion { crate::liens::from_events(evs) } else { Vec::new() };
+    contexte_de(&toutes, question, today, k, &liens)
+}
+
+/// Le contexte, faits dormants inclus ou non (`anima contexte --avec-dormants`).
+pub fn contexte_pour_dormants(
+    evs: &[Event],
+    question: &str,
+    today: &str,
+    k: usize,
+    reg: &crate::acteurs::Registre,
+    lecteur: &str,
+    dormants: bool,
+) -> String {
+    let toutes = lignes_pour_avec(evs, reg, lecteur, dormants);
+    let liens = crate::liens::from_events(evs);
     contexte_de(&toutes, question, today, k, &liens)
 }
 
@@ -1080,6 +1117,20 @@ mod tests {
         let t = lignes(&evs);
         let p = bm25(&t, "when did I water the plants?", 3);
         assert!(p.iter().any(|&i| t[i].repere == "F-RAD1"), "BM25 retrouve le fait par le radical");
+    }
+
+    #[test]
+    fn un_fait_dormant_reste_atteignable_avec_le_drapeau() {
+        let d = tmp("dormants");
+        let j = Journal::in_home(&d);
+        j.add("fait_cree", "A-2", Some("F-DORM1"), Some("jardin"), None, json!({"texte":"Le rosier de la cour a gelé en janvier.","valide_du":"2026-03-01"})).unwrap();
+        crate::facts::dormir(&j, "F-DORM1", "A-2").unwrap();
+        let evs = j.read_all().unwrap();
+        let c = contexte(&evs, "rosier gelé", "2026-03-30", 5);
+        assert!(!c.contains("F-DORM1"), "absent par défaut : {c}");
+        let reg = crate::acteurs::charger(&d);
+        let c2 = contexte_pour_dormants(&evs, "rosier gelé", "2026-03-30", 5, &reg, "A-1", true);
+        assert!(c2.contains("F-DORM1"), "atteignable avec le drapeau : {c2}");
     }
 
     #[test]
