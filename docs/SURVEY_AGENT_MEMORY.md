@@ -127,7 +127,7 @@ trajectories, solutions; strategy-based: insights, workflows, patterns; skill-ba
 snippets, functions/scripts, APIs, MCPs; hybrid) and working memory (single-turn
 condensation, multi-turn state consolidation / hierarchical folding).
 → ANIMA is factual + working. The « how to do it » (a worked case, a procedure, a skill)
-has no home in the journal today. Not a defect to fix now, but the natural next function
+has no home in the journal today. Deep reading on that function: `docs/EXPERIENTIAL_MEMORY.md`. Not a defect to fix now, but the natural next function
 after the dream — and it explains why the dream has little to consolidate: it only knows
 facts.
 
