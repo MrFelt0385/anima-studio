@@ -173,9 +173,18 @@ without `ecriture` is refused, unless it writes `pour_le_compte_de` someone who 
 (`A-3`, the sub-agent, passes only when it acts for `A-2`). Tests: `les_droits_par_defaut`,
 `un_acteur_sans_autorite_ne_cree_pas_de_fait`.
 
-**Next.** The `espace` field (default `partage`, `perso:<acteur>`) and the read side —
-an actor reads its private space plus the shared one; then the promotion event, the
-`retracte` event, and the scope rule on the search and the wake packet.
+**Done 27 Dec — the `espace` field and the first read rule.** Facts and new facts carry an
+`espace` (`""`/`partage` = shared, `perso:<acteur>` = private); `create` refuses a private
+space that is not the writer's own; `Facts::pour(reg, lecteur)` returns the shared space
+plus `perso:<lecteur>` (a `humain` actor sees everything), and the wake packet is built
+from that view — `ANIMA_ACTEUR` picks the reader (default `A-2`), and `fait new` defaults
+its actor to the same variable. Tested end to end: a note written `--espace perso:A-2`
+appears for A-2, not for A-3; A-3 without a mandate is refused (`autorité`), with
+`--pour A-2` it passes.
+
+**Next.** The same view on the search index and the dated context, then the promotion
+event (`perso → partage`, `validation` authority), the `retracte` event, and the
+`conteste` state.
 
 ---
 

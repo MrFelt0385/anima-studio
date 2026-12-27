@@ -192,7 +192,7 @@ fn fait_cmd(args: &[String]) {
         Some("new") => {
             let pos = positionals(
                 &args[1..],
-                &["--preuve", "--type", "--valide", "--source", "--origines", "--reserves", "--tags", "--remplace", "--acteur", "--pour"],
+                &["--preuve", "--type", "--valide", "--source", "--origines", "--reserves", "--tags", "--remplace", "--acteur", "--pour", "--espace"],
             );
             if pos.len() < 2 {
                 eprintln!("anima fait new : <sujet> <texte> attendus");
@@ -216,8 +216,9 @@ fn fait_cmd(args: &[String]) {
                 .unwrap_or_default();
             nf.vu = !has_flag(args, "--deduit");
             nf.remplace = flag(args, "--remplace").unwrap_or_default();
-            nf.acteur = flag(args, "--acteur").unwrap_or_else(|| "A-2".to_string());
+            nf.acteur = flag(args, "--acteur").unwrap_or_else(lecteur);
             nf.pour_le_compte_de = flag(args, "--pour").unwrap_or_default();
+            nf.espace = flag(args, "--espace").unwrap_or_default();
             match anima_core::arbitre::soumettre(&j, &nf) {
                 Ok(anima_core::arbitre::Issue::Cree(id)) => println!(
                     "fait {id} créé{}",
@@ -588,7 +589,7 @@ fn wake_cmd(args: &[String]) {
     let sujets = vault
         .map(|v| anima_core::sujets::charger_sujets(&std::path::Path::new(&v).join("2-Chantiers")))
         .unwrap_or_default();
-    let w = anima_core::wake::build_sujets(&st, &sujets, &today, budget, identite.as_deref());
+    let w = anima_core::wake::build_sujets(&pour_lecteur(&h, &st), &sujets, &today, budget, identite.as_deref());
     println!("{}", w.text);
     eprintln!("— {} tokens (budget {}), {} fait(s) référencé(s)", w.tokens, budget, w.refs.len());
 }
@@ -607,7 +608,7 @@ fn snapshot_cmd(args: &[String]) {
         .map(|v| anima_core::sujets::charger_sujets(&std::path::Path::new(v).join("2-Chantiers")))
         .unwrap_or_default();
     let identite = std::fs::read_to_string(h.join("identity.md")).ok();
-    let w = anima_core::wake::build_sujets(&st, &sujets, &today, 700, identite.as_deref());
+    let w = anima_core::wake::build_sujets(&pour_lecteur(&h, &st), &sujets, &today, 700, identite.as_deref());
     let reg = anima_core::acteurs::charger(&h);
     let verif = j.verify();
     let out = json!({
@@ -1102,7 +1103,7 @@ fn brief_cmd(args: &[String]) {
     let sujets = vault
         .map(|v| anima_core::sujets::charger_sujets(&std::path::Path::new(&v).join("2-Chantiers")))
         .unwrap_or_default();
-    let w = anima_core::wake::build_sujets(&st, &sujets, &today, budget, identite.as_deref());
+    let w = anima_core::wake::build_sujets(&pour_lecteur(&h, &st), &sujets, &today, budget, identite.as_deref());
     println!("{}", w.text);
     eprintln!("— {} tokens (budget {budget}), {} fait(s) référencé(s)", w.tokens, w.refs.len());
 }
@@ -1330,7 +1331,17 @@ fn wake_texte(h: &std::path::Path, vault: Option<&str>, budget: Option<usize>, t
         .unwrap_or_default();
     let identite = std::fs::read_to_string(h.join("identity.md")).ok();
     let b = budget.unwrap_or_else(|| anima_core::wake::budget_de(anima_core::wake::Palier::S));
-    anima_core::wake::build_sujets(&st, &sujets, &today, b, identite.as_deref()).text
+    anima_core::wake::build_sujets(&pour_lecteur(&h, &st), &sujets, &today, b, identite.as_deref()).text
+}
+
+/// The reader of a read command: `ANIMA_ACTEUR`, A-2 (the agent) by default.
+fn lecteur() -> String {
+    std::env::var("ANIMA_ACTEUR").unwrap_or_else(|_| "A-2".to_string())
+}
+
+/// Restricts the fact state to what the reader may see: its private space + the shared one.
+fn pour_lecteur(h: &std::path::Path, st: &anima_core::facts::Facts) -> anima_core::facts::Facts {
+    st.pour(&anima_core::acteurs::charger(h), &lecteur())
 }
 
 /// « Pourquoi ANIMA croit ça ? » — the proof record of a fact (or any ref, or a question).

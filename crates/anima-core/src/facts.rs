@@ -172,6 +172,9 @@ pub struct Fact {
     /// Contrat de preuve : un fait « non négociable » est toujours servi dans le wake.
     #[serde(default)]
     pub contractuel: bool,
+    /// Espace d'appartenance : "" (ou "partage") = partagé ; "perso:<acteur>" = privé.
+    #[serde(default)]
+    pub espace: String,
 }
 
 /// Real ISO date `YYYY-MM-DD`.
@@ -255,6 +258,7 @@ impl Facts {
                         tags: str_list(p.get("tags")),
                         vu: p.get("vu").and_then(Value::as_bool).unwrap_or(true),
                         contractuel: p.get("contractuel").and_then(Value::as_bool).unwrap_or(false),
+                        espace: p.get("espace").and_then(Value::as_str).unwrap_or("").to_string(),
                     };
                     idx.insert(id, out.facts.len());
                     out.facts.push(f);
@@ -327,6 +331,27 @@ impl Facts {
 
     pub fn vivants(&self) -> Vec<&Fact> {
         self.facts.iter().filter(|f| f.statut == Statut::Vive).collect()
+    }
+
+    /// The facts visible to `lecteur`: the shared space ("") plus its own private space
+    /// (`perso:<lecteur>`); a `humain` actor sees everything.
+    pub fn pour(&self, reg: &crate::acteurs::Registre, lecteur: &str) -> Facts {
+        let humain = reg.get(lecteur).map(|a| a.role == "humain").unwrap_or(false);
+        let perso = format!("perso:{lecteur}");
+        Facts {
+            facts: self
+                .facts
+                .iter()
+                .filter(|f| {
+                    humain
+                        || f.espace.is_empty()
+                        || f.espace == "partage"
+                        || f.espace == perso
+                })
+                .cloned()
+                .collect(),
+            problems: self.problems.clone(),
+        }
     }
 
     pub fn par_sujet(&self, sujet: &str, tous: bool) -> Vec<&Fact> {
@@ -454,6 +479,7 @@ pub struct NewFact {
     pub remplace: String,
     pub acteur: String,
     pub pour_le_compte_de: String,
+    pub espace: String,
 }
 
 impl Default for NewFact {
@@ -472,6 +498,7 @@ impl Default for NewFact {
             remplace: String::new(),
             acteur: "A-2".to_string(),
             pour_le_compte_de: String::new(),
+            espace: String::new(),
         }
     }
 }
@@ -494,6 +521,12 @@ pub fn create(j: &Journal, nf: &NewFact) -> Result<(String, bool), String> {
                 return Err(e);
             }
             verifier_autorite(j, &nf.pour_le_compte_de, "ecriture")?;
+        }
+    }
+    if !nf.espace.is_empty() && nf.espace != "partage" {
+        let attendu = format!("perso:{}", nf.acteur);
+        if nf.espace != attendu {
+            return Err(format!("espace invalide : {} (attendu « partage » ou « perso:{} »)", nf.espace, nf.acteur));
         }
     }
     let sujet = nf.sujet.trim().to_string();
@@ -556,6 +589,7 @@ pub fn create(j: &Journal, nf: &NewFact) -> Result<(String, bool), String> {
         "vu": nf.vu,
         "remplace": nf.remplace,
         "pour_le_compte_de": nf.pour_le_compte_de,
+        "espace": nf.espace,
     });
     j.add("fait_cree", &nf.acteur, Some(&id), Some(&sujet), None, payload)
         .map_err(|e| e.to_string())?;
@@ -899,6 +933,28 @@ mod tests {
         let f = st.get(&id).unwrap();
         assert_eq!(f.acteur, "A-3");
         assert_eq!(f.pour_le_compte_de, "A-2");
+    }
+
+    #[test]
+    fn les_espaces_ne_fuient_pas() {
+        let j = tmp_journal("espace");
+        let mut n = nf("demo", "Note privée de A-2.");
+        n.espace = "perso:A-2".into();
+        let (perso, _) = create(&j, &n).unwrap();
+        let (partage, _) = create(&j, &nf("demo", "Note partagée.")).unwrap();
+        let st = Facts::from_events(&j.read_all().unwrap());
+        let reg = crate::acteurs::Registre::par_defaut();
+        let vu2 = st.pour(&reg, "A-2");
+        assert!(vu2.facts.iter().any(|f| f.id == perso) && vu2.facts.iter().any(|f| f.id == partage));
+        let vu3 = st.pour(&reg, "A-3");
+        assert!(vu3.facts.iter().all(|f| f.id != perso), "A-3 ne voit pas le privé de A-2");
+        assert!(vu3.facts.iter().any(|f| f.id == partage));
+        let vu1 = st.pour(&reg, "A-1");
+        assert!(vu1.facts.iter().any(|f| f.id == perso), "l'humain voit tout");
+        // un acteur n'écrit pas dans le privé d'un autre
+        let mut m = nf("demo", "Tentative d'écriture chez A-3.");
+        m.espace = "perso:A-3".into();
+        assert!(create(&j, &m).is_err());
     }
 
     #[test]
