@@ -135,6 +135,24 @@ pub fn ajouter(
         s if s.eq_ignore_ascii_case("plan") => "plan",
         s => return Err(format!("statut « {s} » — attendu fait ou plan")),
     };
+    // La même occurrence (date, quoi) n'entre qu'une fois : les lots d'ingestion
+    // incrémentale peuvent se recouper, le moteur tranche (pas l'agent).
+    let quoi_norm = quoi.trim().to_lowercase();
+    if let Ok(evs) = j.read_all() {
+        let deja = evs.iter().any(|e| {
+            e.kind == "occurrence_cree"
+                && e.payload.get("date").and_then(|x| x.as_str()) == Some(date)
+                && e.payload
+                    .get("quoi")
+                    .and_then(|x| x.as_str())
+                    .map(|x| x.trim().to_lowercase())
+                    .as_deref()
+                    == Some(quoi_norm.as_str())
+        });
+        if deja {
+            return Err(format!("doublon — occurrence déjà au journal ({date}, « {} »)", quoi.trim()));
+        }
+    }
     j.add(
         "occurrence_cree",
         "A-2",
@@ -194,6 +212,18 @@ mod tests {
         assert_eq!(reg.compter(&f), 1);
         let f = Filtre { statut: Some("plan".into()), ..Default::default() };
         assert_eq!(reg.compter(&f), 1);
+    }
+
+    #[test]
+    fn doublon_date_quoi_refuse() {
+        let d = tmp("doublon");
+        let j = Journal::in_home(&d);
+        ajouter(&j, "2026-03-05", "plantes", "bought a snake plant", "fait", "c1", "s1").unwrap();
+        // même date + même quoi, à la casse et aux espaces près → refusé
+        assert!(ajouter(&j, "2026-03-05", "plantes", "  Bought a snake plant ", "fait", "c2", "s2").is_err());
+        // même quoi, autre date → accepté
+        assert!(ajouter(&j, "2026-03-06", "plantes", "bought a snake plant", "fait", "c3", "s3").is_ok());
+        assert_eq!(j.read_all().unwrap().len(), 2);
     }
 
     #[test]
