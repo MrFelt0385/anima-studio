@@ -2677,13 +2677,13 @@ fn contexte_cmd(args: &[String]) {
     let evs = j.read_all().unwrap_or_default();
     let k: usize = flag(&args[1..], "--k").and_then(|s| s.parse().ok()).unwrap_or(60);
     let today: String = flag(&args[1..], "--today").unwrap_or_else(anima_core::facts::today);
+    let expansion = !has_flag(args, "--sans-liens");
     if has_flag(args, "--large") {
         let ks: usize = flag(&args[1..], "--sessions").and_then(|s| s.parse().ok()).unwrap_or(20);
         let kl: usize = flag(&args[1..], "--k").and_then(|s| s.parse().ok()).unwrap_or(80);
-        println!("{}", anima_core::lecture::contexte_large_pour(&evs, &question, &today, ks, kl, &anima_core::acteurs::charger(&h), &lecteur()));
+        println!("{}", anima_core::lecture::contexte_large_pour_avec(&evs, &question, &today, ks, kl, &anima_core::acteurs::charger(&h), &lecteur(), expansion));
         return;
     }
-    let expansion = !has_flag(args, "--sans-liens");
     let reg = anima_core::acteurs::charger(&h);
     if has_flag(args, "--avec-dormants") {
         println!(

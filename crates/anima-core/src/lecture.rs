@@ -878,7 +878,7 @@ pub fn contexte_large(
 ) -> String {
     let toutes = lignes(evs);
     let liens = crate::liens::from_events(evs);
-    contexte_large_de(evs, &toutes, question, today, k_sessions, k_lignes, &liens)
+    contexte_large_de(evs, &toutes, question, today, k_sessions, k_lignes, &liens, true)
 }
 
 /// Le contexte large, limité aux faits visibles par `lecteur`.
@@ -891,9 +891,23 @@ pub fn contexte_large_pour(
     reg: &crate::acteurs::Registre,
     lecteur: &str,
 ) -> String {
+    contexte_large_pour_avec(evs, question, today, k_sessions, k_lignes, reg, lecteur, true)
+}
+
+/// Idem, avec ou sans l'expansion par entités (pour la mesure A/B).
+pub fn contexte_large_pour_avec(
+    evs: &[Event],
+    question: &str,
+    today: &str,
+    k_sessions: usize,
+    k_lignes: usize,
+    reg: &crate::acteurs::Registre,
+    lecteur: &str,
+    expansion: bool,
+) -> String {
     let toutes = lignes_pour(evs, reg, lecteur);
     let liens = crate::liens::from_events(evs);
-    contexte_large_de(evs, &toutes, question, today, k_sessions, k_lignes, &liens)
+    contexte_large_de(evs, &toutes, question, today, k_sessions, k_lignes, &liens, expansion)
 }
 
 fn contexte_large_de(
@@ -904,6 +918,7 @@ fn contexte_large_de(
     k_sessions: usize,
     k_lignes: usize,
     liens: &[crate::liens::Lien],
+    expansion: bool,
 ) -> String {
     use crate::conversations;
     let mut cadre = cadre(question, today);
@@ -928,7 +943,7 @@ fn contexte_large_de(
         .filter(|s| garde(&s.date, &cadre))
         .collect();
     if sess.is_empty() {
-        return contexte_de(toutes, question, today, k_lignes, liens);
+        return contexte_de(toutes, question, today, k_lignes, if expansion { liens } else { &[] });
     }
     // une ligne par segment de tour (paragraphe ou phrase), pas un tour entier
     let mut segs: Vec<Ligne> = Vec::new();
@@ -999,7 +1014,7 @@ fn contexte_large_de(
     }
     // expansion par entités (co-mention) : un segment qui partage un nom propre avec un
     // segment retenu entre dans le contexte (le cas du banc : des sessions, ni faits ni liens).
-    let via_e = etendre_par_entites(&segs, &mut picks);
+    let via_e = if expansion { etendre_par_entites(&segs, &mut picks) } else { Vec::new() };
     let mut compte: HashMap<String, usize> = HashMap::new();
     for &i in &picks {
         *compte.entry(segs[i].repere.clone()).or_insert(0) += 1;
@@ -1267,6 +1282,21 @@ mod tests {
         let evs = j.read_all().unwrap();
         let c = contexte_large(&evs, "Camille", "2023-05-30", 12, 1);
         assert!(c.contains("via entite Zagros"), "le segment co-mentionné est marqué : {c}");
+    }
+
+    #[test]
+    fn le_contexte_large_sans_expansion_ne_prend_pas_le_voisin() {
+        let d = tmp("large-sans-entites");
+        let j = Journal::in_home(&d);
+        let t = |x: &str| vec![crate::conversations::Tour { role: "user".into(), texte: x.into() }];
+        crate::conversations::ajouter(&j, "2023-05-20", "s1", "jardin", &t("Camille a relancé Zagros ce matin."), "s:test").unwrap();
+        crate::conversations::ajouter(&j, "2023-05-21", "s2", "tech", &t("Zagros tourne sous Debian."), "s:test").unwrap();
+        let evs = j.read_all().unwrap();
+        let reg = crate::acteurs::charger(&d);
+        let sans = contexte_large_pour_avec(&evs, "Camille", "2023-05-30", 12, 1, &reg, "A-2", false);
+        assert!(!sans.contains("via entite Zagros"), "sans expansion, pas de voisin : {sans}");
+        let avec = contexte_large_pour_avec(&evs, "Camille", "2023-05-30", 12, 1, &reg, "A-2", true);
+        assert!(avec.contains("via entite Zagros"), "{avec}");
     }
 
     #[test]
