@@ -207,3 +207,37 @@ question and passes the expanded string to `anima contexte`; the window from the
 translator still applies. Scripts: `bench/scripts/expansion_test.py`,
 `bench/scripts/cible_temps_llm_exp.py`. Next: 3 more passes per arm (0.4 $) to clear the
 noise, and an expansion limited to questions where the first BM25 pass is weak.
+
+## Literature pointers (27 Dec) — outside work worth knowing
+
+A reading of « The Hedonic Treadmill of Agentic Memory » (Parth, @parthmig, X article,
+26 Dec 2026: https://x.com/parthmig/status/2136893737414295684) that lines up with what
+we measured — and where it does not.
+
+- **Keep the raw log, make every layer above it swappable.** The article's answer to
+  « how do you know today what will matter later? » is that you cannot; make a wrong
+  guess cheap to fix. Same as our journal-as-truth.
+- **MemGPT (Packer et al., 2023): 32.1 % correct with a summary of the history vs
+  92.5 % when the agent can search the full history.** A summary is a guess; search is
+  not. (Their headline number — not re-run here.)
+- **Three tiers proposed:** a small always-loaded cache of facts, an index into the log,
+  the full log at the bottom → our wake packet + index + journal.
+- **« Dreaming » (Anthropic, agent memory post):** between sessions, re-read transcripts,
+  fix wrong notes, file the rest (sometimes into a wiki). Same idea as our consolidation
+  cycle (issue #11).
+- **Counterpoint — Hatchery, « The bitter lesson for agent memory »:** a pre-written
+  summary is a guess about future questions and loses what it did not guess. In their
+  test a dreamed wiki on top of raw logs helped Sonnet 5.5 and did nothing for
+  Opus 5.5. → keep the raw log as the safety net.
+- **Keyword search:** Hugging Face recall-eval — keyword search misses the answer in its
+  top 30 for 19–33 % of questions → an argument for the hybrid retrieval (issue #9).
+- **Adaption, better agent memory:** the biggest gains were on facts that had changed
+  and on user preferences → our supersession chains (#10) and TypeFait::Preference (#8).
+- **Opus 4.7 / 5:** merely mentioning that a memory folder exists gave a real boost, and
+  strict rules (« save only your failures ») hurt. Reliable workflows still need a
+  system; over-engineering memory does not.
+- **Small idea to keep:** when nothing is relevant, the tool should say so instead of
+  returning the closest match.
+- **Still to read:** Letta « Why memory isn't a plugin »; Anthropic « context
+  engineering » (context rot); Google « sleep framework » (weights = shared knowledge,
+  token-space text = yours).

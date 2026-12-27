@@ -44,17 +44,18 @@ journal you can audit line by line. **No account, no cloud, no API key, no LLM i
 ## A taste of the wake packet
 
 ```text
-— 198 tokens (budget 450), 1 fait(s) référencé(s)
-Aujourd'hui : 2026-12-25 (les [J-N] comptent en jours avant aujourd'hui …)
-## THEME — SUJETS ACTIFS
-- demo : J-0 · 1 faits · Le cockpit tourne sur le port 3002 [F-4QEF1PWT]
-## LE LEVIER — REPÈRES DE TEMPS
-- demo : dernier 2026-12-25 (J-0, j20812) · premier 2026-12-25 « Le cockpit tourne … »
-## VOIX FINE — DERNIERS FAITS
-- [2026-12-25] (J-0, j20812) Le cockpit tourne sur le port 3002 [F-4QEF1PWT]
+— 198 tokens (budget 450), 1 fact referenced
+Today: 2026-12-25 (the [J-N] values count days back from today …)
+## THEME — ACTIVE TOPICS
+- demo : D-0 · 1 fact · The cockpit runs on port 3002 [F-4QEF1PWT]
+## LEVER — TIME MARKS
+- demo : latest 2026-12-25 (D-0, d20812) · first 2026-12-25 "The cockpit runs …"
+## FINE VOICE — LATEST FACTS
+- [2026-12-25] (D-0, d20812) The cockpit runs on port 3002 [F-4QEF1PWT]
 ```
 
-*(Taken from `sh scripts/dogfood.sh` — a throw-away session you can run yourself.)*
+*(Taken from `sh scripts/dogfood.sh` — a throw-away session you can run yourself.
+Translated from the French output: the CLI labels and your own vault stay in your language.)*
 
 ## Quick start
 
