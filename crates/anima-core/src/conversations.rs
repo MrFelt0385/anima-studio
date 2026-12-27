@@ -93,3 +93,67 @@ pub fn a_ingerer(evs: &[Event]) -> Vec<Session> {
         })
         .collect()
 }
+
+/// La phrase du tour (session source `s:<id>`) qui recoupe le plus le texte d'un fait —
+/// None si aucun tour ne partage au moins deux mots porteurs (4 lettres et plus).
+pub fn phrase_source(evs: &[Event], session_id: &str, texte: &str) -> Option<String> {
+    let s = from_events(evs).into_iter().find(|s| s.id == session_id)?;
+    let diction = |t: &str| -> std::collections::HashSet<String> {
+        t.to_lowercase()
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|w| w.chars().count() >= 4)
+            .map(|w| w.to_string())
+            .collect()
+    };
+    let mf = diction(texte);
+    let mut best: Option<(usize, &Tour)> = None;
+    for t in &s.tours {
+        let mt = diction(&t.texte);
+        let inter = mt.intersection(&mf).count();
+        if inter >= 2 && inter > best.map(|(n, _)| n).unwrap_or(0) {
+            best = Some((inter, t));
+        }
+    }
+    let (_, t) = best?;
+    Some(format!(
+        "« {} » (tour {}, {}, session {})",
+        t.texte.trim(),
+        t.role,
+        s.date,
+        s.id
+    ))
+}
+
+#[cfg(test)]
+mod tests_phrase {
+    use super::*;
+    use crate::journal::Journal;
+
+    #[test]
+    fn la_phrase_source_est_retrouvee_dans_la_session() {
+        let d = std::env::temp_dir().join(format!(
+            "anima-phrase-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&d).unwrap();
+        let j = Journal::in_home(&d);
+        let tours = vec![
+            Tour {
+                role: "user".into(),
+                texte: "I bought a snake plant at the market.".into(),
+            },
+            Tour {
+                role: "assistant".into(),
+                texte: "Nice choice!".into(),
+            },
+        ];
+        ajouter(&j, "2023-05-20", "s1", "jardin", &tours, "s:test").unwrap();
+        let evs = j.read_all().unwrap();
+        let p = phrase_source(&evs, "s1", "bought a snake plant").unwrap();
+        assert!(p.contains("snake plant"), "{p}");
+        assert!(phrase_source(&evs, "s1", "xyzzy plugh").is_none());
+    }
+}

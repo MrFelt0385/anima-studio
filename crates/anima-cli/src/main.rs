@@ -1631,6 +1631,11 @@ fn why_texte(h: &std::path::Path, target: &str) -> Result<String, String> {
         if f.acteur.is_empty() { "—" } else { f.acteur.as_str() },
         if f.source.is_empty() { "—" } else { f.source.as_str() }
     ));
+    if let Some(sid) = f.source.strip_prefix("s:") {
+        if let Some(ph) = anima_core::conversations::phrase_source(&evs, sid, &f.texte) {
+            out.push_str(&format!("phrase source : {ph}\n"));
+        }
+    }
     if !f.origines.is_empty() { out.push_str(&format!("origines : {}\n", f.origines.join(", "))); }
     if !f.tags.is_empty() { out.push_str(&format!("tags : {}\n", f.tags.join(", "))); }
     // chain: what this fact replaced, oldest first
