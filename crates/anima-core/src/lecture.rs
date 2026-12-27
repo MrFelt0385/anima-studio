@@ -1395,6 +1395,21 @@ mod tests {
     }
 
     #[test]
+    fn un_fait_reveille_revient_dans_le_contexte() {
+        let d = tmp("reveil");
+        let j = Journal::in_home(&d);
+        j.add("fait_cree", "A-2", Some("F-REV1"), Some("jardin"), None, json!({"texte":"Le puits du fond est tarit en août.","valide_du":"2026-03-01"})).unwrap();
+        crate::facts::dormir(&j, "F-REV1", "A-2").unwrap();
+        let evs = j.read_all().unwrap();
+        assert!(!contexte(&evs, "puits fond août", "2026-03-30", 5).contains("F-REV1"));
+        crate::facts::reveiller(&j, "F-REV1", "A-2").unwrap();
+        let evs = j.read_all().unwrap();
+        assert!(contexte(&evs, "puits fond août", "2026-03-30", 5).contains("F-REV1"));
+        // réveiller un fait qui n'est pas dormant est refusé
+        assert!(crate::facts::reveiller(&j, "F-REV1", "A-2").is_err());
+    }
+
+    #[test]
     fn un_fait_dormant_reste_atteignable_avec_le_drapeau() {
         let d = tmp("dormants");
         let j = Journal::in_home(&d);

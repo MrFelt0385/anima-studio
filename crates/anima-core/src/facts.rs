@@ -326,6 +326,16 @@ impl Facts {
                         out.problems.push(format!("{} : endort {} inconnu", ev.ref_, id));
                     }
                 }
+                "fait_reveille" => {
+                    let id = ev.objet.clone().unwrap_or_default();
+                    if let Some(&i) = idx.get(&id) {
+                        if out.facts[i].statut == Statut::Dormante {
+                            out.facts[i].statut = Statut::Vive;
+                        }
+                    } else {
+                        out.problems.push(format!("{} : réveille {} inconnu", ev.ref_, id));
+                    }
+                }
                 "preuve_apportee" => {
                     let id = ev.objet.clone().unwrap_or_default();
                     if let Some(&i) = idx.get(&id) {
@@ -656,6 +666,21 @@ pub fn dormir(j: &Journal, id: &str, acteur: &str) -> Result<(), String> {
     let f = state.get(id).ok_or_else(|| format!("fait introuvable : {id}"))?;
     let sujet = f.sujet.clone();
     j.add("fait_dormant", acteur, Some(id), Some(&sujet), None, json!({"le": today()}))
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// Réveille un fait dormant : il redevient servi par le contexte par défaut.
+pub fn reveiller(j: &Journal, id: &str, acteur: &str) -> Result<(), String> {
+    verifier_autorite(j, acteur, "ecriture")?;
+    let evs = j.read_all().map_err(|e| e.to_string())?;
+    let state = Facts::from_events(&evs);
+    let f = state.get(id).ok_or_else(|| format!("fait introuvable : {id}"))?;
+    if f.statut != Statut::Dormante {
+        return Err(format!("{id} n'est pas dormant"));
+    }
+    let sujet = f.sujet.clone();
+    j.add("fait_reveille", acteur, Some(id), Some(&sujet), None, json!({"le": today()}))
         .map_err(|e| e.to_string())?;
     Ok(())
 }

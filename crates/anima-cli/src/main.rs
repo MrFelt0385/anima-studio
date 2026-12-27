@@ -18,6 +18,7 @@ fn usage() {
     println!("  anima fait show <F-…>");
     println!("  anima fait ecarte <F-…> [--motif texte]");
     println!("  anima fait dormir <F-…>");
+    println!("  anima fait reveiller <F-…>");
     println!("  anima fait preuve <F-…> <niveau> [--ref R-…]");
     println!("  anima fait vrai-au <date> [sujet]");
     println!("  anima fait appris-le <date>");
@@ -338,6 +339,16 @@ fn fait_cmd(args: &[String]) {
                 Ok(()) => println!("{id} endormi"),
                 Err(e) => {
                     eprintln!("anima fait dormir : {e}");
+                    std::process::exit(1);
+                }
+            }
+        }
+        Some("reveiller") => {
+            let id = args.get(1).cloned().unwrap_or_default();
+            match facts::reveiller(&j, &id, &lecteur()) {
+                Ok(()) => println!("{id} réveillé"),
+                Err(e) => {
+                    eprintln!("anima fait reveiller : {e}");
                     std::process::exit(1);
                 }
             }
@@ -2504,13 +2515,31 @@ fn ingestion_executer(args: &[String]) {
                 {"role": "user", "content": anima_core::ingestion::requete_session(s)},
             ]
         });
-        let rep = match http_post_json(&url, &corps.to_string(), cle.as_deref()) {
-            Ok(r) => r,
-            Err(e) => {
-                eprintln!("session {} : arrêt — {e}", s.id);
-                break;
+        let mut arret = false;
+        let rep = {
+            let mut essais = 0usize;
+            loop {
+                essais += 1;
+                match http_post_json(&url, &corps.to_string(), cle.as_deref()) {
+                    Ok(r) => break r,
+                    Err(e) if essais < 3 => {
+                        eprintln!(
+                            "session {} : essai {essais}/3 échoué ({e}) — nouvelle tentative dans 2 s",
+                            s.id
+                        );
+                        std::thread::sleep(std::time::Duration::from_secs(2));
+                    }
+                    Err(e) => {
+                        eprintln!("session {} : arrêt — {e}", s.id);
+                        arret = true;
+                        break String::new();
+                    }
+                }
             }
         };
+        if arret {
+            break;
+        }
         let v: serde_json::Value = match serde_json::from_str(&rep) {
             Ok(v) => v,
             Err(_) => {

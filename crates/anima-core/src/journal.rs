@@ -16,7 +16,7 @@ use crate::RefKind;
 
 /// Known event kinds (notebook §6).
 pub const KINDS: &[&str] = &[
-    "sujet_cree", "sujet_maj", "fait_cree", "fait_supplante", "fait_ecarte", "fait_dormant",
+    "sujet_cree", "sujet_maj", "fait_cree", "fait_supplante", "fait_ecarte", "fait_dormant", "fait_reveille",
     "decision", "correction", "echec", "observation_session", "validation", "alias", "archivage",
     "preuve_apportee", "efface", "fait_contrat", "occurrence_cree", "session_cree",
     "lien_cree", "entite_alias", "retracte", "conteste", "fait_promu",
@@ -92,6 +92,9 @@ impl Journal {
             return Ok(out);
         }
         let f = fs::File::open(&self.path)?;
+        // Un écrivain tient un verrou exclusif pendant son ajout : le verrou partagé pris
+        // ici attend la fin de l'écriture, au lieu de lire une ligne tronquée.
+        f.lock_shared()?;
         for line in BufReader::new(f).lines() {
             let line = line?;
             if line.trim().is_empty() {
@@ -335,5 +338,28 @@ mod test_concurrence {
         assert!(j.verify().is_ok(), "chaîne valide : {:?}", j.verify());
         let seqs: Vec<u64> = evs.iter().map(|e| e.seq).collect();
         assert_eq!(seqs, (1..=100).collect::<Vec<u64>>());
+    }
+
+    #[test]
+    fn la_lecture_attend_un_ecrivain() {
+        let d = std::env::temp_dir().join(format!(
+            "anima-readlock-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&d).unwrap();
+        let j = Journal::in_home(&d);
+        j.add("fait_cree", "A-2", None, Some("demo"), None, json!({"i": 0})).unwrap();
+        let f = OpenOptions::new().read(true).write(true).open(&j.path).unwrap();
+        f.lock().unwrap();
+        let j2 = j.clone();
+        let h = std::thread::spawn(move || j2.read_all().map(|v| v.len()));
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        assert!(!h.is_finished(), "la lecture doit attendre le verrou exclusif");
+        drop(f);
+        let n = h.join().unwrap().unwrap();
+        assert_eq!(n, 1);
     }
 }
