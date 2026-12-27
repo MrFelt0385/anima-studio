@@ -94,16 +94,20 @@ LongMemEval_S, 500 questions, full haystack (reader: DeepSeek v4.1 flash).
 | **Through the engine's own context** | **0.858** (429/500) — routed reader prompts |
 | Same, standard prompts only (v82) | 0.850 (425/500) |
 | Oracle context — the ceiling (current protocol) | **0.914** (457/500) |
+| Same context read by a strong reader (Claude Sonnet 5.6) — projected | 0.920 |
 
 The engine's context costs **19,200 tokens per question against 122,300 for the full
 haystack** — **84 % fewer input tokens** at 0.858 (chars ÷ 4 on both sides,
 `bench/scripts/cout_contexte.py`).
 
-That 0.858 is read through the engine's own context; a self-judged run sits above the
-third-party re-score, which is also published. Every hypothesis — the ones that worked
-and the ones that did not — is written down, with its number, in
-[`docs/RESEARCH.md`](docs/RESEARCH.md) and on the
-[Research notes](https://github.com/MrFelt0385/anima-studio/wiki/Research-notes) wiki page.
+The 0.858 is self-judged (reader = judge); the same answers re-scored by two independent
+judges give **0.780 (Claude Sonnet 5.6)** and **0.818 (Gemini 4 Neon)**. Read by a strong
+reader instead of the cheap one, the same engine context recovers 42 of the 75 failures
+and keeps 59 of 60 successes — a projected 0.920, not a full run: the reader, not the
+context, is the bottleneck. Every hypothesis — the ones that worked and the ones that did
+not — is written down, with its number, in [`docs/RESEARCH.md`](docs/RESEARCH.md) and on
+the [Research notes](https://github.com/MrFelt0385/anima-studio/wiki/Research-notes) wiki
+page.
 
 ## Documentation — the wiki is the manual
 
@@ -127,8 +131,10 @@ apps/studio/         Tauri 2 desktop app (+ apps/studio/ui/GUIDE.md for the fron
 scripts/             install.sh, dogfood.sh, mcp_smoke.py, verif_post_update.py
 bench/               bench runners and per-question logs (bench/logs)
 docs/                VISION, RESEARCH, SANTE_MEMOIRE, ALGEBRE_TEMPS, LME_PRIORITES,
-                     JUGE_TIERS, EVOLUTIONS, DOGFOOD, PLAN_V1, UX_REVIEW, PARITE_PLUGIN,
-                     TEMPS_REFERENCES, RELATIONS_ETAT_PARTAGE, ARTICLE_X, assets
+                     PLAN_TESTS, AUDIT_GRILLE, RETENTION, CONTEXT_PACKS, EXPERIENTIAL_MEMORY,
+                     SEMANTIC_AUTOLINKER, PREFERENCES, FORMAT_JOURNAL, SURVEY_AGENT_MEMORY,
+                     MIRABASE_TAKEAWAYS, JUGE_TIERS, EVOLUTIONS, DOGFOOD, PLAN_V1, UX_REVIEW,
+                     PARITE_PLUGIN, TEMPS_REFERENCES, RELATIONS_ETAT_PARTAGE, ARTICLE_X, assets
 ```
 
 ## Come and build it with us 🛠️

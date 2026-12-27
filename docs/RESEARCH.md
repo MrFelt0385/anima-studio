@@ -425,3 +425,39 @@ table then answer); the judge stays the cheap reader (official prompt).
   and 81/120 answers came back empty (same trap as Gemini at 80); rerun with 400 tokens.
   Lesson for the bench scripts: always a `if __name__ == "__main__":` guard — an import
   reran the whole run once.
+
+
+## The 27 Dec campaign — what it taught (one page)
+
+What the engine is worth today, with its own context and the cheap reader: **429/500 =
+0.858** (standard prompts 425 = 0.850). Third-party judges on the same answers: Claude
+0.780, Gemini 0.818. The ceiling of the current protocol (gold sessions): **457 = 0.914**.
+
+Two things paid:
+
+1. **The preference router + SYS_REC**: 22 → 29 on the 30 preference questions, seen by
+   all three judges (reader 29, Claude 10, Gemini 19). +7 questions, the only lever that
+   moved the total.
+2. **A strong reader on the same context** (Claude Sonnet 5.6): 42 of the 75 v82 failures
+   recovered (56 %), 59 of 60 successes kept → **projected 460/500 = 0.920**. The reader
+   is the bottleneck, not the context.
+
+What did not pay (all measured, all written):
+
+- best-of-3 vote: +13 on the failures, −6/100 on the successes → projected 0.825;
+- tool-using planner–reader: tools requested on 8/75, no effect (re-judging noise ~17 % on
+  boundary questions);
+- entity expansion in `--large` (#27): +4/133, McNemar p = 0.29;
+- SYS_COMPTE on counting: 9/38 on the failures but 174 → 174 on the 212 in the full run;
+- routing the counting prompt: flat; the counting subset stays at 0.821.
+
+Numbers to quote with care: +4 on the full run is inside the judge noise (McNemar p = 0.52);
+the 0.920 is a **projection** (42/75 and 59/60), not a full run.
+
+Cost of the campaign: ~51 $ of 57 $, of which 17.29 $ lost on one strong-reader run
+(`max_tokens=70` let the reasoning fill the budget: 81/120 empty answers) and one
+accidental rerun (a module-level `if __name__` guard was missing).
+
+What is left: escalation (the strong reader only on low-confidence questions — needs a
+confidence signal), counting (212 questions, 0.821), multi-session (0.699), the preference
+answer rubric for third-party judges (#44), the audit (#39).
