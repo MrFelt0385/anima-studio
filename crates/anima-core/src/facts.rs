@@ -190,7 +190,9 @@ pub fn today() -> String {
 pub fn norm(s: &str) -> String {
     let l = s.trim().to_lowercase();
     let collapsed: String = l.split_whitespace().collect::<Vec<_>>().join(" ");
-    collapsed.trim_end_matches(|c: char| matches!(c, ' ' | '.' | ';' | ':' | '!')).to_string()
+    collapsed
+        .trim_end_matches(|c: char| matches!(c, ' ' | '.' | ';' | ':' | '!'))
+        .to_string()
 }
 
 pub struct Facts {
@@ -201,7 +203,10 @@ pub struct Facts {
 impl Facts {
     /// Rebuilds the facts state by replaying the journal.
     pub fn from_events(evs: &[Event]) -> Facts {
-        let mut out = Facts { facts: Vec::new(), problems: Vec::new() };
+        let mut out = Facts {
+            facts: Vec::new(),
+            problems: Vec::new(),
+        };
         let mut idx: HashMap<String, usize> = HashMap::new();
         // Rétractations : a `retracte` event (objet = the ref of an event) voids that event.
         let retractees: std::collections::HashSet<String> = evs
@@ -219,12 +224,14 @@ impl Facts {
                     let id = match ev.objet.clone() {
                         Some(o) if !o.is_empty() => o,
                         _ => {
-                            out.problems.push(format!("{} : fait_cree sans objet", ev.ref_));
+                            out.problems
+                                .push(format!("{} : fait_cree sans objet", ev.ref_));
                             continue;
                         }
                     };
                     if idx.contains_key(&id) {
-                        out.problems.push(format!("{} : fait déjà créé {}", ev.ref_, id));
+                        out.problems
+                            .push(format!("{} : fait déjà créé {}", ev.ref_, id));
                         continue;
                     }
                     let sujet = ev
@@ -235,7 +242,11 @@ impl Facts {
                     let f = Fact {
                         id: id.clone(),
                         sujet,
-                        texte: p.get("texte").and_then(Value::as_str).unwrap_or("").to_string(),
+                        texte: p
+                            .get("texte")
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                            .to_string(),
                         statut: Statut::Vive,
                         preuve: p
                             .get("preuve")
@@ -247,15 +258,25 @@ impl Facts {
                             .and_then(Value::as_str)
                             .and_then(TypeFait::parse)
                             .unwrap_or(TypeFait::Fait),
-                        valide_du: p.get("valide_du").and_then(Value::as_str).unwrap_or("").to_string(),
+                        valide_du: p
+                            .get("valide_du")
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                            .to_string(),
                         valide_jusqu_a: String::new(),
                         contestations: p
                             .get("contestations")
-                            .and_then(|v| serde_json::from_value::<Vec<Contestation>>(v.clone()).ok())
+                            .and_then(|v| {
+                                serde_json::from_value::<Vec<Contestation>>(v.clone()).ok()
+                            })
                             .unwrap_or_default(),
                         origines: str_list(p.get("origines")),
                         reserves: str_list(p.get("reserves")),
-                        remplace: p.get("remplace").and_then(Value::as_str).unwrap_or("").to_string(),
+                        remplace: p
+                            .get("remplace")
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                            .to_string(),
                         remplace_par: String::new(),
                         acteur: ev.acteur.clone(),
                         pour_le_compte_de: p
@@ -263,59 +284,107 @@ impl Facts {
                             .and_then(Value::as_str)
                             .unwrap_or("")
                             .to_string(),
-                        source: p.get("source").and_then(Value::as_str).unwrap_or("").to_string(),
+                        source: p
+                            .get("source")
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                            .to_string(),
                         tags: str_list(p.get("tags")),
                         vu: p.get("vu").and_then(Value::as_bool).unwrap_or(true),
-                        contractuel: p.get("contractuel").and_then(Value::as_bool).unwrap_or(false),
-                        espace: p.get("espace").and_then(Value::as_str).unwrap_or("").to_string(),
+                        contractuel: p
+                            .get("contractuel")
+                            .and_then(Value::as_bool)
+                            .unwrap_or(false),
+                        espace: p
+                            .get("espace")
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                            .to_string(),
                     };
                     idx.insert(id, out.facts.len());
                     out.facts.push(f);
                 }
                 "fait_supplante" => {
                     let old_id = ev.objet.clone().unwrap_or_default();
-                    let par = p.get("par").and_then(Value::as_str).unwrap_or("").to_string();
-                    let le = p.get("le").and_then(Value::as_str).unwrap_or("").to_string();
+                    let par = p
+                        .get("par")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    let le = p
+                        .get("le")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
                     match idx.get(&old_id).copied() {
                         Some(i) => {
                             out.facts[i].statut = Statut::Supplantee;
                             out.facts[i].valide_jusqu_a = le;
                             out.facts[i].remplace_par = par.clone();
                         }
-                        None => out.problems.push(format!("{} : supplante {} inconnu", ev.ref_, old_id)),
+                        None => out
+                            .problems
+                            .push(format!("{} : supplante {} inconnu", ev.ref_, old_id)),
                     }
                     match idx.get(&par).copied() {
                         Some(j) => out.facts[j].remplace = old_id,
-                        None => out.problems.push(format!("{} : remplaçant {} inconnu", ev.ref_, par)),
+                        None => out
+                            .problems
+                            .push(format!("{} : remplaçant {} inconnu", ev.ref_, par)),
                     }
                 }
                 "conteste" => {
                     let id = ev.objet.clone().unwrap_or_default();
-                    let par = p.get("par").and_then(Value::as_str).unwrap_or(&ev.acteur).to_string();
-                    let le = p.get("le").and_then(Value::as_str).unwrap_or("").to_string();
-                    let texte = p.get("texte").and_then(Value::as_str).unwrap_or("").to_string();
+                    let par = p
+                        .get("par")
+                        .and_then(Value::as_str)
+                        .unwrap_or(&ev.acteur)
+                        .to_string();
+                    let le = p
+                        .get("le")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    let texte = p
+                        .get("texte")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
                     match idx.get(&id).copied() {
-                        Some(i) => out.facts[i].contestations.push(Contestation { date: le, par, texte }),
-                        None => out.problems.push(format!("{} : conteste {} inconnu", ev.ref_, id)),
+                        Some(i) => out.facts[i].contestations.push(Contestation {
+                            date: le,
+                            par,
+                            texte,
+                        }),
+                        None => out
+                            .problems
+                            .push(format!("{} : conteste {} inconnu", ev.ref_, id)),
                     }
                 }
                 "fait_promu" => {
                     let id = ev.objet.clone().unwrap_or_default();
                     match idx.get(&id).copied() {
                         Some(i) => out.facts[i].espace = String::new(),
-                        None => out.problems.push(format!("{} : promu {} inconnu", ev.ref_, id)),
+                        None => out
+                            .problems
+                            .push(format!("{} : promu {} inconnu", ev.ref_, id)),
                     }
                 }
                 "fait_ecarte" => {
                     let id = ev.objet.clone().unwrap_or_default();
-                    let le = p.get("le").and_then(Value::as_str).unwrap_or("").to_string();
+                    let le = p
+                        .get("le")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
                     if let Some(&i) = idx.get(&id) {
                         out.facts[i].statut = Statut::Ecartee;
                         if out.facts[i].valide_jusqu_a.is_empty() {
                             out.facts[i].valide_jusqu_a = le;
                         }
                     } else {
-                        out.problems.push(format!("{} : écarte {} inconnu", ev.ref_, id));
+                        out.problems
+                            .push(format!("{} : écarte {} inconnu", ev.ref_, id));
                     }
                 }
                 "fait_dormant" => {
@@ -323,7 +392,8 @@ impl Facts {
                     if let Some(&i) = idx.get(&id) {
                         out.facts[i].statut = Statut::Dormante;
                     } else {
-                        out.problems.push(format!("{} : endort {} inconnu", ev.ref_, id));
+                        out.problems
+                            .push(format!("{} : endort {} inconnu", ev.ref_, id));
                     }
                 }
                 "fait_reveille" => {
@@ -333,26 +403,36 @@ impl Facts {
                             out.facts[i].statut = Statut::Vive;
                         }
                     } else {
-                        out.problems.push(format!("{} : réveille {} inconnu", ev.ref_, id));
+                        out.problems
+                            .push(format!("{} : réveille {} inconnu", ev.ref_, id));
                     }
                 }
                 "preuve_apportee" => {
                     let id = ev.objet.clone().unwrap_or_default();
                     if let Some(&i) = idx.get(&id) {
-                        if let Some(pr) = p.get("preuve").and_then(Value::as_str).and_then(Preuve::parse) {
+                        if let Some(pr) = p
+                            .get("preuve")
+                            .and_then(Value::as_str)
+                            .and_then(Preuve::parse)
+                        {
                             out.facts[i].preuve = pr;
                         }
                     } else {
-                        out.problems.push(format!("{} : preuve pour {} inconnu", ev.ref_, id));
+                        out.problems
+                            .push(format!("{} : preuve pour {} inconnu", ev.ref_, id));
                     }
                 }
                 "fait_contrat" => {
                     let id = ev.objet.clone().unwrap_or_default();
-                    let on = p.get("contractuel").and_then(Value::as_bool).unwrap_or(true);
+                    let on = p
+                        .get("contractuel")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(true);
                     if let Some(&i) = idx.get(&id) {
                         out.facts[i].contractuel = on;
                     } else {
-                        out.problems.push(format!("{} : contrat pour {} inconnu", ev.ref_, id));
+                        out.problems
+                            .push(format!("{} : contrat pour {} inconnu", ev.ref_, id));
                     }
                 }
                 _ => {}
@@ -366,23 +446,26 @@ impl Facts {
     }
 
     pub fn vivants(&self) -> Vec<&Fact> {
-        self.facts.iter().filter(|f| f.statut == Statut::Vive).collect()
+        self.facts
+            .iter()
+            .filter(|f| f.statut == Statut::Vive)
+            .collect()
     }
 
     /// The facts visible to `lecteur`: the shared space ("") plus its own private space
     /// (`perso:<lecteur>`); a `humain` actor sees everything.
     pub fn pour(&self, reg: &crate::acteurs::Registre, lecteur: &str) -> Facts {
-        let humain = reg.get(lecteur).map(|a| a.role == "humain").unwrap_or(false);
+        let humain = reg
+            .get(lecteur)
+            .map(|a| a.role == "humain")
+            .unwrap_or(false);
         let perso = format!("perso:{lecteur}");
         Facts {
             facts: self
                 .facts
                 .iter()
                 .filter(|f| {
-                    humain
-                        || f.espace.is_empty()
-                        || f.espace == "partage"
-                        || f.espace == perso
+                    humain || f.espace.is_empty() || f.espace == "partage" || f.espace == perso
                 })
                 .cloned()
                 .collect(),
@@ -421,7 +504,11 @@ impl Facts {
 
 fn str_list(v: Option<&Value>) -> Vec<String> {
     v.and_then(|x| x.as_array())
-        .map(|a| a.iter().filter_map(|i| i.as_str().map(String::from)).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(|i| i.as_str().map(String::from))
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -431,7 +518,9 @@ pub fn fiche_sujet(st: &Facts, sujet: &str) -> Option<String> {
     if fs.is_empty() {
         return None;
     }
-    fs.sort_by(|a, b| (b.valide_du.as_str(), b.id.as_str()).cmp(&(a.valide_du.as_str(), a.id.as_str())));
+    fs.sort_by(|a, b| {
+        (b.valide_du.as_str(), b.id.as_str()).cmp(&(a.valide_du.as_str(), a.id.as_str()))
+    });
     let vivants = fs.iter().filter(|f| f.statut == Statut::Vive).count();
     let mut out = format!("{sujet} — {vivants} fait(s) vivant(s) sur {}\n", fs.len());
     out.push_str("## Faits vivants\n");
@@ -442,7 +531,11 @@ pub fn fiche_sujet(st: &Facts, sujet: &str) -> Option<String> {
             f.preuve.libelle(),
             f.texte,
             f.id,
-            if f.remplace.is_empty() { String::new() } else { format!(" (remplace {})", f.remplace) }
+            if f.remplace.is_empty() {
+                String::new()
+            } else {
+                format!(" (remplace {})", f.remplace)
+            }
         ));
     }
     let hist: Vec<&&Fact> = fs.iter().filter(|f| f.statut != Statut::Vive).collect();
@@ -455,7 +548,11 @@ pub fn fiche_sujet(st: &Facts, sujet: &str) -> Option<String> {
                 f.statut.as_str(),
                 f.texte,
                 f.id,
-                if f.remplace_par.is_empty() { String::new() } else { format!(" → {}", f.remplace_par) }
+                if f.remplace_par.is_empty() {
+                    String::new()
+                } else {
+                    format!(" → {}", f.remplace_par)
+                }
             ));
         }
     }
@@ -468,8 +565,14 @@ pub fn similaires(st: &Facts, sujet: &str, texte: &str) -> Vec<String> {
         let mut out = String::with_capacity(s.len());
         for c in s.to_lowercase().chars() {
             let c2 = match c {
-                'à'|'â'|'ä' => 'a', 'é'|'è'|'ê'|'ë' => 'e', 'î'|'ï' => 'i', 'ô'|'ö' => 'o',
-                'ù'|'û'|'ü' => 'u', 'ç' => 'c', 'œ' => 'o', _ => c,
+                'à' | 'â' | 'ä' => 'a',
+                'é' | 'è' | 'ê' | 'ë' => 'e',
+                'î' | 'ï' => 'i',
+                'ô' | 'ö' => 'o',
+                'ù' | 'û' | 'ü' => 'u',
+                'ç' => 'c',
+                'œ' => 'o',
+                _ => c,
             };
             out.push(c2);
         }
@@ -483,7 +586,11 @@ pub fn similaires(st: &Facts, sujet: &str, texte: &str) -> Vec<String> {
         return Vec::new();
     }
     let mut out: Vec<(f64, String)> = Vec::new();
-    for f in st.facts.iter().filter(|f| f.sujet == sujet && f.statut == Statut::Vive) {
+    for f in st
+        .facts
+        .iter()
+        .filter(|f| f.sujet == sujet && f.statut == Statut::Vive)
+    {
         let fw = tokens(&f.texte);
         if fw.is_empty() {
             continue;
@@ -562,7 +669,10 @@ pub fn create(j: &Journal, nf: &NewFact) -> Result<(String, bool), String> {
     if !nf.espace.is_empty() && nf.espace != "partage" {
         let attendu = format!("perso:{}", nf.acteur);
         if nf.espace != attendu {
-            return Err(format!("espace invalide : {} (attendu « partage » ou « perso:{} »)", nf.espace, nf.acteur));
+            return Err(format!(
+                "espace invalide : {} (attendu « partage » ou « perso:{} »)",
+                nf.espace, nf.acteur
+            ));
         }
     }
     // Politique par espace : un acteur qui a déclaré ses espaces ne peut écrire que là
@@ -570,7 +680,11 @@ pub fn create(j: &Journal, nf: &NewFact) -> Result<(String, bool), String> {
     {
         let home = j.path.parent().unwrap_or_else(|| std::path::Path::new("."));
         let reg = crate::acteurs::charger(home);
-        let ecrivain = if nf.pour_le_compte_de.is_empty() { nf.acteur.as_str() } else { nf.pour_le_compte_de.as_str() };
+        let ecrivain = if nf.pour_le_compte_de.is_empty() {
+            nf.acteur.as_str()
+        } else {
+            nf.pour_le_compte_de.as_str()
+        };
         reg.peut_ecrire_dans(ecrivain, &nf.espace)?;
     }
     let sujet = nf.sujet.trim().to_string();
@@ -618,7 +732,10 @@ pub fn create(j: &Journal, nf: &NewFact) -> Result<(String, bool), String> {
         }
     }
     let mut id = refs::gen_ref(RefKind::Fait);
-    while evs.iter().any(|e| e.ref_ == id || e.objet.as_deref() == Some(id.as_str())) {
+    while evs
+        .iter()
+        .any(|e| e.ref_ == id || e.objet.as_deref() == Some(id.as_str()))
+    {
         id = refs::gen_ref(RefKind::Fait);
     }
     let payload = json!({
@@ -635,8 +752,15 @@ pub fn create(j: &Journal, nf: &NewFact) -> Result<(String, bool), String> {
         "pour_le_compte_de": nf.pour_le_compte_de,
         "espace": nf.espace,
     });
-    j.add("fait_cree", &nf.acteur, Some(&id), Some(&sujet), None, payload)
-        .map_err(|e| e.to_string())?;
+    j.add(
+        "fait_cree",
+        &nf.acteur,
+        Some(&id),
+        Some(&sujet),
+        None,
+        payload,
+    )
+    .map_err(|e| e.to_string())?;
     if !nf.remplace.is_empty() {
         j.add(
             "fait_supplante",
@@ -656,13 +780,25 @@ pub fn ecarter(j: &Journal, id: &str, motif: &str, acteur: &str) -> Result<(), S
     verifier_autorite(j, acteur, "ecriture")?;
     let evs = j.read_all().map_err(|e| e.to_string())?;
     let state = Facts::from_events(&evs);
-    let f = state.get(id).ok_or_else(|| format!("fait introuvable : {id}"))?;
+    let f = state
+        .get(id)
+        .ok_or_else(|| format!("fait introuvable : {id}"))?;
     if f.statut != Statut::Vive {
-        return Err(format!("{id} n'est pas vive (statut {})", f.statut.as_str()));
+        return Err(format!(
+            "{id} n'est pas vive (statut {})",
+            f.statut.as_str()
+        ));
     }
     let sujet = f.sujet.clone();
-    j.add("fait_ecarte", acteur, Some(id), Some(&sujet), None, json!({"le": today(), "motif": motif}))
-        .map_err(|e| e.to_string())?;
+    j.add(
+        "fait_ecarte",
+        acteur,
+        Some(id),
+        Some(&sujet),
+        None,
+        json!({"le": today(), "motif": motif}),
+    )
+    .map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -671,10 +807,19 @@ pub fn dormir(j: &Journal, id: &str, acteur: &str) -> Result<(), String> {
     verifier_autorite(j, acteur, "ecriture")?;
     let evs = j.read_all().map_err(|e| e.to_string())?;
     let state = Facts::from_events(&evs);
-    let f = state.get(id).ok_or_else(|| format!("fait introuvable : {id}"))?;
+    let f = state
+        .get(id)
+        .ok_or_else(|| format!("fait introuvable : {id}"))?;
     let sujet = f.sujet.clone();
-    j.add("fait_dormant", acteur, Some(id), Some(&sujet), None, json!({"le": today()}))
-        .map_err(|e| e.to_string())?;
+    j.add(
+        "fait_dormant",
+        acteur,
+        Some(id),
+        Some(&sujet),
+        None,
+        json!({"le": today()}),
+    )
+    .map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -683,13 +828,22 @@ pub fn reveiller(j: &Journal, id: &str, acteur: &str) -> Result<(), String> {
     verifier_autorite(j, acteur, "ecriture")?;
     let evs = j.read_all().map_err(|e| e.to_string())?;
     let state = Facts::from_events(&evs);
-    let f = state.get(id).ok_or_else(|| format!("fait introuvable : {id}"))?;
+    let f = state
+        .get(id)
+        .ok_or_else(|| format!("fait introuvable : {id}"))?;
     if f.statut != Statut::Dormante {
         return Err(format!("{id} n'est pas dormant"));
     }
     let sujet = f.sujet.clone();
-    j.add("fait_reveille", acteur, Some(id), Some(&sujet), None, json!({"le": today()}))
-        .map_err(|e| e.to_string())?;
+    j.add(
+        "fait_reveille",
+        acteur,
+        Some(id),
+        Some(&sujet),
+        None,
+        json!({"le": today()}),
+    )
+    .map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -698,10 +852,19 @@ pub fn contester(j: &Journal, id: &str, texte: &str, acteur: &str) -> Result<(),
     verifier_autorite(j, acteur, "ecriture")?;
     let evs = j.read_all().map_err(|e| e.to_string())?;
     let state = Facts::from_events(&evs);
-    let f = state.get(id).ok_or_else(|| format!("fait introuvable : {id}"))?;
+    let f = state
+        .get(id)
+        .ok_or_else(|| format!("fait introuvable : {id}"))?;
     let sujet = f.sujet.clone();
-    j.add("conteste", acteur, Some(id), Some(&sujet), None, json!({"le": today(), "par": acteur, "texte": texte}))
-        .map_err(|e| e.to_string())?;
+    j.add(
+        "conteste",
+        acteur,
+        Some(id),
+        Some(&sujet),
+        None,
+        json!({"le": today(), "par": acteur, "texte": texte}),
+    )
+    .map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -714,11 +877,21 @@ pub fn retracte(j: &Journal, ref_event: &str, motif: &str, acteur: &str) -> Resu
         .iter()
         .find(|e| e.ref_ == ref_event)
         .ok_or_else(|| format!("événement introuvable : {ref_event}"))?;
-    if evs.iter().any(|e| e.kind == "retracte" && e.objet.as_deref() == Some(ref_event)) {
+    if evs
+        .iter()
+        .any(|e| e.kind == "retracte" && e.objet.as_deref() == Some(ref_event))
+    {
         return Err(format!("{ref_event} est déjà rétracté"));
     }
-    j.add("retracte", acteur, Some(ref_event), cible.sujet.as_deref(), None, json!({"le": today(), "motif": motif}))
-        .map_err(|e| e.to_string())?;
+    j.add(
+        "retracte",
+        acteur,
+        Some(ref_event),
+        cible.sujet.as_deref(),
+        None,
+        json!({"le": today(), "motif": motif}),
+    )
+    .map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -727,22 +900,39 @@ pub fn promouvoir(j: &Journal, id: &str, acteur: &str) -> Result<(), String> {
     verifier_autorite(j, acteur, "promouvoir")?;
     let evs = j.read_all().map_err(|e| e.to_string())?;
     let state = Facts::from_events(&evs);
-    let f = state.get(id).ok_or_else(|| format!("fait introuvable : {id}"))?;
+    let f = state
+        .get(id)
+        .ok_or_else(|| format!("fait introuvable : {id}"))?;
     if f.espace.is_empty() || f.espace == "partage" {
         return Err(format!("{id} est déjà dans l'espace partagé"));
     }
     let sujet = f.sujet.clone();
-    j.add("fait_promu", acteur, Some(id), Some(&sujet), None, json!({"le": today()}))
-        .map_err(|e| e.to_string())?;
+    j.add(
+        "fait_promu",
+        acteur,
+        Some(id),
+        Some(&sujet),
+        None,
+        json!({"le": today()}),
+    )
+    .map_err(|e| e.to_string())?;
     Ok(())
 }
 
 /// Adds a proof (raises the proof level; dated by the event).
-pub fn ajouter_preuve(j: &Journal, id: &str, preuve: Preuve, ref_source: &str, acteur: &str) -> Result<(), String> {
+pub fn ajouter_preuve(
+    j: &Journal,
+    id: &str,
+    preuve: Preuve,
+    ref_source: &str,
+    acteur: &str,
+) -> Result<(), String> {
     verifier_autorite(j, acteur, "ecriture")?;
     let evs = j.read_all().map_err(|e| e.to_string())?;
     let state = Facts::from_events(&evs);
-    let f = state.get(id).ok_or_else(|| format!("fait introuvable : {id}"))?;
+    let f = state
+        .get(id)
+        .ok_or_else(|| format!("fait introuvable : {id}"))?;
     let sujet = f.sujet.clone();
     j.add(
         "preuve_apportee",
@@ -775,7 +965,10 @@ pub fn lint(facts: &Facts) -> Vec<String> {
             out.push(format!("{} : valide_du invalide ({})", f.id, f.valide_du));
         }
         if !f.valide_jusqu_a.is_empty() && !date_ok(&f.valide_jusqu_a) {
-            out.push(format!("{} : valide_jusqu_a invalide ({})", f.id, f.valide_jusqu_a));
+            out.push(format!(
+                "{} : valide_jusqu_a invalide ({})",
+                f.id, f.valide_jusqu_a
+            ));
         }
         if !f.valide_jusqu_a.is_empty() && f.valide_jusqu_a.as_str() < f.valide_du.as_str() {
             out.push(format!("{} : valide_jusqu_a < valide_du", f.id));
@@ -785,7 +978,10 @@ pub fn lint(facts: &Facts) -> Vec<String> {
                 if f.remplace_par.is_empty() {
                     out.push(format!("{} : supplée sans remplaçant", f.id));
                 } else if !ids.contains(f.remplace_par.as_str()) {
-                    out.push(format!("{} : remplace_par inconnu ({})", f.id, f.remplace_par));
+                    out.push(format!(
+                        "{} : remplace_par inconnu ({})",
+                        f.id, f.remplace_par
+                    ));
                 }
                 if f.valide_jusqu_a.is_empty() {
                     out.push(format!("{} : supplée sans date de fin", f.id));
@@ -809,7 +1005,10 @@ pub fn lint(facts: &Facts) -> Vec<String> {
         if !f.remplace_par.is_empty() {
             if let Some(n) = facts.get(&f.remplace_par) {
                 if n.remplace != f.id {
-                    out.push(format!("{} : {}.remplace ne pointe pas vers lui", f.id, n.id));
+                    out.push(format!(
+                        "{} : {}.remplace ne pointe pas vers lui",
+                        f.id, n.id
+                    ));
                 }
             }
         }
@@ -827,20 +1026,31 @@ mod tests {
             "anima-facts-{}-{}-{}",
             std::process::id(),
             tag,
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
         ));
         std::fs::create_dir_all(&dir).unwrap();
         Journal::in_home(&dir)
     }
 
     fn nf(sujet: &str, texte: &str) -> NewFact {
-        NewFact { sujet: sujet.into(), texte: texte.into(), ..Default::default() }
+        NewFact {
+            sujet: sujet.into(),
+            texte: texte.into(),
+            ..Default::default()
+        }
     }
 
     #[test]
     fn create_and_read() {
         let j = tmp_journal("create");
-        let (id, created) = create(&j, &nf("demo", "Le déploiement est fixé au 15 janvier 2027.")).unwrap();
+        let (id, created) = create(
+            &j,
+            &nf("demo", "Le déploiement est fixé au 15 janvier 2027."),
+        )
+        .unwrap();
         assert!(created);
         assert!(id.starts_with("F-"));
         assert!(refs::is_valid_ref(&id));
@@ -854,8 +1064,16 @@ mod tests {
     #[test]
     fn dedup_ignores_case_and_trailing_punct() {
         let j = tmp_journal("dedup");
-        let (id1, _) = create(&j, &nf("demo", "Le déploiement est fixé au 15 janvier 2027.")).unwrap();
-        let (id2, created2) = create(&j, &nf("demo", "  le déploiement est fixé au 15 janvier 2027. ")).unwrap();
+        let (id1, _) = create(
+            &j,
+            &nf("demo", "Le déploiement est fixé au 15 janvier 2027."),
+        )
+        .unwrap();
+        let (id2, created2) = create(
+            &j,
+            &nf("demo", "  le déploiement est fixé au 15 janvier 2027. "),
+        )
+        .unwrap();
         assert_eq!(id1, id2);
         assert!(!created2);
         assert_eq!(j.read_all().unwrap().len(), 1);
@@ -864,7 +1082,11 @@ mod tests {
     #[test]
     fn supplante_keeps_old_with_dates() {
         let j = tmp_journal("suppl");
-        let (id1, _) = create(&j, &nf("demo", "Le déploiement est fixé au 15 janvier 2027.")).unwrap();
+        let (id1, _) = create(
+            &j,
+            &nf("demo", "Le déploiement est fixé au 15 janvier 2027."),
+        )
+        .unwrap();
         let mut n2 = nf("demo", "Le déploiement est reporté au 22 janvier 2027.");
         n2.remplace = id1.clone();
         let (id2, _) = create(&j, &n2).unwrap();
@@ -989,10 +1211,21 @@ mod tests {
         let j = tmp_journal("lint");
         let (id1, _) = create(&j, &nf("demo", "Un fait.")).unwrap();
         // forged event: supplants towards a non-existent replacement
-        j.add("fait_supplante", "A-2", Some(&id1), Some("demo"), None, json!({"par": "F-ZZZZZZZZ", "le": "2026-12-22"})).unwrap();
+        j.add(
+            "fait_supplante",
+            "A-2",
+            Some(&id1),
+            Some("demo"),
+            None,
+            json!({"par": "F-ZZZZZZZZ", "le": "2026-12-22"}),
+        )
+        .unwrap();
         let st = Facts::from_events(&j.read_all().unwrap());
         let l = lint(&st);
-        assert!(l.iter().any(|m| m.contains("remplace_par inconnu")), "{l:?}");
+        assert!(
+            l.iter().any(|m| m.contains("remplace_par inconnu")),
+            "{l:?}"
+        );
     }
 
     #[test]
@@ -1064,7 +1297,10 @@ mod tests {
             .expect("événement fait_supplante")
             .ref_
             .clone();
-        assert!(retracte(&j, &supplante, "erreur d'écriture", "A-2").is_err(), "l'humain seul rétracte");
+        assert!(
+            retracte(&j, &supplante, "erreur d'écriture", "A-2").is_err(),
+            "l'humain seul rétracte"
+        );
         retracte(&j, &supplante, "erreur d'écriture", "A-1").unwrap();
         let st = Facts::from_events(&j.read_all().unwrap());
         assert_eq!(st.get(&old).unwrap().statut, Statut::Vive, "l'ancien revit");
@@ -1079,7 +1315,10 @@ mod tests {
         let mut n = nf("demo", "Note privée à promouvoir.");
         n.espace = "perso:A-2".into();
         let (id, _) = create(&j, &n).unwrap();
-        assert!(promouvoir(&j, &id, "A-2").is_err(), "A-2 ne peut pas promouvoir");
+        assert!(
+            promouvoir(&j, &id, "A-2").is_err(),
+            "A-2 ne peut pas promouvoir"
+        );
         promouvoir(&j, &id, "A-1").unwrap();
         let st = Facts::from_events(&j.read_all().unwrap());
         assert_eq!(st.get(&id).unwrap().espace, "");
@@ -1096,12 +1335,20 @@ mod tests {
         let st = Facts::from_events(&j.read_all().unwrap());
         let reg = crate::acteurs::Registre::par_defaut();
         let vu2 = st.pour(&reg, "A-2");
-        assert!(vu2.facts.iter().any(|f| f.id == perso) && vu2.facts.iter().any(|f| f.id == partage));
+        assert!(
+            vu2.facts.iter().any(|f| f.id == perso) && vu2.facts.iter().any(|f| f.id == partage)
+        );
         let vu3 = st.pour(&reg, "A-3");
-        assert!(vu3.facts.iter().all(|f| f.id != perso), "A-3 ne voit pas le privé de A-2");
+        assert!(
+            vu3.facts.iter().all(|f| f.id != perso),
+            "A-3 ne voit pas le privé de A-2"
+        );
         assert!(vu3.facts.iter().any(|f| f.id == partage));
         let vu1 = st.pour(&reg, "A-1");
-        assert!(vu1.facts.iter().any(|f| f.id == perso), "l'humain voit tout");
+        assert!(
+            vu1.facts.iter().any(|f| f.id == perso),
+            "l'humain voit tout"
+        );
         // un acteur n'écrit pas dans le privé d'un autre
         let mut m = nf("demo", "Tentative d'écriture chez A-3.");
         m.espace = "perso:A-3".into();
@@ -1124,7 +1371,10 @@ mod tests {
     #[test]
     fn recit_type_and_origines() {
         let j = tmp_journal("recit");
-        let mut n = nf("demo", "« L'amiante inerte ne tue pas » (argument industriel).");
+        let mut n = nf(
+            "demo",
+            "« L'amiante inerte ne tue pas » (argument industriel).",
+        );
         n.r#type = TypeFait::Recit;
         n.origines = vec!["R-BBBBBBBB".into()];
         n.reserves = vec!["le tabac est un co-facteur".into()];

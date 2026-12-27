@@ -226,6 +226,7 @@ textarea.champ{resize:vertical;min-height:56px;font-family:inherit}
 </style>
 </head>
 <body>
+  <div id="bandeau-journal" hidden role="alert" style="padding:10px 14px;border-left:4px solid var(--ko, #c0392b);background:rgba(192,57,43,.10);font-weight:600"></div>
 <div class="app">
   <aside class="rail">
     <div class="marque"><b>ANIMA</b><span>Studio</span></div>
@@ -1389,6 +1390,11 @@ function rafraichir() {
   if (!SNAP) return;
   $("#pt-j").classList.toggle("ko", !SNAP.journal_ok);
   $("#msg-j").textContent = SNAP.journal_msg || "";
+  const bj = $("#bandeau-journal");
+  if (bj) {
+    bj.hidden = !!SNAP.journal_ok;
+    bj.textContent = SNAP.journal_ok ? "" : L("Journal illisible — la mémoire affichée est incomplète : ", "Journal unreadable — the memory shown is incomplete: ") + (SNAP.journal_msg || "");
+  }
   $("#pied-today").textContent = SNAP.today || "";
   $("#pied-ver").textContent = "v" + (SNAP.version || "?") + " · " + (SNAP.faits || []).length + " faits" + (SNAP.gen_ms != null ? " · " + SNAP.gen_ms + " ms" : "");
   const dl = $("#sujets-liste");

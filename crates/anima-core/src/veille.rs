@@ -21,8 +21,17 @@ use crate::journal::Journal;
 use crate::sujets::charger_sujets;
 
 pub const CHAMPS_SUIVIS: &[&str] = &[
-    "topic", "title", "status", "horizon", "domaine", "last_touch", "prochain_pas", "cible",
-    "intention", "echeance", "chaud",
+    "topic",
+    "title",
+    "status",
+    "horizon",
+    "domaine",
+    "last_touch",
+    "prochain_pas",
+    "cible",
+    "intention",
+    "echeance",
+    "chaud",
 ];
 
 #[derive(Debug)]
@@ -67,8 +76,11 @@ fn etat_ecrire(home: &Path, v: &Value) -> Result<(), String> {
     if let Some(p) = etat_path(home).parent() {
         let _ = std::fs::create_dir_all(p);
     }
-    std::fs::write(etat_path(home), serde_json::to_string_pretty(v).unwrap_or_default())
-        .map_err(|e| e.to_string())
+    std::fs::write(
+        etat_path(home),
+        serde_json::to_string_pretty(v).unwrap_or_default(),
+    )
+    .map_err(|e| e.to_string())
 }
 
 /// Snapshot of the vault: file name → { sha, topic, champs: {champ: valeur} }.
@@ -85,11 +97,18 @@ pub fn scanner(dir: &Path) -> Value {
         let v = serde_json::to_value(&s).unwrap_or(Value::Null);
         if let Some(obj) = v.as_object() {
             for c in CHAMPS_SUIVIS {
-                let val = obj.get(*c).and_then(Value::as_str).unwrap_or("").to_string();
+                let val = obj
+                    .get(*c)
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string();
                 champs.insert((*c).to_string(), json!(val));
             }
         }
-        files.insert(nom, json!({ "sha": sha, "topic": s.topic, "champs": champs }));
+        files.insert(
+            nom,
+            json!({ "sha": sha, "topic": s.topic, "champs": champs }),
+        );
     }
     json!({ "files": files })
 }
@@ -108,14 +127,24 @@ pub fn diff(ancien: &Value, nouveau: &Value) -> (Vec<Change>, Vec<String>, Vec<S
     let mut nouveaux = Vec::new();
     let mut disparus = Vec::new();
     let vides = Map::new();
-    let a = ancien.get("files").and_then(Value::as_object).unwrap_or(&vides);
-    let n = nouveau.get("files").and_then(Value::as_object).unwrap_or(&vides);
+    let a = ancien
+        .get("files")
+        .and_then(Value::as_object)
+        .unwrap_or(&vides);
+    let n = nouveau
+        .get("files")
+        .and_then(Value::as_object)
+        .unwrap_or(&vides);
 
     for (fichier, nv) in n {
         match a.get(fichier) {
             None => nouveaux.push(fichier.clone()),
             Some(av) => {
-                let topic = nv.get("topic").and_then(Value::as_str).unwrap_or("").to_string();
+                let topic = nv
+                    .get("topic")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string();
                 for c in CHAMPS_SUIVIS {
                     let avant = champ_str(av, c);
                     let apres = champ_str(nv, c);
@@ -146,8 +175,15 @@ pub fn veille(j: &Journal, home: &Path, dir: &Path, acteur: &str) -> Result<Rapp
         return Err(format!("dossier de sujets introuvable : {}", dir.display()));
     }
     let nouveau = scanner(dir);
-    let nb = nouveau.get("files").and_then(Value::as_object).map(|m| m.len()).unwrap_or(0);
-    let mut rap = Rapport { fichiers_scannes: nb, ..Rapport::default() };
+    let nb = nouveau
+        .get("files")
+        .and_then(Value::as_object)
+        .map(|m| m.len())
+        .unwrap_or(0);
+    let mut rap = Rapport {
+        fichiers_scannes: nb,
+        ..Rapport::default()
+    };
 
     if !etat_path(home).exists() {
         etat_ecrire(home, &nouveau)?;
@@ -163,7 +199,14 @@ pub fn veille(j: &Journal, home: &Path, dir: &Path, acteur: &str) -> Result<Rapp
             "fichier": c.fichier, "champ": c.champ, "avant": c.avant, "apres": c.apres,
         });
         let ev = j
-            .add("sujet_maj", acteur, Some(&c.topic), Some(&c.topic), None, payload)
+            .add(
+                "sujet_maj",
+                acteur,
+                Some(&c.topic),
+                Some(&c.topic),
+                None,
+                payload,
+            )
             .map_err(|e| e.to_string())?;
         rap.events.push(ev.ref_);
     }
@@ -174,13 +217,27 @@ pub fn veille(j: &Journal, home: &Path, dir: &Path, acteur: &str) -> Result<Rapp
             .unwrap_or("")
             .to_string();
         let ev = j
-            .add("sujet_cree", acteur, Some(&topic), Some(&topic), None, json!({ "fichier": fichier }))
+            .add(
+                "sujet_cree",
+                acteur,
+                Some(&topic),
+                Some(&topic),
+                None,
+                json!({ "fichier": fichier }),
+            )
             .map_err(|e| e.to_string())?;
         rap.events.push(ev.ref_);
     }
     for fichier in &disparus {
         let ev = j
-            .add("archivage", acteur, None, None, None, json!({ "fichier": fichier, "mot": "absent du vault" }))
+            .add(
+                "archivage",
+                acteur,
+                None,
+                None,
+                None,
+                json!({ "fichier": fichier, "mot": "absent du vault" }),
+            )
             .map_err(|e| e.to_string())?;
         rap.events.push(ev.ref_);
     }
@@ -201,7 +258,10 @@ mod tests {
             "anima-veille-{}-{}-{}",
             std::process::id(),
             tag,
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
         ));
         fs::create_dir_all(&d).unwrap();
         d
@@ -278,8 +338,16 @@ mod tests {
         fs::create_dir_all(&sujets).unwrap();
         note(&sujets, "a.md", "alpha", "2026-12-31", "faire A");
         let j = Journal::in_home(&d);
-        let ev = j.add("fait_cree", "A-2", Some("F-CONFLIT1"), Some("alpha"), None,
-            json!({"texte": "échéance prévue le 2027-02-01", "preuve": "etabli"})).unwrap();
+        let ev = j
+            .add(
+                "fait_cree",
+                "A-2",
+                Some("F-CONFLIT1"),
+                Some("alpha"),
+                None,
+                json!({"texte": "échéance prévue le 2027-02-01", "preuve": "etabli"}),
+            )
+            .unwrap();
         assert!(ev.objet.as_deref() == Some("F-CONFLIT1"));
         // la note porte la vérité du champ
         let ss = charger_sujets(&sujets);

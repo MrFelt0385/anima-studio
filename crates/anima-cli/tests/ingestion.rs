@@ -60,7 +60,10 @@ fn le_runner_vide_la_file_contre_un_serveur_local() {
         let (mut c, _) = l.accept().unwrap();
         let req = lire_requete(&mut c);
         assert!(req.starts_with("POST /v1/chat/completions"), "{req}");
-        assert!(req.contains("snake plant"), "le prompt porte la session : {req}");
+        assert!(
+            req.contains("snake plant"),
+            "le prompt porte la session : {req}"
+        );
         let contenu = concat!(
             "{\"date\":\"2023-05-20\",\"sujet\":\"jardin\",\"quoi\":\"bought a snake plant\",\"statut\":\"fait\",\"citation\":\"I got a snake plant\"}\n",
             "{\"date\":\"2023-05-20\",\"sujet\":\"jardin\",\"quoi\":\"waters weekly\",\"statut\":\"plan\",\"citation\":\"water weekly\"}"

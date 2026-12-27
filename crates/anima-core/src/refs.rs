@@ -35,7 +35,10 @@ pub fn is_valid_ref(r: &str) -> bool {
     if bytes.len() != 10 || bytes[1] != b'-' {
         return false;
     }
-    let kind_ok = matches!(bytes[0], b'F' | b'D' | b'O' | b'S' | b'N' | b'R' | b'E' | b'A');
+    let kind_ok = matches!(
+        bytes[0],
+        b'F' | b'D' | b'O' | b'S' | b'N' | b'R' | b'E' | b'A'
+    );
     if !kind_ok {
         return false;
     }

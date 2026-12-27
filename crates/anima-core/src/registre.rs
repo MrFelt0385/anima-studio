@@ -77,22 +77,48 @@ impl Registre {
                 continue;
             }
             let p = &ev.payload;
-            let date = p.get("date").and_then(Value::as_str).unwrap_or("").to_string();
+            let date = p
+                .get("date")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
             if !crate::facts::date_ok(&date) {
-                out.problems.push(format!("{} : date invalide « {date} »", ev.ref_));
+                out.problems
+                    .push(format!("{} : date invalide « {date} »", ev.ref_));
                 continue;
             }
             out.occurrences.push(Occurrence {
                 repere: ev.ref_.clone(),
                 date,
-                sujet: p.get("sujet").and_then(Value::as_str).unwrap_or("").to_string(),
-                quoi: p.get("quoi").and_then(Value::as_str).unwrap_or("").to_string(),
-                statut: p.get("statut").and_then(Value::as_str).unwrap_or("fait").to_string(),
-                citation: p.get("citation").and_then(Value::as_str).unwrap_or("").to_string(),
-                source: p.get("source").and_then(Value::as_str).unwrap_or("").to_string(),
+                sujet: p
+                    .get("sujet")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string(),
+                quoi: p
+                    .get("quoi")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string(),
+                statut: p
+                    .get("statut")
+                    .and_then(Value::as_str)
+                    .unwrap_or("fait")
+                    .to_string(),
+                citation: p
+                    .get("citation")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string(),
+                source: p
+                    .get("source")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string(),
             });
         }
-        out.occurrences.sort_by(|a, b| a.date.cmp(&b.date).then(a.repere.cmp(&b.repere)));
+        out.occurrences
+            .sort_by(|a, b| a.date.cmp(&b.date).then(a.repere.cmp(&b.repere)));
         out
     }
 
@@ -150,7 +176,10 @@ pub fn ajouter(
                     == Some(quoi_norm.as_str())
         });
         if deja {
-            return Err(format!("doublon — occurrence déjà au journal ({date}, « {} »)", quoi.trim()));
+            return Err(format!(
+                "doublon — occurrence déjà au journal ({date}, « {} »)",
+                quoi.trim()
+            ));
         }
     }
     j.add(
@@ -181,7 +210,10 @@ mod tests {
             "anima-registre-{}-{}-{}",
             std::process::id(),
             tag,
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
         ));
         fs::create_dir_all(&d).unwrap();
         d
@@ -191,17 +223,56 @@ mod tests {
     fn le_registre_compte_et_filtre_par_date_et_sujet() {
         let d = tmp("base");
         let j = Journal::in_home(&d);
-        ajouter(&j, "2026-03-05", "plantes", "bought a snake plant", "fait", "I got a snake plant", "s1").unwrap();
-        ajouter(&j, "2026-03-20", "plantes", "bought a peace lily", "fait", "a peace lily", "s2").unwrap();
-        ajouter(&j, "2026-03-28", "plantes", "repot the basil", "plan", "I'll repot it", "s3").unwrap();
-        ajouter(&j, "2026-02-01", "projets", "started redoing the bathroom", "fait", "bathroom redo", "s4").unwrap();
+        ajouter(
+            &j,
+            "2026-03-05",
+            "plantes",
+            "bought a snake plant",
+            "fait",
+            "I got a snake plant",
+            "s1",
+        )
+        .unwrap();
+        ajouter(
+            &j,
+            "2026-03-20",
+            "plantes",
+            "bought a peace lily",
+            "fait",
+            "a peace lily",
+            "s2",
+        )
+        .unwrap();
+        ajouter(
+            &j,
+            "2026-03-28",
+            "plantes",
+            "repot the basil",
+            "plan",
+            "I'll repot it",
+            "s3",
+        )
+        .unwrap();
+        ajouter(
+            &j,
+            "2026-02-01",
+            "projets",
+            "started redoing the bathroom",
+            "fait",
+            "bathroom redo",
+            "s4",
+        )
+        .unwrap();
 
         let evs = j.read_all().unwrap();
         let reg = Registre::from_events(&evs);
         assert_eq!(reg.occurrences.len(), 4);
         assert_eq!(reg.occurrences[0].date, "2026-02-01");
 
-        let f = Filtre { sujet: Some("plantes".into()), ..Default::default() };
+        let f = Filtre {
+            sujet: Some("plantes".into()),
+            ..Default::default()
+        };
         assert_eq!(reg.compter(&f), 3);
         let f = Filtre {
             sujet: Some("plantes".into()),
@@ -210,7 +281,10 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(reg.compter(&f), 1);
-        let f = Filtre { statut: Some("plan".into()), ..Default::default() };
+        let f = Filtre {
+            statut: Some("plan".into()),
+            ..Default::default()
+        };
         assert_eq!(reg.compter(&f), 1);
     }
 
@@ -218,11 +292,38 @@ mod tests {
     fn doublon_date_quoi_refuse() {
         let d = tmp("doublon");
         let j = Journal::in_home(&d);
-        ajouter(&j, "2026-03-05", "plantes", "bought a snake plant", "fait", "c1", "s1").unwrap();
+        ajouter(
+            &j,
+            "2026-03-05",
+            "plantes",
+            "bought a snake plant",
+            "fait",
+            "c1",
+            "s1",
+        )
+        .unwrap();
         // même date + même quoi, à la casse et aux espaces près → refusé
-        assert!(ajouter(&j, "2026-03-05", "plantes", "  Bought a snake plant ", "fait", "c2", "s2").is_err());
+        assert!(ajouter(
+            &j,
+            "2026-03-05",
+            "plantes",
+            "  Bought a snake plant ",
+            "fait",
+            "c2",
+            "s2"
+        )
+        .is_err());
         // même quoi, autre date → accepté
-        assert!(ajouter(&j, "2026-03-06", "plantes", "bought a snake plant", "fait", "c3", "s3").is_ok());
+        assert!(ajouter(
+            &j,
+            "2026-03-06",
+            "plantes",
+            "bought a snake plant",
+            "fait",
+            "c3",
+            "s3"
+        )
+        .is_ok());
         assert_eq!(j.read_all().unwrap().len(), 2);
     }
 

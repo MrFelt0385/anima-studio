@@ -71,7 +71,10 @@ fn mcp_handshake_and_tools_list() {
     for want in ["anima_wake", "anima_dossier", "anima_search", "anima_why"] {
         assert!(names.contains(&want.to_string()), "missing tool {want}");
     }
-    assert!(!names.contains(&"anima_fact".to_string()), "write tool must be off by default");
+    assert!(
+        !names.contains(&"anima_fact".to_string()),
+        "write tool must be off by default"
+    );
 }
 
 #[test]
@@ -89,11 +92,15 @@ fn mcp_allow_write_exposes_fact_tool() {
 fn mcp_unknown_tool_is_an_error_result() {
     let h = home("unk");
     let msgs = vec![
-        r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"nope","arguments":{}}}"#.to_string(),
+        r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"nope","arguments":{}}}"#
+            .to_string(),
     ];
     let out = mcp_session(&h, &[], &msgs);
     assert_eq!(out[0]["result"]["isError"], true);
-    assert!(out[0]["result"]["content"][0]["text"].as_str().unwrap().contains("unknown tool"));
+    assert!(out[0]["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap()
+        .contains("unknown tool"));
 }
 
 #[test]
@@ -112,21 +119,35 @@ fn why_explains_a_fact_with_its_chain() {
     let h = home("why");
     let mk = |texte: &str, extra: &[&str]| {
         let mut c = Command::new(bin());
-        c.args(["fait", "new", "demo", texte, "--source", "s:test"]).args(extra).env("ANIMA_HOME", &h);
+        c.args(["fait", "new", "demo", texte, "--source", "s:test"])
+            .args(extra)
+            .env("ANIMA_HOME", &h);
         let o = c.output().unwrap();
         assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     };
     mk("première version", &[]);
-    let exp = Command::new(bin()).args(["export", "--format", "json"]).env("ANIMA_HOME", &h).output().unwrap();
+    let exp = Command::new(bin())
+        .args(["export", "--format", "json"])
+        .env("ANIMA_HOME", &h)
+        .output()
+        .unwrap();
     let facts: Vec<Value> = serde_json::from_slice(&exp.stdout).unwrap();
     let old = facts[0]["id"].as_str().unwrap().to_string();
     mk("seconde version", &["--remplace", &old]);
-    let out = Command::new(bin()).args(["why", &old]).env("ANIMA_HOME", &h).output().unwrap();
+    let out = Command::new(bin())
+        .args(["why", &old])
+        .env("ANIMA_HOME", &h)
+        .output()
+        .unwrap();
     assert!(out.status.success());
     let text = String::from_utf8_lossy(&out.stdout);
     assert!(text.contains("première version"), "{text}");
     assert!(text.contains("supplanté par"), "{text}");
-    let out2 = Command::new(bin()).args(["why", "F-ZZZZ9999"]).env("ANIMA_HOME", &h).output().unwrap();
+    let out2 = Command::new(bin())
+        .args(["why", "F-ZZZZ9999"])
+        .env("ANIMA_HOME", &h)
+        .output()
+        .unwrap();
     assert!(!out2.status.success());
 }
 
@@ -149,8 +170,15 @@ fn import_faits_from_json_is_idempotent() {
     assert!(s.contains("1 créé(s)"), "{s}");
     let o2 = run();
     let s2 = String::from_utf8_lossy(&o2.stdout);
-    assert!(s2.contains("0 créé(s)") && s2.contains("1 déjà présent(s)"), "{s2}");
-    let exp = Command::new(bin()).args(["export", "--format", "json"]).env("ANIMA_HOME", &h).output().unwrap();
+    assert!(
+        s2.contains("0 créé(s)") && s2.contains("1 déjà présent(s)"),
+        "{s2}"
+    );
+    let exp = Command::new(bin())
+        .args(["export", "--format", "json"])
+        .env("ANIMA_HOME", &h)
+        .output()
+        .unwrap();
     let facts: Vec<Value> = serde_json::from_slice(&exp.stdout).unwrap();
     assert_eq!(facts.len(), 1);
     assert_eq!(facts[0]["texte"], "le ciel est bleu");

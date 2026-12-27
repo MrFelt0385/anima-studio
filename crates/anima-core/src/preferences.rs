@@ -230,8 +230,12 @@ mod tests {
         let ps = from_events(&evs);
         assert_eq!(ps.len(), 2, "{ps:?}");
         assert!(ps.iter().all(|p| p.date == "2023-05-20"));
-        assert!(ps.iter().any(|p| p.texte.contains("I prefer tea") && p.nature == "aime"));
-        assert!(ps.iter().any(|p| p.texte.contains("My favorite color") && p.nature == "aime"));
+        assert!(ps
+            .iter()
+            .any(|p| p.texte.contains("I prefer tea") && p.nature == "aime"));
+        assert!(ps
+            .iter()
+            .any(|p| p.texte.contains("My favorite color") && p.nature == "aime"));
     }
 
     #[test]
@@ -244,20 +248,44 @@ mod tests {
 
     #[test]
     fn les_natures_sont_distinguees() {
-        assert_eq!(extraire("je n'aime pas le café").map(|(_, n)| n), Some("deteste"));
-        assert_eq!(extraire("j'aime pas le café").map(|(_, n)| n), Some("deteste"));
-        assert_eq!(extraire("je préfère quand tu écris court").map(|(_, n)| n), Some("condition"));
-        assert_eq!(extraire("d'habitude je prends le thé").map(|(_, n)| n), Some("habitude"));
-        assert_eq!(extraire("désormais je travaille le matin").map(|(_, n)| n), Some("changement"));
+        assert_eq!(
+            extraire("je n'aime pas le café").map(|(_, n)| n),
+            Some("deteste")
+        );
+        assert_eq!(
+            extraire("j'aime pas le café").map(|(_, n)| n),
+            Some("deteste")
+        );
+        assert_eq!(
+            extraire("je préfère quand tu écris court").map(|(_, n)| n),
+            Some("condition")
+        );
+        assert_eq!(
+            extraire("d'habitude je prends le thé").map(|(_, n)| n),
+            Some("habitude")
+        );
+        assert_eq!(
+            extraire("désormais je travaille le matin").map(|(_, n)| n),
+            Some("changement")
+        );
         assert_eq!(extraire("je préfère le thé").map(|(_, n)| n), Some("aime"));
-        assert_eq!(extraire("from now on I want short answers").map(|(_, n)| n), Some("changement"));
-        assert_eq!(extraire("I can't stand long meetings").map(|(_, n)| n), Some("deteste"));
+        assert_eq!(
+            extraire("from now on I want short answers").map(|(_, n)| n),
+            Some("changement")
+        );
+        assert_eq!(
+            extraire("I can't stand long meetings").map(|(_, n)| n),
+            Some("deteste")
+        );
     }
 
     #[test]
     fn les_marques_specifiques_passent_avant_les_generales() {
         // « je n'aime pas » avant « j'aime » : la négation ne doit pas être lue comme un goût
-        assert_eq!(extraire("je n'aime pas les longues réunions").map(|(m, _)| m), Some("je n'aime pas"));
+        assert_eq!(
+            extraire("je n'aime pas les longues réunions").map(|(m, _)| m),
+            Some("je n'aime pas")
+        );
         // « je préfère quand » avant « je préfère »
         assert_eq!(
             extraire("je préfère quand le code est commenté").map(|(m, _)| m),

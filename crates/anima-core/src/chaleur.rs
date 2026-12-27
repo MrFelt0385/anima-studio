@@ -62,7 +62,14 @@ pub fn trace_strength(touches: u32, recalls: u32) -> f64 {
 }
 
 /// Heat: trace strength × 0.5^(age/half-life), with consolidation of spaced recalls.
-pub fn heat_of(last_touch: &str, touches: u32, recalls: u32, last_recall: &str, gaps: &[f64], today: &str) -> f64 {
+pub fn heat_of(
+    last_touch: &str,
+    touches: u32,
+    recalls: u32,
+    last_recall: &str,
+    gaps: &[f64],
+    today: &str,
+) -> f64 {
     let mut strongest = last_touch;
     if let Some(dr) = date_ok(last_recall) {
         if date_ok(last_touch).map(|dl| dr >= dl).unwrap_or(true) {
@@ -82,10 +89,52 @@ pub fn heat_of(last_touch: &str, touches: u32, recalls: u32, last_recall: &str, 
 
 /// Max emotional charge of a topic (0..1), over the journal lines.
 pub fn charge(body: &str) -> f64 {
-    let pos = ["merci", "parfait", "super", "bien", "réussi", "gagné", "validé", "bravo", "content", "excellent", "succès", "résolu", "juste"];
-    let neg = ["faux", "erreur", "échec", "raté", "perdu", "non", "contredit", "bug", "cassé", "panne", "grave", "danger", "problème", "blocage", "refusée", "refusé"];
-    let urg = ["urgent", "maintenant", "vite", "immédiatement", "deadline", "échéance", "aujourd'hui"];
-    let stake = ["euros", "santé", "médecin", "juge", "tribunal", "avocat", "impôt", "amende", "contrat", "salaire", "retraite"];
+    let pos = [
+        "merci",
+        "parfait",
+        "super",
+        "bien",
+        "réussi",
+        "gagné",
+        "validé",
+        "bravo",
+        "content",
+        "excellent",
+        "succès",
+        "résolu",
+        "juste",
+    ];
+    let neg = [
+        "faux",
+        "erreur",
+        "échec",
+        "raté",
+        "perdu",
+        "non",
+        "contredit",
+        "bug",
+        "cassé",
+        "panne",
+        "grave",
+        "danger",
+        "problème",
+        "blocage",
+        "refusée",
+        "refusé",
+    ];
+    let urg = [
+        "urgent",
+        "maintenant",
+        "vite",
+        "immédiatement",
+        "deadline",
+        "échéance",
+        "aujourd'hui",
+    ];
+    let stake = [
+        "euros", "santé", "médecin", "juge", "tribunal", "avocat", "impôt", "amende", "contrat",
+        "salaire", "retraite",
+    ];
     let mut best: f64 = 0.0;
     for l in body.lines() {
         let l = l.trim();
@@ -93,42 +142,80 @@ pub fn charge(body: &str) -> f64 {
             continue;
         }
         let low = l.to_lowercase();
-        let ws: Vec<&str> = low.split(|c: char| !c.is_alphabetic()).filter(|w| !w.is_empty()).collect();
+        let ws: Vec<&str> = low
+            .split(|c: char| !c.is_alphabetic())
+            .filter(|w| !w.is_empty())
+            .collect();
         let cnt = |tab: &[&str]| ws.iter().filter(|w| tab.contains(&**w)).count() as f64;
         let val = ((cnt(&pos) + cnt(&neg)) / 2.0).min(1.0);
         let letters = l.chars().filter(|c| c.is_alphabetic()).count().max(1) as f64;
         let caps = l.chars().filter(|c| c.is_uppercase()).count() as f64 / letters;
         let marks = (l.chars().filter(|c| *c == '!' || *c == '?').count() as f64).min(3.0);
         let ev = (0.15 * marks + 0.7 * caps + 0.2 * cnt(&urg).min(2.0)).min(1.0);
-        let en = (0.2 * cnt(&stake) + if low.contains('€') || low.contains("euros") { 0.4 } else { 0.0 }).min(1.0);
+        let en = (0.2 * cnt(&stake)
+            + if low.contains('€') || low.contains("euros") {
+                0.4
+            } else {
+                0.0
+            })
+        .min(1.0);
         best = best.max(val).max(0.5 * ev + 0.3 * en).min(1.0);
     }
     (best * 100.0).round() / 100.0
 }
 
 fn nb_contacts(s: &Sujet) -> u32 {
-    let body = lire_note(Path::new(&s.fichier)).map(|n| n.body).unwrap_or_default();
-    let n = body.lines().filter(|l| l.trim().starts_with("- 20")).count() as u32;
+    let body = lire_note(Path::new(&s.fichier))
+        .map(|n| n.body)
+        .unwrap_or_default();
+    let n = body
+        .lines()
+        .filter(|l| l.trim().starts_with("- 20"))
+        .count() as u32;
     n.max(1)
 }
 
 /// Heat of a topic (touches = journal lines, recalls not tracked here).
 pub fn chaleur_sujet(s: &Sujet, today: &str) -> f64 {
-    let body = lire_note(Path::new(&s.fichier)).map(|n| n.body).unwrap_or_default();
-    let h = heat_of(&s.last_touch, nb_contacts(s).max(body.lines().filter(|l| l.trim().starts_with("- 20")).count() as u32), 0, "", &[], today);
+    let body = lire_note(Path::new(&s.fichier))
+        .map(|n| n.body)
+        .unwrap_or_default();
+    let h = heat_of(
+        &s.last_touch,
+        nb_contacts(s).max(
+            body.lines()
+                .filter(|l| l.trim().starts_with("- 20"))
+                .count() as u32,
+        ),
+        0,
+        "",
+        &[],
+        today,
+    );
     (h * (1.0 + 0.3 * charge(&body)) * 1000.0).round() / 1000.0
 }
 
 /// Past-due or upcoming deadlines (≤ horizon days), sorted by date.
-pub fn echeances_dues(sujets: &[Sujet], today: &str, horizon_days: i64) -> Vec<(String, String, String, i64)> {
-    let Some(d0) = date_ok(today) else { return Vec::new() };
+pub fn echeances_dues(
+    sujets: &[Sujet],
+    today: &str,
+    horizon_days: i64,
+) -> Vec<(String, String, String, i64)> {
+    let Some(d0) = date_ok(today) else {
+        return Vec::new();
+    };
     let lim = d0 + chrono::Duration::days(horizon_days.max(0));
     let mut out: Vec<(String, String, String, i64)> = Vec::new();
     for s in sujets {
         let e = s.echeance.trim().chars().take(10).collect::<String>();
         let Some(de) = date_ok(&e) else { continue };
         if de <= lim {
-            out.push((s.topic.clone(), s.title.clone(), e.clone(), (de - d0).num_days()));
+            out.push((
+                s.topic.clone(),
+                s.title.clone(),
+                e.clone(),
+                (de - d0).num_days(),
+            ));
         }
     }
     out.sort_by(|a, b| a.2.cmp(&b.2));
@@ -147,7 +234,11 @@ pub fn voyant(sujets: &[Sujet], topic: &str, today: &str) -> (String, String) {
         date_ok(&t.echeance).and_then(|de| date_ok(today).map(|d0| (de - d0).num_days()))
     };
     // age = days since last_touch
-    let fr = if t.last_touch.is_empty() { 0 } else { age_days(&t.last_touch, today).unwrap_or(0) };
+    let fr = if t.last_touch.is_empty() {
+        0
+    } else {
+        age_days(&t.last_touch, today).unwrap_or(0)
+    };
     if let Some(j) = jr {
         if j < 0 {
             return ("rouge".to_string(), format!("echeance depassee ({} j)", -j));
@@ -204,9 +295,27 @@ mod tests {
     #[test]
     fn echeances_and_voyant() {
         let s = vec![
-            Sujet { topic: "a".into(), title: "A".into(), echeance: "2026-12-20".into(), last_touch: "2026-12-22".into(), ..Default::default() },
-            Sujet { topic: "b".into(), title: "B".into(), echeance: "2026-12-28".into(), last_touch: "2026-12-22".into(), ..Default::default() },
-            Sujet { topic: "c".into(), title: "C".into(), echeance: "2027-06-01".into(), last_touch: "2026-12-22".into(), ..Default::default() },
+            Sujet {
+                topic: "a".into(),
+                title: "A".into(),
+                echeance: "2026-12-20".into(),
+                last_touch: "2026-12-22".into(),
+                ..Default::default()
+            },
+            Sujet {
+                topic: "b".into(),
+                title: "B".into(),
+                echeance: "2026-12-28".into(),
+                last_touch: "2026-12-22".into(),
+                ..Default::default()
+            },
+            Sujet {
+                topic: "c".into(),
+                title: "C".into(),
+                echeance: "2027-06-01".into(),
+                last_touch: "2026-12-22".into(),
+                ..Default::default()
+            },
         ];
         let e = echeances_dues(&s, "2026-12-22", 7);
         assert_eq!(e.len(), 2);

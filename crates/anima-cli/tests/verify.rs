@@ -26,19 +26,42 @@ fn home(tag: &str) -> PathBuf {
 fn export_journal_then_verify_offline_and_detect_tampering() {
     let h = home("src");
     let out = Command::new(bin())
-        .args(["fait", "new", "demo", "Le ciel est bleu", "--preuve", "etabli", "--source", "s:test"])
+        .args([
+            "fait",
+            "new",
+            "demo",
+            "Le ciel est bleu",
+            "--preuve",
+            "etabli",
+            "--source",
+            "s:test",
+        ])
         .env("ANIMA_HOME", &h)
         .output()
         .unwrap();
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
 
     let f = h.join("export.json");
     let out = Command::new(bin())
-        .args(["export", "--format", "journal", "--out", f.to_str().unwrap()])
+        .args([
+            "export",
+            "--format",
+            "journal",
+            "--out",
+            f.to_str().unwrap(),
+        ])
         .env("ANIMA_HOME", &h)
         .output()
         .unwrap();
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let txt = std::fs::read_to_string(&f).unwrap();
     assert!(txt.contains("\"format\": \"anima-journal\""));
     assert!(txt.contains("\"head\""));
@@ -50,7 +73,11 @@ fn export_journal_then_verify_offline_and_detect_tampering() {
         .env("ANIMA_HOME", &h2)
         .output()
         .unwrap();
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let s = String::from_utf8_lossy(&out.stdout);
     assert!(s.contains("verify ok"), "stdout: {s}");
 
@@ -70,18 +97,41 @@ fn export_journal_then_verify_offline_and_detect_tampering() {
 fn import_journal_restores_an_export_in_an_empty_home() {
     let h = home("src2");
     let out = Command::new(bin())
-        .args(["fait", "new", "demo", "Le ciel est bleu", "--preuve", "etabli", "--source", "s:test"])
+        .args([
+            "fait",
+            "new",
+            "demo",
+            "Le ciel est bleu",
+            "--preuve",
+            "etabli",
+            "--source",
+            "s:test",
+        ])
         .env("ANIMA_HOME", &h)
         .output()
         .unwrap();
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let f = h.join("export.json");
     let out = Command::new(bin())
-        .args(["export", "--format", "journal", "--out", f.to_str().unwrap()])
+        .args([
+            "export",
+            "--format",
+            "journal",
+            "--out",
+            f.to_str().unwrap(),
+        ])
         .env("ANIMA_HOME", &h)
         .output()
         .unwrap();
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
 
     let h2 = home("dst2");
     let out = Command::new(bin())
@@ -89,7 +139,11 @@ fn import_journal_restores_an_export_in_an_empty_home() {
         .env("ANIMA_HOME", &h2)
         .output()
         .unwrap();
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let s = String::from_utf8_lossy(&out.stdout);
     assert!(s.contains("chaîne vérifiée"), "{s}");
 

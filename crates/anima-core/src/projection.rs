@@ -46,7 +46,9 @@ fn yaml_val(v: &str) -> String {
     if v.is_empty() {
         return String::new();
     }
-    if v.contains(':') || v.starts_with(['[', '{', '"', '\'', '-', '?', '#', '&', '*', '!', '|', '>']) {
+    if v.contains(':')
+        || v.starts_with(['[', '{', '"', '\'', '-', '?', '#', '&', '*', '!', '|', '>'])
+    {
         format!("\"{}\"", v.replace('"', "\\\""))
     } else {
         v.to_string()
@@ -57,7 +59,10 @@ pub fn md_fait(f: &crate::facts::Fact) -> String {
     let mut s = String::new();
     s.push_str("---\n");
     s.push_str("type: fait\n");
-    s.push_str(&format!("title: {}\n", yaml_val(&f.texte.chars().take(70).collect::<String>())));
+    s.push_str(&format!(
+        "title: {}\n",
+        yaml_val(&f.texte.chars().take(70).collect::<String>())
+    ));
     s.push_str(&format!("id: {}\n", f.id));
     s.push_str(&format!("sujet: \"[[{}]]\"\n", f.sujet));
     s.push_str(&format!("status: {}\n", f.statut.as_str()));
@@ -74,7 +79,10 @@ pub fn md_fait(f: &crate::facts::Fact) -> String {
     s.push_str(&format!("origines: [{}]\n", f.origines.join(", ")));
     s.push_str(&format!("reserves: [{}]\n", f.reserves.join(" | ")));
     s.push_str(&format!("tags: [{}]\n", f.tags.join(", ")));
-    s.push_str(&format!("genere: {}\n", if f.acteur == "A-1" { "humain" } else { "agent" }));
+    s.push_str(&format!(
+        "genere: {}\n",
+        if f.acteur == "A-1" { "humain" } else { "agent" }
+    ));
     s.push_str("---\n\n");
     s.push_str(&f.texte);
     s.push('\n');
@@ -96,7 +104,9 @@ pub fn md_moc(st: &Facts) -> String {
     for f in &st.facts {
         sujets.insert(f.sujet.as_str());
     }
-    let mut s = String::from("# Projection ANIMA — MOC\n\nGénéré depuis le journal ; ne pas éditer à la main.\n\n");
+    let mut s = String::from(
+        "# Projection ANIMA — MOC\n\nGénéré depuis le journal ; ne pas éditer à la main.\n\n",
+    );
     for su in sujets {
         s.push_str(&format!("- [[{su}]] {}\n", sujets_de(st, su)));
     }
@@ -104,7 +114,11 @@ pub fn md_moc(st: &Facts) -> String {
 }
 
 fn sujets_de(st: &Facts, sujet: &str) -> String {
-    let f = st.facts.iter().filter(|f| f.sujet == sujet && f.statut == Statut::Vive).count();
+    let f = st
+        .facts
+        .iter()
+        .filter(|f| f.sujet == sujet && f.statut == Statut::Vive)
+        .count();
     format!("— {f} fait(s) vivant(s)")
 }
 
@@ -125,7 +139,11 @@ pub fn projeter(st: &Facts, racine: &Path) -> Result<usize, String> {
         sujets.insert(f.sujet.clone());
     }
     for su in &sujets {
-        std::fs::write(sujets_dir.join(format!("{}.md", slug(su, 4))), md_sujet(st, su)).map_err(|e| e.to_string())?;
+        std::fs::write(
+            sujets_dir.join(format!("{}.md", slug(su, 4))),
+            md_sujet(st, su),
+        )
+        .map_err(|e| e.to_string())?;
         n += 1;
     }
     std::fs::write(racine.join("Projection — MOC.md"), md_moc(st)).map_err(|e| e.to_string())?;
@@ -179,7 +197,10 @@ mod tests {
             "anima-proj-{}-{}-{}",
             std::process::id(),
             tag,
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
         ));
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -187,7 +208,10 @@ mod tests {
 
     #[test]
     fn slug_basic() {
-        assert_eq!(slug("Le déploiement est fixé au 15 janvier 2027.", 5), "le-deploiement-est-fixe-au");
+        assert_eq!(
+            slug("Le déploiement est fixé au 15 janvier 2027.", 5),
+            "le-deploiement-est-fixe-au"
+        );
         assert_eq!(slug("!!!", 5), "fait");
         assert_eq!(slug("Anima", 5), "anima");
     }

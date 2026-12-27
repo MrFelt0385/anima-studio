@@ -52,7 +52,11 @@ pub fn from_events(evs: &[Event]) -> Vec<Lien> {
                 source: e.objet.clone().unwrap_or_default(),
                 relation: p.get("relation").and_then(|v| v.as_str())?.to_string(),
                 cible: p.get("cible").and_then(|v| v.as_str())?.to_string(),
-                le: p.get("le").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+                le: p
+                    .get("le")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string(),
                 par: e.acteur.clone(),
                 ref_: e.ref_.clone(),
             })
@@ -60,8 +64,25 @@ pub fn from_events(evs: &[Event]) -> Vec<Lien> {
         .collect()
 }
 
+/// Les liens visibles pour un lecteur : un lien n'existe que si ses deux bouts sont dans
+/// la vue du lecteur (un fait privé d'un autre espace n'apparaît pas par un lien).
+pub fn from_events_pour(evs: &[Event], reg: &crate::acteurs::Registre, lecteur: &str) -> Vec<Lien> {
+    let st = Facts::from_events(evs).pour(reg, lecteur);
+    let visibles: HashSet<&str> = st.facts.iter().map(|f| f.id.as_str()).collect();
+    from_events(evs)
+        .into_iter()
+        .filter(|l| visibles.contains(l.source.as_str()) && visibles.contains(l.cible.as_str()))
+        .collect()
+}
+
 /// Creates a typed link between two living facts. Returns the event ref.
-pub fn creer(j: &Journal, source: &str, relation: &str, cible: &str, acteur: &str) -> Result<String, String> {
+pub fn creer(
+    j: &Journal,
+    source: &str,
+    relation: &str,
+    cible: &str,
+    acteur: &str,
+) -> Result<String, String> {
     if !relation_valide(relation) {
         return Err(format!(
             "relation inconnue : {relation} (connues : {})",
@@ -72,7 +93,9 @@ pub fn creer(j: &Journal, source: &str, relation: &str, cible: &str, acteur: &st
     let evs = j.read_all().map_err(|e| e.to_string())?;
     let st = Facts::from_events(&evs);
     for id in [source, cible] {
-        let f = st.get(id).ok_or_else(|| format!("fait introuvable : {id}"))?;
+        let f = st
+            .get(id)
+            .ok_or_else(|| format!("fait introuvable : {id}"))?;
         if f.statut != Statut::Vive {
             return Err(format!("{id} n'est pas vive ({})", f.statut.as_str()));
         }
@@ -171,6 +194,9 @@ mod tests {
         let r = creer(&j, &a, "depend_de", &b, "A-2").unwrap();
         crate::facts::retracte(&j, &r, "lien erroné", "A-1").unwrap();
         let evs = j.read_all().unwrap();
-        assert!(from_events(&evs).is_empty(), "le lien rétracté ne doit plus exister");
+        assert!(
+            from_events(&evs).is_empty(),
+            "le lien rétracté ne doit plus exister"
+        );
     }
 }

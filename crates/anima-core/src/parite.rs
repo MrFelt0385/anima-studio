@@ -74,18 +74,76 @@ pub fn decision_lines(text: &str, max_n: usize) -> Vec<String> {
 // --- emotions (heuristic, no model) ---------------------------------------
 
 const EMO_POS: &[&str] = &[
-    "merci", "parfait", "super", "bien", "réussi", "reussie", "gagné", "gagne", "validé", "valide",
-    "bravo", "content", "fière", "fier", "excellent", "avance", "progrès", "progres", "succès",
-    "succes", "résolu", "resolu", "conforme", "juste", "génial", "genial",
+    "merci",
+    "parfait",
+    "super",
+    "bien",
+    "réussi",
+    "reussie",
+    "gagné",
+    "gagne",
+    "validé",
+    "valide",
+    "bravo",
+    "content",
+    "fière",
+    "fier",
+    "excellent",
+    "avance",
+    "progrès",
+    "progres",
+    "succès",
+    "succes",
+    "résolu",
+    "resolu",
+    "conforme",
+    "juste",
+    "génial",
+    "genial",
 ];
 const EMO_NEG: &[&str] = &[
-    "faux", "erreur", "échec", "echec", "raté", "rate", "perdu", "perte", "non", "contredit", "bug",
-    "cassé", "casse", "panne", "grave", "danger", "problème", "probleme", "blocage", "bloqué",
-    "bloque", "refus", "refusé", "refuse", "urgence", "urgent", "urgente", "oublie", "oublié",
+    "faux",
+    "erreur",
+    "échec",
+    "echec",
+    "raté",
+    "rate",
+    "perdu",
+    "perte",
+    "non",
+    "contredit",
+    "bug",
+    "cassé",
+    "casse",
+    "panne",
+    "grave",
+    "danger",
+    "problème",
+    "probleme",
+    "blocage",
+    "bloqué",
+    "bloque",
+    "refus",
+    "refusé",
+    "refuse",
+    "urgence",
+    "urgent",
+    "urgente",
+    "oublie",
+    "oublié",
 ];
 const EMO_URG: &[&str] = &[
-    "urgent", "urgente", "maintenant", "vite", "immédiatement", "immediatement", "deadline",
-    "échéance", "echeance", "aujourd'hui", "dernier",
+    "urgent",
+    "urgente",
+    "maintenant",
+    "vite",
+    "immédiatement",
+    "immediatement",
+    "deadline",
+    "échéance",
+    "echeance",
+    "aujourd'hui",
+    "dernier",
 ];
 const EMO_STAKE: &[&str] = &[
     "€", "euro", "euros", "santé", "sante", "médecin", "medecin", "juge", "tribunal", "avocat",
@@ -135,7 +193,11 @@ pub fn emotion_label(text: &str) -> Emotion {
     let valence = arrondi(((pos - neg) / 2.0).clamp(-1.0, 1.0));
     let letters = text.chars().filter(|c| c.is_alphabetic()).count() as f64;
     let caps = text.chars().filter(|c| c.is_uppercase()).count() as f64 / letters.max(1.0);
-    let marks = text.chars().filter(|c| *c == '!' || *c == '?').count().min(3) as f64;
+    let marks = text
+        .chars()
+        .filter(|c| *c == '!' || *c == '?')
+        .count()
+        .min(3) as f64;
     let urgent = compte(&ws, EMO_URG) as f64;
     let mut arousal = 0.15 * marks + 0.7 * caps + 0.2 * urgent.min(2.0);
     if text.chars().count() > 300 {
@@ -152,13 +214,26 @@ pub fn emotion_label(text: &str) -> Emotion {
         stake += 0.3;
     }
     let enjeu = arrondi(stake.min(1.0));
-    let surprise = if Regex::new(r"contredit|contraire|alors que|mais").unwrap().is_match(&t) {
+    let surprise = if Regex::new(r"contredit|contraire|alors que|mais")
+        .unwrap()
+        .is_match(&t)
+    {
         0.5
     } else {
         0.0
     };
-    let saillance = arrondi((0.5 * eveil + 0.3 * enjeu + 0.2 * surprise).max(valence.abs()).min(1.0));
-    Emotion { valence, eveil, enjeu, surprise, saillance }
+    let saillance = arrondi(
+        (0.5 * eveil + 0.3 * enjeu + 0.2 * surprise)
+            .max(valence.abs())
+            .min(1.0),
+    );
+    Emotion {
+        valence,
+        eveil,
+        enjeu,
+        surprise,
+        saillance,
+    }
 }
 
 // --- constellation (anchors) -----------------------------------------------
@@ -244,7 +319,10 @@ pub fn response_uses_topic(dir: &Path, slug: &str, reponse: &str) -> bool {
     if ws.is_empty() {
         return false;
     }
-    let Some(s) = sujets::charger_sujets(dir).into_iter().find(|s| s.topic == slug) else {
+    let Some(s) = sujets::charger_sujets(dir)
+        .into_iter()
+        .find(|s| s.topic == slug)
+    else {
         return false;
     };
     let note = sujets::lire_note(Path::new(&s.fichier)).unwrap_or_default();
@@ -284,16 +362,104 @@ fn fold(s: &str) -> String {
 
 fn sup_stop_extra() -> &'static [&'static str] {
     &[
-        "mon", "ma", "mes", "ton", "ta", "tes", "son", "sa", "ses", "notre", "votre", "leur",
-        "leurs", "est", "sont", "suis", "sommes", "êtes", "étais", "était", "été", "être", "avoir",
-        "ai", "as", "a", "ont", "avons", "avez", "pour", "avec", "dans", "plus", "moins", "mais",
-        "donc", "tout", "tous", "toute", "toutes", "bien", "très", "fait", "faire", "cette", "cet",
-        "ces", "elle", "il", "nous", "vous", "quand", "combien", "encore", "depuis", "entre", "aussi",
-        "sans", "sous", "chez", "vers", "peut", "doit", "peuvent", "doivent", "veulent", "alors",
-        "quoi", "quel", "quelle", "dont", "lors", "ainsi", "selon", "après", "avant", "jadis",
-        "finalement", "désormais", "remplace", "corrige", "lieu", "passe", "nouveau", "nouvelle",
-        "ancien", "ancienne", "vrai", "maintenant", "aujourd", "hier", "demain", "chose", "truc",
-        "autre", "autres", "même", "mêmes",
+        "mon",
+        "ma",
+        "mes",
+        "ton",
+        "ta",
+        "tes",
+        "son",
+        "sa",
+        "ses",
+        "notre",
+        "votre",
+        "leur",
+        "leurs",
+        "est",
+        "sont",
+        "suis",
+        "sommes",
+        "êtes",
+        "étais",
+        "était",
+        "été",
+        "être",
+        "avoir",
+        "ai",
+        "as",
+        "a",
+        "ont",
+        "avons",
+        "avez",
+        "pour",
+        "avec",
+        "dans",
+        "plus",
+        "moins",
+        "mais",
+        "donc",
+        "tout",
+        "tous",
+        "toute",
+        "toutes",
+        "bien",
+        "très",
+        "fait",
+        "faire",
+        "cette",
+        "cet",
+        "ces",
+        "elle",
+        "il",
+        "nous",
+        "vous",
+        "quand",
+        "combien",
+        "encore",
+        "depuis",
+        "entre",
+        "aussi",
+        "sans",
+        "sous",
+        "chez",
+        "vers",
+        "peut",
+        "doit",
+        "peuvent",
+        "doivent",
+        "veulent",
+        "alors",
+        "quoi",
+        "quel",
+        "quelle",
+        "dont",
+        "lors",
+        "ainsi",
+        "selon",
+        "après",
+        "avant",
+        "jadis",
+        "finalement",
+        "désormais",
+        "remplace",
+        "corrige",
+        "lieu",
+        "passe",
+        "nouveau",
+        "nouvelle",
+        "ancien",
+        "ancienne",
+        "vrai",
+        "maintenant",
+        "aujourd",
+        "hier",
+        "demain",
+        "chose",
+        "truc",
+        "autre",
+        "autres",
+        "même",
+        "mêmes",
     ]
 }
 
@@ -346,7 +512,6 @@ pub fn supersede_target(live: &[(String, String)], new_text: &str) -> Option<Str
     }
 }
 
-
 /// "Clean" cut of a text (observations): normalized spaces, cut at a word.
 pub fn obs_cut(s: &str, maxc: usize) -> String {
     let ws = Regex::new(r"\s+").unwrap();
@@ -358,7 +523,10 @@ pub fn obs_cut(s: &str, maxc: usize) -> String {
     let head_len = std::cmp::max(1, maxc - 1);
     let head: String = ch[..head_len.min(ch.len())].iter().collect();
     let borne = |t: &str| -> String {
-        format!("{} …", t.trim_end_matches(|c| c == ' ' || c == ',' || c == ';' || c == ':' || c == '.'))
+        format!(
+            "{} …",
+            t.trim_end_matches(|c| c == ' ' || c == ',' || c == ';' || c == ':' || c == '.')
+        )
     };
     if let Some(i) = head.rfind(' ') {
         let k = head[..i].chars().count();
@@ -425,7 +593,11 @@ mod tests {
         assert!(b.starts_with("## Observations"));
         assert!(!b.contains(" · "));
         // A note over the floor limit (120 chars) is joined with " · " and cut.
-        let long = format!("## Observations\n- {}\n- {}", "x".repeat(80), "y".repeat(80));
+        let long = format!(
+            "## Observations\n- {}\n- {}",
+            "x".repeat(80),
+            "y".repeat(80)
+        );
         let bl = session_note_block(&long, 10);
         assert!(bl.contains(" · "));
         assert!(bl.chars().count() <= 120);
@@ -435,10 +607,19 @@ mod tests {
     #[test]
     fn supplantation_cible_unique() {
         let live = vec![
-            ("F-AAAAAAAA".to_string(), "Le disque dur externe de 2 To pour les sauvegardes".to_string()),
-            ("F-BBBBBBBB".to_string(), "Le wake contient trois sections".to_string()),
+            (
+                "F-AAAAAAAA".to_string(),
+                "Le disque dur externe de 2 To pour les sauvegardes".to_string(),
+            ),
+            (
+                "F-BBBBBBBB".to_string(),
+                "Le wake contient trois sections".to_string(),
+            ),
         ];
-        let c = supersede_target(&live, "Finalement le disque dur externe fait 4 To pour les sauvegardes");
+        let c = supersede_target(
+            &live,
+            "Finalement le disque dur externe fait 4 To pour les sauvegardes",
+        );
         assert_eq!(c.as_deref(), Some("F-AAAAAAAA"));
         assert!(supersede_target(&live, "Rien à voir avec tout ça").is_none());
         assert!(sup_mode("Finalement, on change"));
@@ -454,7 +635,11 @@ mod tests {
             "---\ntopic: demo\ntitle: Démo du wake\nancres: [anima, constellation]\nlast_touch: 2026-12-23\n---\n\n## Journal\n- 2026-12-20 — Le wake LIGHT contient trois sections.\n",
         )
         .unwrap();
-        let u = response_uses_topic(&dir, "demo", "Le wake LIGHT contient trois sections : thème, levier, voix.");
+        let u = response_uses_topic(
+            &dir,
+            "demo",
+            "Le wake LIGHT contient trois sections : thème, levier, voix.",
+        );
         assert!(u);
         assert!(!response_uses_topic(&dir, "demo", "Bonjour, rien à voir."));
         let c = constellation(&dir, "On parle de la constellation ici");

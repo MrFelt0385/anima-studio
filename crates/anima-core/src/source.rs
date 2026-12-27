@@ -53,12 +53,18 @@ pub fn cmd_source(db: &Path, sujets_dir: &Path, arg: &str, needle: &str) -> Resu
     let aiguille = needle.trim().to_string();
     if !arg.contains(':') {
         let Some(path) = sujets::trouver_fichier(sujets_dir, arg) else {
-            return Ok(format!("aucune référence pour « {arg} » (les lignes captées portent [s:…])"));
+            return Ok(format!(
+                "aucune référence pour « {arg} » (les lignes captées portent [s:…])"
+            ));
         };
         let note = sujets::lire_note(&path)?;
         match derniere_ref(&note.body) {
             Some(r) => rref = r,
-            None => return Ok(format!("aucune référence pour « {arg} » (les lignes captées portent [s:…])")),
+            None => {
+                return Ok(format!(
+                    "aucune référence pour « {arg} » (les lignes captées portent [s:…])"
+                ))
+            }
         }
     }
     // parse « s:<sess>/m:<id> » or « m:<id> »
@@ -79,14 +85,24 @@ pub fn cmd_source(db: &Path, sujets_dir: &Path, arg: &str, needle: &str) -> Resu
     if mid.is_none() && sess.is_empty() {
         return Ok(format!("référence incomplète : {rref}"));
     }
-    let cx = Connection::open_with_flags(db, OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(|e| e.to_string())?;
+    let cx = Connection::open_with_flags(db, OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .map_err(|e| e.to_string())?;
     let sql_cols = "SELECT id, session_id, role, COALESCE(content, ''), CAST(timestamp AS TEXT) FROM messages ";
     let mut lines: Vec<String> = Vec::new();
-    let mut extraire = |row: &rusqlite::Row<'_>| -> rusqlite::Result<(i64, String, String, String, String)> {
-        Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?))
-    };
+    let mut extraire =
+        |row: &rusqlite::Row<'_>| -> rusqlite::Result<(i64, String, String, String, String)> {
+            Ok((
+                row.get(0)?,
+                row.get(1)?,
+                row.get(2)?,
+                row.get(3)?,
+                row.get(4)?,
+            ))
+        };
     if let Some(m) = mid {
-        let mut st = cx.prepare(&format!("{sql_cols}WHERE id = ?1")).map_err(|e| e.to_string())?;
+        let mut st = cx
+            .prepare(&format!("{sql_cols}WHERE id = ?1"))
+            .map_err(|e| e.to_string())?;
         if let Ok(row) = st.query_row([m], &mut extraire) {
             lines.push(format_row(&row));
         }
@@ -101,14 +117,18 @@ pub fn cmd_source(db: &Path, sujets_dir: &Path, arg: &str, needle: &str) -> Resu
         }
     } else {
         let mut st = cx
-            .prepare(&format!("{sql_cols}WHERE session_id = ?1 ORDER BY id DESC LIMIT 1"))
+            .prepare(&format!(
+                "{sql_cols}WHERE session_id = ?1 ORDER BY id DESC LIMIT 1"
+            ))
             .map_err(|e| e.to_string())?;
         if let Ok(row) = st.query_row([sess.as_str()], &mut extraire) {
             lines.push(format_row(&row));
         }
     }
     if lines.is_empty() {
-        Ok(format!("aucun message trouvé pour {rref} (aiguille : {aiguille})"))
+        Ok(format!(
+            "aucun message trouvé pour {rref} (aiguille : {aiguille})"
+        ))
     } else {
         Ok(lines.join("\n"))
     }
@@ -117,28 +137,46 @@ pub fn cmd_source(db: &Path, sujets_dir: &Path, arg: &str, needle: &str) -> Resu
 fn format_row(r: &(i64, String, String, String, String)) -> String {
     let (id, sess, role, content, ts) = r;
     let court: String = content.chars().take(500).collect();
-    format!(
-        "[m:{id} · s:{sess} · {role} · {ts}]\n{}",
-        court.trim()
-    )
+    format!("[m:{id} · s:{sess} · {role} · {ts}]\n{}", court.trim())
 }
 
 /// verifier: the store answers a question, or records a dated absence.
-pub fn verifier(sujets_dir: &Path, question: &str, sujet: &str, date: &str) -> Result<String, String> {
+pub fn verifier(
+    sujets_dir: &Path,
+    question: &str,
+    sujet: &str,
+    date: &str,
+) -> Result<String, String> {
     let sujets = sujets::charger_sujets(sujets_dir);
     let ql = question.trim().to_lowercase();
     let ws = mots(&ql);
     let n_docs = sujets.len().max(1) as f64;
     let mut textes: Vec<(usize, String, String)> = Vec::new(); // (idx, full, body)
     for (i, s) in sujets.iter().enumerate() {
-        let body = sujets::lire_note(Path::new(&s.fichier)).map(|n| n.body).unwrap_or_default();
-        let full = format!("{} {} {} {} {}", s.title, s.cible, s.intention, s.prochain_pas, body).to_lowercase();
+        let body = sujets::lire_note(Path::new(&s.fichier))
+            .map(|n| n.body)
+            .unwrap_or_default();
+        let full = format!(
+            "{} {} {} {} {}",
+            s.title, s.cible, s.intention, s.prochain_pas, body
+        )
+        .to_lowercase();
         textes.push((i, full, body));
     }
     let mut idf: HashMap<String, f64> = HashMap::new();
     for w in &ws {
-        let df = textes.iter().filter(|(_, f, _)| f.contains(w.as_str())).count();
-        idf.insert(w.clone(), if df == 0 { 0.0 } else { (1.0 + n_docs / df as f64).ln() });
+        let df = textes
+            .iter()
+            .filter(|(_, f, _)| f.contains(w.as_str()))
+            .count();
+        idf.insert(
+            w.clone(),
+            if df == 0 {
+                0.0
+            } else {
+                (1.0 + n_docs / df as f64).ln()
+            },
+        );
     }
     let mut hits: Vec<(f64, usize, Vec<String>)> = Vec::new();
     for (i, full, body) in &textes {
@@ -161,7 +199,10 @@ pub fn verifier(sujets_dir: &Path, question: &str, sujet: &str, date: &str) -> R
             if s.chars().count() < 18 || s.starts_with('#') {
                 continue;
             }
-            let n = ws.iter().filter(|w| s.to_lowercase().contains(w.as_str())).count();
+            let n = ws
+                .iter()
+                .filter(|w| s.to_lowercase().contains(w.as_str()))
+                .count();
             if n > 0 {
                 lignes.push((n, s.to_string()));
             }
@@ -173,10 +214,14 @@ pub fn verifier(sujets_dir: &Path, question: &str, sujet: &str, date: &str) -> R
     if hits.is_empty() {
         // absence on the requested topic, otherwise the hottest one (most recent last_touch)
         let cible = if !sujet.trim().is_empty() {
-            sujets::trouver_fichier(sujets_dir, sujet).and_then(|p| p.file_stem().map(|s| s.to_string_lossy().to_string()))
+            sujets::trouver_fichier(sujets_dir, sujet)
+                .and_then(|p| p.file_stem().map(|s| s.to_string_lossy().to_string()))
                 .or_else(|| sujets::get(&sujets, sujet).map(|s| s.topic.clone()))
         } else {
-            sujets.iter().max_by(|a, b| a.last_touch.cmp(&b.last_touch)).map(|s| s.topic.clone())
+            sujets
+                .iter()
+                .max_by(|a, b| a.last_touch.cmp(&b.last_touch))
+                .map(|s| s.topic.clone())
         };
         if let Some(c) = cible {
             if sujets::get(&sujets, &c).is_some() {
@@ -186,14 +231,24 @@ pub fn verifier(sujets_dir: &Path, question: &str, sujet: &str, date: &str) -> R
                 ));
             }
         }
-        return Ok(format!("Absent de la mémoire au {date} : aucune trace pour « {question} »."));
+        return Ok(format!(
+            "Absent de la mémoire au {date} : aucune trace pour « {question} »."
+        ));
     }
-    let mut out = format!("VÉRIFIÉ — « {question} » : le magasin sait ({} sujet(s))\n", hits.len());
+    let mut out = format!(
+        "VÉRIFIÉ — « {question} » : le magasin sait ({} sujet(s))\n",
+        hits.len()
+    );
     for (_, i, lignes) in hits.iter().take(2) {
         let s = &sujets[*i];
-        let age = crate::chaleur::age_label(crate::chaleur::age_days(&s.last_touch, date).unwrap_or(0) as f64);
+        let age = crate::chaleur::age_label(
+            crate::chaleur::age_days(&s.last_touch, date).unwrap_or(0) as f64,
+        );
         let tier = crate::chaleur::tier_of(&s.last_touch, date);
-        out.push_str(&format!("\n[{}] {}  ({}, {})\n", s.topic, s.title, tier, age));
+        out.push_str(&format!(
+            "\n[{}] {}  ({}, {})\n",
+            s.topic, s.title, tier, age
+        ));
         for l in lignes {
             let court: String = l.chars().take(220).collect();
             out.push_str(&format!("   · {court}\n"));
@@ -211,7 +266,10 @@ mod tests {
             "anima-src-{}-{}-{}",
             std::process::id(),
             tag,
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
         ));
         std::fs::create_dir_all(&d).unwrap();
         d
@@ -246,9 +304,17 @@ mod tests {
         let r = verifier(&d, "sur quel port tourne le cockpit ?", "", "2026-12-22").unwrap();
         assert!(r.contains("VÉRIFIÉ"), "{r}");
         assert!(r.contains("port 3001"), "{r}");
-        let a = verifier(&d, "quel est le mot de passe du wifi ?", "demo", "2026-12-22").unwrap();
+        let a = verifier(
+            &d,
+            "quel est le mot de passe du wifi ?",
+            "demo",
+            "2026-12-22",
+        )
+        .unwrap();
         assert!(a.contains("Absent de la mémoire au 2026-12-22"), "{a}");
         let n = sujets::lire_note(&d.join("demo.md")).unwrap();
-        assert!(sujets::extract_absences(&n.body).iter().any(|x| x.contains("mot de passe")));
+        assert!(sujets::extract_absences(&n.body)
+            .iter()
+            .any(|x| x.contains("mot de passe")));
     }
 }

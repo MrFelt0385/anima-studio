@@ -24,5 +24,8 @@ fn journal_v1_golden_detects_a_changed_byte() {
     let mut doc: Value = serde_json::from_str(GOLDEN).unwrap();
     doc["events"][0]["payload"]["texte"] = Value::String("Le ciel est rouge le matin.".into());
     let events: Vec<Event> = serde_json::from_value(doc["events"].clone()).unwrap();
-    assert!(verifier_evenements(&events).is_err(), "a modified byte must break the hash");
+    assert!(
+        verifier_evenements(&events).is_err(),
+        "a modified byte must break the hash"
+    );
 }

@@ -53,8 +53,18 @@ impl Ordonnance {
             Soin::Ecarter { fait, motif } => format!("écarter {fait} ({motif})"),
             Soin::ALaMain { geste } => format!("à la main : {geste}"),
         };
-        format!("  {} [{}{}] {}\n      soin : {}", self.id, self.genre,
-            if self.applicable() { "" } else { ", à la main" }, self.constat, quoi)
+        format!(
+            "  {} [{}{}] {}\n      soin : {}",
+            self.id,
+            self.genre,
+            if self.applicable() {
+                ""
+            } else {
+                ", à la main"
+            },
+            self.constat,
+            quoi
+        )
     }
 
     pub fn to_json(&self) -> Value {
@@ -72,7 +82,11 @@ impl Ordonnance {
 
 fn court(t: &str, n: usize) -> String {
     let s: String = t.chars().take(n).collect();
-    if t.chars().count() > n { format!("{s}…") } else { s }
+    if t.chars().count() > n {
+        format!("{s}…")
+    } else {
+        s
+    }
 }
 
 /// Construit les ordonnances, dans l'ordre de gravité : doublons, périmés, contestés,
@@ -82,41 +96,80 @@ pub fn diagnostiquer(s: &Sante, facts: &Facts, sujets: &[Sujet], today: &str) ->
     let mut n = 0usize;
     let mut pousser = |genre: &str, constat: String, soin: Soin| {
         n += 1;
-        out.push(Ordonnance { id: format!("O{n}"), genre: genre.to_string(), constat, soin });
+        out.push(Ordonnance {
+            id: format!("O{n}"),
+            genre: genre.to_string(),
+            constat,
+            soin,
+        });
     };
     for (a, b) in &s.doublons {
         // on garde le plus récent ; à défaut, le premier cité
         let (fa, fb) = (facts.get(a), facts.get(b));
         let (garde, ancien) = match (fa, fb) {
             (Some(x), Some(y)) => {
-                if y.valide_du > x.valide_du { (b.clone(), a.clone()) } else { (a.clone(), b.clone()) }
+                if y.valide_du > x.valide_du {
+                    (b.clone(), a.clone())
+                } else {
+                    (a.clone(), b.clone())
+                }
             }
             _ => (a.clone(), b.clone()),
         };
         let texte = fa.map(|f| f.texte.clone()).unwrap_or_default();
-        pousser("doublon", format!("{a} ≈ {b} — « {} »", court(&texte, 70)), Soin::Fusionner { garde, ancien });
+        pousser(
+            "doublon",
+            format!("{a} ≈ {b} — « {} »", court(&texte, 70)),
+            Soin::Fusionner { garde, ancien },
+        );
     }
     for id in &s.perimes {
         let texte = facts.get(id).map(|f| f.texte.clone()).unwrap_or_default();
-        pousser("périmé", format!("{id} — « {} »", court(&texte, 70)),
-            Soin::Ecarter { fait: id.clone(), motif: "périmé (validité dépassée)".to_string() });
+        pousser(
+            "périmé",
+            format!("{id} — « {} »", court(&texte, 70)),
+            Soin::Ecarter {
+                fait: id.clone(),
+                motif: "périmé (validité dépassée)".to_string(),
+            },
+        );
     }
     for id in &s.contestes {
         let texte = facts.get(id).map(|f| f.texte.clone()).unwrap_or_default();
-        pousser("contesté", format!("{id} — « {} »", court(&texte, 70)),
-            Soin::ALaMain { geste: format!("arbitrer {id} : apporter une preuve ou écarter") });
+        pousser(
+            "contesté",
+            format!("{id} — « {} »", court(&texte, 70)),
+            Soin::ALaMain {
+                geste: format!("arbitrer {id} : apporter une preuve ou écarter"),
+            },
+        );
     }
     for (id, sujet) in &s.orphelins {
-        pousser("orphelin", format!("{id} porte le sujet inconnu « {sujet} »"),
-            Soin::ALaMain { geste: format!("rattacher {id} à un sujet existant ou créer « {sujet} »") });
+        pousser(
+            "orphelin",
+            format!("{id} porte le sujet inconnu « {sujet} »"),
+            Soin::ALaMain {
+                geste: format!("rattacher {id} à un sujet existant ou créer « {sujet} »"),
+            },
+        );
     }
     for (topic, date) in &s.echeances_depassees {
-        pousser("échéance", format!("{topic} — échéance {date} dépassée"),
-            Soin::ALaMain { geste: format!("repousser ou clore l'échéance de {topic}") });
+        pousser(
+            "échéance",
+            format!("{topic} — échéance {date} dépassée"),
+            Soin::ALaMain {
+                geste: format!("repousser ou clore l'échéance de {topic}"),
+            },
+        );
     }
     for topic in &s.sans_fait {
-        pousser("sujet vide", format!("{topic} n'a aucun fait"),
-            Soin::ALaMain { geste: format!("alimenter {topic} : ajouter un fait ou retirer le sujet") });
+        pousser(
+            "sujet vide",
+            format!("{topic} n'a aucun fait"),
+            Soin::ALaMain {
+                geste: format!("alimenter {topic} : ajouter un fait ou retirer le sujet"),
+            },
+        );
     }
     let _ = (today, Preuve::Etabli, Statut::Vive, sujets);
     out
@@ -127,10 +180,19 @@ pub fn diagnostiquer(s: &Sante, facts: &Facts, sujets: &[Sujet], today: &str) ->
 pub fn appliquer(j: &Journal, o: &Ordonnance, today: &str) -> Result<String, String> {
     match &o.soin {
         Soin::Fusionner { garde, ancien } => {
-            j.add("fait_supplante", "A-2", Some(ancien), Some(garde), None,
-                json!({"par": garde, "le": today}))
-                .map_err(|e| e.to_string())?;
-            Ok(format!("{} : {ancien} supplanté par {garde} (doublon fusionné)", o.id))
+            j.add(
+                "fait_supplante",
+                "A-2",
+                Some(ancien),
+                Some(garde),
+                None,
+                json!({"par": garde, "le": today}),
+            )
+            .map_err(|e| e.to_string())?;
+            Ok(format!(
+                "{} : {ancien} supplanté par {garde} (doublon fusionné)",
+                o.id
+            ))
         }
         Soin::Ecarter { fait, motif } => {
             crate::facts::ecarter(j, fait, motif, "A-2")?;
@@ -139,7 +201,6 @@ pub fn appliquer(j: &Journal, o: &Ordonnance, today: &str) -> Result<String, Str
         Soin::ALaMain { geste } => Err(format!("{} : à la main — {geste}", o.id)),
     }
 }
-
 
 /// Le dossier à donner à un lecteur LLM (JSON) : les faits vivants et la carte des sujets.
 /// Le moteur reste sans LLM : c'est un runner extérieur qui lit ce dossier, propose des
@@ -155,11 +216,16 @@ pub fn dossier(facts: &Facts, sujets: &[Sujet], today: &str) -> String {
             "source": f.source, "texte": f.texte,
         }));
     }
-    let sujets: Vec<Value> = sujets.iter().map(|s| json!({
-        "topic": s.topic, "title": s.title, "cible": s.cible,
-        "prochain_pas": s.prochain_pas, "echeance": s.echeance,
-        "last_touch": s.last_touch,
-    })).collect();
+    let sujets: Vec<Value> = sujets
+        .iter()
+        .map(|s| {
+            json!({
+                "topic": s.topic, "title": s.title, "cible": s.cible,
+                "prochain_pas": s.prochain_pas, "echeance": s.echeance,
+                "last_touch": s.last_touch,
+            })
+        })
+        .collect();
     serde_json::to_string_pretty(&json!({"today": today, "faits": faits, "sujets": sujets}))
         .unwrap_or_default()
 }
@@ -168,30 +234,70 @@ pub fn dossier(facts: &Facts, sujets: &[Sujet], today: &str) -> String {
 /// "soin": {"type": "fusionner"|"ecarter"|"a_la_main", ...}}]}`. Numérotées L1, L2…
 /// Rien n'est appliqué ici : le CLI les montre et n'écrit que sur `--appliquer L1`.
 pub fn lire_propositions(txt: &str) -> Result<Vec<Ordonnance>, String> {
-    let debut = txt.find('{').ok_or_else(|| "aucun JSON dans les propositions".to_string())?;
+    let debut = txt
+        .find('{')
+        .ok_or_else(|| "aucun JSON dans les propositions".to_string())?;
     let fin = txt.rfind('}').ok_or_else(|| "JSON incomplet".to_string())?;
-    let v: Value = serde_json::from_str(&txt[debut..=fin]).map_err(|e| format!("JSON invalide : {e}"))?;
-    let arr = v.get("ordonnances").and_then(|x| x.as_array()).cloned().unwrap_or_default();
+    let v: Value =
+        serde_json::from_str(&txt[debut..=fin]).map_err(|e| format!("JSON invalide : {e}"))?;
+    let arr = v
+        .get("ordonnances")
+        .and_then(|x| x.as_array())
+        .cloned()
+        .unwrap_or_default();
     let mut out = Vec::new();
     for (i, o) in arr.iter().enumerate() {
-        let genre = o.get("genre").and_then(|x| x.as_str()).unwrap_or("lecteur").to_string();
-        let constat = o.get("constat").and_then(|x| x.as_str()).unwrap_or("").to_string();
+        let genre = o
+            .get("genre")
+            .and_then(|x| x.as_str())
+            .unwrap_or("lecteur")
+            .to_string();
+        let constat = o
+            .get("constat")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_string();
         let s = o.get("soin").cloned().unwrap_or(Value::Null);
         let ty = s.get("type").and_then(|x| x.as_str()).unwrap_or("");
         let soin = match ty {
             "fusionner" => Soin::Fusionner {
-                garde: s.get("garde").and_then(|x| x.as_str()).unwrap_or("").to_string(),
-                ancien: s.get("ancien").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+                garde: s
+                    .get("garde")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string(),
+                ancien: s
+                    .get("ancien")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string(),
             },
             "ecarter" => Soin::Ecarter {
-                fait: s.get("fait").and_then(|x| x.as_str()).unwrap_or("").to_string(),
-                motif: s.get("motif").and_then(|x| x.as_str()).unwrap_or("conflit proposé").to_string(),
+                fait: s
+                    .get("fait")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string(),
+                motif: s
+                    .get("motif")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("conflit proposé")
+                    .to_string(),
             },
             _ => Soin::ALaMain {
-                geste: s.get("geste").and_then(|x| x.as_str()).unwrap_or("à préciser").to_string(),
+                geste: s
+                    .get("geste")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("à préciser")
+                    .to_string(),
             },
         };
-        out.push(Ordonnance { id: format!("L{}", i + 1), genre, constat, soin });
+        out.push(Ordonnance {
+            id: format!("L{}", i + 1),
+            genre,
+            constat,
+            soin,
+        });
     }
     Ok(out)
 }
@@ -205,7 +311,10 @@ mod tests {
         let d = std::env::temp_dir().join(format!(
             "anima-docteur-{tag}-{}-{}",
             std::process::id(),
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
         ));
         std::fs::create_dir_all(&d).unwrap();
         (Journal::in_home(&d), d)
@@ -215,13 +324,27 @@ mod tests {
     fn prefixe_du_plus_recent_est_garde() {
         let (j, _d) = journal_vide("garde");
         for (t, v) in [
-            ("Le vélo Barnabé dort dans l'atelier près du mur", "2026-12-20"),
-            ("Le vélo Barnabé dort dans l'atelier près du mur rouge", "2026-12-24"),
+            (
+                "Le vélo Barnabé dort dans l'atelier près du mur",
+                "2026-12-20",
+            ),
+            (
+                "Le vélo Barnabé dort dans l'atelier près du mur rouge",
+                "2026-12-24",
+            ),
         ] {
-            crate::arbitre::soumettre(&j, &NewFact {
-                sujet: "velo".into(), texte: t.into(), preuve: Preuve::Rapporte,
-                source: "s:t".into(), valide_du: v.into(), ..Default::default()
-            }).unwrap();
+            crate::arbitre::soumettre(
+                &j,
+                &NewFact {
+                    sujet: "velo".into(),
+                    texte: t.into(),
+                    preuve: Preuve::Rapporte,
+                    source: "s:t".into(),
+                    valide_du: v.into(),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
         }
         let facts = Facts::from_events(&j.read_all().unwrap());
         let s = crate::sante::rapport(&facts, &[], "2026-12-25", 30);
@@ -239,15 +362,27 @@ mod tests {
     #[test]
     fn ecarte_un_perime_et_le_journal_porte_le_soin() {
         let (j, _d) = journal_vide("perime");
-        crate::arbitre::soumettre(&j, &NewFact {
-            sujet: "s".into(), texte: "Un fait fini".into(), preuve: Preuve::Rapporte,
-            source: "s:t".into(), ..Default::default()
-        }).unwrap();
+        crate::arbitre::soumettre(
+            &j,
+            &NewFact {
+                sujet: "s".into(),
+                texte: "Un fait fini".into(),
+                preuve: Preuve::Rapporte,
+                source: "s:t".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
         let facts = Facts::from_events(&j.read_all().unwrap());
         let id = facts.facts[0].id.clone();
         let o = Ordonnance {
-            id: "O1".into(), genre: "périmé".into(), constat: String::new(),
-            soin: Soin::Ecarter { fait: id.clone(), motif: "périmé (validité dépassée)".into() },
+            id: "O1".into(),
+            genre: "périmé".into(),
+            constat: String::new(),
+            soin: Soin::Ecarter {
+                fait: id.clone(),
+                motif: "périmé (validité dépassée)".into(),
+            },
         };
         let ligne = appliquer(&j, &o, "2026-12-25").unwrap();
         assert!(ligne.contains("écarté"));
@@ -266,7 +401,10 @@ mod tests {
         assert!(os[0].applicable());
         assert_eq!(os[1].id, "L2");
         match &os[1].soin {
-            Soin::Fusionner { garde, ancien } => { assert_eq!(garde, "F-4"); assert_eq!(ancien, "F-3"); }
+            Soin::Fusionner { garde, ancien } => {
+                assert_eq!(garde, "F-4");
+                assert_eq!(ancien, "F-3");
+            }
             autre => panic!("attendu Fusionner, reçu {autre:?}"),
         }
     }

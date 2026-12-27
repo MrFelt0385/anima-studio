@@ -20,15 +20,17 @@ pub fn stop_pub() -> &'static [&'static str] {
 
 fn stop() -> &'static [&'static str] {
     &[
-        "voir", "vois", "voyons", "let", "go", "stp", "svp", "plait", "plaît", "check", "test", "tests", "fais", "faut",
-        "veux", "peux", "dois", "sais", "viens", "mets", "prends", "donne", "parle", "dis", "dire", "allez", "dans",
-        "pour", "avec", "quoi", "quel", "quelle", "quels", "quelles", "comment", "pourquoi", "est", "sont", "les", "des",
-        "une", "aux", "par", "sur", "que", "qui", "fait", "faire", "cette", "tout", "tous", "toute", "toutes", "elle",
-        "elles", "nous", "vous", "mais", "donc", "alors", "quand", "combien", "encore", "depuis", "entre", "leur",
-        "leurs", "même", "aussi", "plus", "moins", "sans", "sous", "chez", "vers", "peut", "doit", "doivent",
-        "peuvent", "veulent", "faits", "faites", "devient", "être", "avoir", "était", "sera", "bien", "très",
-        "toujours", "jamais", "rien", "voilà", "oui", "non", "merci", "salut", "bonjour", "devoir", "vouloir",
-        "savoir", "après", "avant", "selon", "ainsi", "celui", "celle", "ceux", "celles", "dont", "lors",
+        "voir", "vois", "voyons", "let", "go", "stp", "svp", "plait", "plaît", "check", "test",
+        "tests", "fais", "faut", "veux", "peux", "dois", "sais", "viens", "mets", "prends",
+        "donne", "parle", "dis", "dire", "allez", "dans", "pour", "avec", "quoi", "quel", "quelle",
+        "quels", "quelles", "comment", "pourquoi", "est", "sont", "les", "des", "une", "aux",
+        "par", "sur", "que", "qui", "fait", "faire", "cette", "tout", "tous", "toute", "toutes",
+        "elle", "elles", "nous", "vous", "mais", "donc", "alors", "quand", "combien", "encore",
+        "depuis", "entre", "leur", "leurs", "même", "aussi", "plus", "moins", "sans", "sous",
+        "chez", "vers", "peut", "doit", "doivent", "peuvent", "veulent", "faits", "faites",
+        "devient", "être", "avoir", "était", "sera", "bien", "très", "toujours", "jamais", "rien",
+        "voilà", "oui", "non", "merci", "salut", "bonjour", "devoir", "vouloir", "savoir", "après",
+        "avant", "selon", "ainsi", "celui", "celle", "ceux", "celles", "dont", "lors",
     ]
 }
 
@@ -148,7 +150,10 @@ fn phrases(text: &str) -> Vec<String> {
 
 fn norm_sentence(s: &str) -> String {
     let r = rx(r"[ \t]+");
-    r.replace_all(s.trim(), " ").trim().trim_matches(|c: char| c == ' ' || c == '"' || c == '\'' || c == '«' || c == '»').to_string()
+    r.replace_all(s.trim(), " ")
+        .trim()
+        .trim_matches(|c: char| c == ' ' || c == '"' || c == '\'' || c == '«' || c == '»')
+        .to_string()
 }
 
 fn majuscule(s: &str) -> String {
@@ -163,36 +168,75 @@ fn majuscule(s: &str) -> String {
 /// Durable assertions of a human text, without LLM (≤ max_n, precision first).
 pub fn extract_assertions(text: &str, max_n: usize) -> Vec<Assertion> {
     let lead = rx(r"^\s*(?:[-*•>]+|\d+[.)])\s+");
-    let interro_start = rx(r"(?i)^(?:est-ce|quand|comment|pourquoi|o[ùu]|quel|quelle|quels|quelles|qui|tu\s+|peux-tu|pourrais-tu)\b");
-    let interro_any = rx(r"(?i)\b(?:saurais[- ]tu|sais[- ]tu|peux[- ]tu|pourrais[- ]tu|est[- ]ce|qu['’]est[- ]ce|comment|pourquoi|combien|quand|o[ùu]|quel|quelle|quels|quelles)\b");
+    let interro_start = rx(
+        r"(?i)^(?:est-ce|quand|comment|pourquoi|o[ùu]|quel|quelle|quels|quelles|qui|tu\s+|peux-tu|pourrais-tu)\b",
+    );
+    let interro_any = rx(
+        r"(?i)\b(?:saurais[- ]tu|sais[- ]tu|peux[- ]tu|pourrais[- ]tu|est[- ]ce|qu['’]est[- ]ce|comment|pourquoi|combien|quand|o[ùu]|quel|quelle|quels|quelles)\b",
+    );
     let ticker_nu = rx(r"\bactions?\s+[A-Z]{2,6}\b");
     let isin = rx(r"\b[A-Z]{2}[A-Z0-9]{9}[0-9]\b");
     let pref_que = rx(r"(?i)\b(?:je\s+)?pr[ée]f[èe]re\s+que\s+(?:tu|vous)\b");
-    let reproche = rx(r"(?i)\b(?:tu|vous)\s+(?:m['’]|me\b|as\b|es\b|dois\b|peux\b|fais\b|sois\b|reste)");
-    let drop = rx(r"(?i)\b(?:je\s+pense\s+que|je\s+crois\s+que|il\s+me\s+semble|peut-[êe]tre|est-ce\s+que|qu['’]est-ce|tu\s+peux|tu\s+pourrais|pourrais-tu|peux-tu|je\s+voudrais|j['’]aimerais)\b");
-    let req = rx(r"(?i)\b(?:je\s+(?:veux|souhaite)\s+que\s+(?:tu|vous|on|le|la|les)\b|peux-tu|pourrais-tu|tu\s+peux|tu\s+pourrais)\b");
-    let memo = rx(r"(?i)\b(?:souviens[- ]toi|retiens|rappelle[- ]toi|m[ée]morise|garde en (?:t[êe]te|m[ée]moire))\s+(?:bien\s+|de\s+)?que\s+(.+)$");
-    let pref = rx(r"(?i)\bje\s+(?:pr[ée]f[èe]re|ne\s+pr[ée]f[èe]re\s+pas|ne\s+veux\s+(?:pas|plus)|ne\s+souhaite\s+pas|d[ée]teste|aime|n['’]aime\s+pas|utilise|travaille\s+(?:chez|pour|[àa]|dans)|m['’]appelle)\b");
-    let pref_fort = rx(r"(?i)\bje\s+(?:veux|souhaite)\s+(?:toujours|jamais|plut[ôo]t|d[ée]sormais|syst[ée]matiquement|absolument)\b");
-    let poss = rx(r"(?i)\b(?:mon|ma|mes)\s+([^,.;:!?]{2,60}?)\s+(?:est|sont|a|ont|co[ûu]te|p[èe]se|s['’]appelle|reste|sera|[ée]tait|vaut)\b");
+    let reproche =
+        rx(r"(?i)\b(?:tu|vous)\s+(?:m['’]|me\b|as\b|es\b|dois\b|peux\b|fais\b|sois\b|reste)");
+    let drop = rx(
+        r"(?i)\b(?:je\s+pense\s+que|je\s+crois\s+que|il\s+me\s+semble|peut-[êe]tre|est-ce\s+que|qu['’]est-ce|tu\s+peux|tu\s+pourrais|pourrais-tu|peux-tu|je\s+voudrais|j['’]aimerais)\b",
+    );
+    let req = rx(
+        r"(?i)\b(?:je\s+(?:veux|souhaite)\s+que\s+(?:tu|vous|on|le|la|les)\b|peux-tu|pourrais-tu|tu\s+peux|tu\s+pourrais)\b",
+    );
+    let memo = rx(
+        r"(?i)\b(?:souviens[- ]toi|retiens|rappelle[- ]toi|m[ée]morise|garde en (?:t[êe]te|m[ée]moire))\s+(?:bien\s+|de\s+)?que\s+(.+)$",
+    );
+    let pref = rx(
+        r"(?i)\bje\s+(?:pr[ée]f[èe]re|ne\s+pr[ée]f[èe]re\s+pas|ne\s+veux\s+(?:pas|plus)|ne\s+souhaite\s+pas|d[ée]teste|aime|n['’]aime\s+pas|utilise|travaille\s+(?:chez|pour|[àa]|dans)|m['’]appelle)\b",
+    );
+    let pref_fort = rx(
+        r"(?i)\bje\s+(?:veux|souhaite)\s+(?:toujours|jamais|plut[ôo]t|d[ée]sormais|syst[ée]matiquement|absolument)\b",
+    );
+    let poss = rx(
+        r"(?i)\b(?:mon|ma|mes)\s+([^,.;:!?]{2,60}?)\s+(?:est|sont|a|ont|co[ûu]te|p[èe]se|s['’]appelle|reste|sera|[ée]tait|vaut)\b",
+    );
     let suis = rx(r"(?i)\bje\s+suis\s+([^,.;:!?]{2,70})");
-    let suis_bad = rx(r"(?i)^(?:d['’]accord|en\s+train|pr[êe]t|pr[êe]te|ok|d[ée]sol[ée]|s[ûu]r|s[ûu]re|content|contente|fatigu[ée]|disponible|dispo|bloqu[ée]|perdu|perdue|ici|bien|mal|debout|contre|pour|[àa]\s+la\s+maison|sur\s+le\s+point|pas\s+s[ûu]r|de\s+retour|parti|partie|actuellement)\b");
+    let suis_bad = rx(
+        r"(?i)^(?:d['’]accord|en\s+train|pr[êe]t|pr[êe]te|ok|d[ée]sol[ée]|s[ûu]r|s[ûu]re|content|contente|fatigu[ée]|disponible|dispo|bloqu[ée]|perdu|perdue|ici|bien|mal|debout|contre|pour|[àa]\s+la\s+maison|sur\s+le\s+point|pas\s+s[ûu]r|de\s+retour|parti|partie|actuellement)\b",
+    );
     let ai = rx(r"(?i)\b(?:j['’]ai|j['’]habite|je\s+vis)\s+([^,.;:!?]{2,70})");
-    let ai_bad = rx(r"(?i)^(?:une?\s+question|besoin|envie|fini|vu|test[ée]|compris|fait|dit|demand[ée]|remarqu[ée]|not[ée]|trouv[ée]|essay[ée]|commenc[ée]|termin[ée]|relanc[ée]|cr[ée]{2}|modifi[ée]|supprim[ée]|lu|re[çc]u|envoy[ée]|[ée]crit|corrig[ée]|v[ée]rifi[ée]|constat[ée]|pens[ée]|cru|su|pu|voulu|d[ûu])\b");
+    let ai_bad = rx(
+        r"(?i)^(?:une?\s+question|besoin|envie|fini|vu|test[ée]|compris|fait|dit|demand[ée]|remarqu[ée]|not[ée]|trouv[ée]|essay[ée]|commenc[ée]|termin[ée]|relanc[ée]|cr[ée]{2}|modifi[ée]|supprim[ée]|lu|re[çc]u|envoy[ée]|[ée]crit|corrig[ée]|v[ée]rifi[ée]|constat[ée]|pens[ée]|cru|su|pu|voulu|d[ûu])\b",
+    );
 
     // --- English patterns — same grid: memo (3) > pref (2) > poss / suis / ai (1) ---
-    let interro_start_en = rx(r"(?i)^(?:what|when|where|who|whom|which|why|how|do|does|did|can|could|would|should|will|is|are|am|was|were|have|has|had|may|might|shall)\b");
-    let interro_any_en = rx(r"(?i)\b(?:what|how|why|where|which|who|whom|can\s+you|could\s+you|would\s+you|do\s+you|did\s+you|are\s+you|is\s+it|is\s+there|does\s+it|isn['’]t\s+it)\b");
-    let drop_en = rx(r"(?i)\b(?:i\s+think(?:\s+that)?|i\s+believe|i\s+guess|i\s+suppose|maybe|perhaps|i\s+would\s+like|i['’]d\s+like|i\s+want\s+you\s+to|i\s+need\s+you\s+to|please)\b");
+    let interro_start_en = rx(
+        r"(?i)^(?:what|when|where|who|whom|which|why|how|do|does|did|can|could|would|should|will|is|are|am|was|were|have|has|had|may|might|shall)\b",
+    );
+    let interro_any_en = rx(
+        r"(?i)\b(?:what|how|why|where|which|who|whom|can\s+you|could\s+you|would\s+you|do\s+you|did\s+you|are\s+you|is\s+it|is\s+there|does\s+it|isn['’]t\s+it)\b",
+    );
+    let drop_en = rx(
+        r"(?i)\b(?:i\s+think(?:\s+that)?|i\s+believe|i\s+guess|i\s+suppose|maybe|perhaps|i\s+would\s+like|i['’]d\s+like|i\s+want\s+you\s+to|i\s+need\s+you\s+to|please)\b",
+    );
     let req_en = rx(r"(?i)\b(?:can\s+you|could\s+you|would\s+you|will\s+you)\b");
-    let memo_en = rx(r"(?i)\b(?:remember|note|keep in mind|don['’]t forget|bear in mind)\s+(?:that\s+)?(.+)$");
-    let pref_en = rx(r"(?i)\b(?:i\s+(?:prefer|like|love|hate|dislike|usually|always|never|live|work|study|come\s+from|am\s+from|was\s+born|use|speak|drive|own|keep|eat)|i['’]m\s+(?:from|based)|i['’]d\s+rather|i\s+would\s+rather|my\s+name\s+is|i['’]m\s+called|i\s+go\s+by|i\s+don['’]t\s+(?:like|use|want|eat)|i\s+do\s+not\s+(?:like|use|want|eat))\b");
-    let pref_fort_en = rx(r"(?i)\bi\s+(?:strongly|really|always|never|definitely)\s+(?:prefer|like|want|use|choose)\b");
-    let poss_en = rx(r"(?i)\bmy\s+([^,.;:!?]{2,50}?)\s+(?:is|are|was|were|costs?|weighs?|will\s+be|has\s+been|stays?|remains?)\b");
+    let memo_en = rx(
+        r"(?i)\b(?:remember|note|keep in mind|don['’]t forget|bear in mind)\s+(?:that\s+)?(.+)$",
+    );
+    let pref_en = rx(
+        r"(?i)\b(?:i\s+(?:prefer|like|love|hate|dislike|usually|always|never|live|work|study|come\s+from|am\s+from|was\s+born|use|speak|drive|own|keep|eat)|i['’]m\s+(?:from|based)|i['’]d\s+rather|i\s+would\s+rather|my\s+name\s+is|i['’]m\s+called|i\s+go\s+by|i\s+don['’]t\s+(?:like|use|want|eat)|i\s+do\s+not\s+(?:like|use|want|eat))\b",
+    );
+    let pref_fort_en = rx(
+        r"(?i)\bi\s+(?:strongly|really|always|never|definitely)\s+(?:prefer|like|want|use|choose)\b",
+    );
+    let poss_en = rx(
+        r"(?i)\bmy\s+([^,.;:!?]{2,50}?)\s+(?:is|are|was|were|costs?|weighs?|will\s+be|has\s+been|stays?|remains?)\b",
+    );
     let suis_en = rx(r"(?i)\bi(?:\s+am|['’]m)\s+([^,.;:!?]{2,70})");
-    let suis_bad_en = rx(r"(?i)^(?:fine|ok(?:ay)?|ready|sorry|here|done|sure|good|back|working|trying|going|not\s+sure|confused|lost|tired|busy|available|away|online|offline|afraid|glad|happy|excited|curious|interested\s+in\s+(?:that|this|it))\b");
+    let suis_bad_en = rx(
+        r"(?i)^(?:fine|ok(?:ay)?|ready|sorry|here|done|sure|good|back|working|trying|going|not\s+sure|confused|lost|tired|busy|available|away|online|offline|afraid|glad|happy|excited|curious|interested\s+in\s+(?:that|this|it))\b",
+    );
     let ai_en = rx(r"(?i)\b(?:i\s+have|i['’]ve\s+got|i\s+own|i\s+keep)\s+([^,.;:!?]{2,70})");
-    let ai_bad_en = rx(r"(?i)^(?:been|done|made|seen|read|heard|used|tested|tried|found|finished|completed|noticed|checked|created|fixed|added|removed|written|received|sent|built|run|asked|said|told|thought|felt|got\s+(?:it|that|this)|a\s+question|a\s+problem)\b");
+    let ai_bad_en = rx(
+        r"(?i)^(?:been|done|made|seen|read|heard|used|tested|tried|found|finished|completed|noticed|checked|created|fixed|added|removed|written|received|sent|built|run|asked|said|told|thought|felt|got\s+(?:it|that|this)|a\s+question|a\s+problem)\b",
+    );
 
     let mut out: Vec<Assertion> = Vec::new();
     let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
@@ -203,13 +247,22 @@ pub fn extract_assertions(text: &str, max_n: usize) -> Vec<Assertion> {
             continue;
         }
         let low = s.to_lowercase();
-        if s.contains('?') || interro_start.is_match(&s) || interro_any.is_match(&s) || interro_start_en.is_match(&s) || interro_any_en.is_match(&s) {
+        if s.contains('?')
+            || interro_start.is_match(&s)
+            || interro_any.is_match(&s)
+            || interro_start_en.is_match(&s)
+            || interro_any_en.is_match(&s)
+        {
             continue;
         }
         if ticker_nu.is_match(&s) && !isin.is_match(&s) {
             continue;
         }
-        if low.starts_with("si ") || s.contains("```") || low.contains("http://") || low.contains("https://") {
+        if low.starts_with("si ")
+            || s.contains("```")
+            || low.contains("http://")
+            || low.contains("https://")
+        {
             continue;
         }
         if pref_que.is_match(&low) || reproche.is_match(&low) {
@@ -222,19 +275,50 @@ pub fn extract_assertions(text: &str, max_n: usize) -> Vec<Assertion> {
         let mut prio = 0;
         let mut fait = String::new();
         if let Some(c) = memo.captures(&s) {
-            fait = majuscule(c.get(1).map(|m| m.as_str()).unwrap_or("").trim().trim_matches(|ch: char| ch == '.' || ch == ' ' || ch == ';' || ch == ':' || ch == '«' || ch == '»' || ch == '"'));
+            fait = majuscule(
+                c.get(1)
+                    .map(|m| m.as_str())
+                    .unwrap_or("")
+                    .trim()
+                    .trim_matches(|ch: char| {
+                        ch == '.'
+                            || ch == ' '
+                            || ch == ';'
+                            || ch == ':'
+                            || ch == '«'
+                            || ch == '»'
+                            || ch == '"'
+                    }),
+            );
             genre = "memo".into();
             prio = 3;
         } else if let Some(c) = memo_en.captures(&s) {
-            fait = majuscule(c.get(1).map(|m| m.as_str()).unwrap_or("").trim().trim_matches(|ch: char| ch == '.' || ch == ' ' || ch == ';' || ch == ':' || ch == '"'));
+            fait = majuscule(
+                c.get(1)
+                    .map(|m| m.as_str())
+                    .unwrap_or("")
+                    .trim()
+                    .trim_matches(|ch: char| {
+                        ch == '.' || ch == ' ' || ch == ';' || ch == ':' || ch == '"'
+                    }),
+            );
             genre = "memo".into();
             prio = 3;
-        } else if pref.is_match(&s) || pref_fort.is_match(&s) || pref_en.is_match(&s) || pref_fort_en.is_match(&s) {
+        } else if pref.is_match(&s)
+            || pref_fort.is_match(&s)
+            || pref_en.is_match(&s)
+            || pref_fort_en.is_match(&s)
+        {
             fait = s.clone();
             genre = "pref".into();
             prio = 2;
         } else if let Some(c) = poss.captures(&s) {
-            let g = c.get(1).map(|m| m.as_str()).unwrap_or("").trim().to_lowercase();
+            let g = c
+                .get(1)
+                .map(|m| m.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_lowercase();
             if g.starts_with("avis") || g.starts_with("question") || g.starts_with("message") {
                 continue;
             }
@@ -281,18 +365,28 @@ pub fn extract_assertions(text: &str, max_n: usize) -> Vec<Assertion> {
         if fait.is_empty() {
             continue;
         }
-        let fait = norm_sentence(&fait).trim_matches(|ch: char| ch == '.' || ch == ';' || ch == ':').to_string();
+        let fait = norm_sentence(&fait)
+            .trim_matches(|ch: char| ch == '.' || ch == ';' || ch == ':')
+            .to_string();
         if fait.chars().count() < 12 || fait.split_whitespace().count() < 3 {
             continue;
         }
         if a_secret(&fait) {
             continue;
         }
-        let cle: String = fait.to_lowercase().chars().filter(|c| c.is_alphanumeric() || *c == ' ').collect();
+        let cle: String = fait
+            .to_lowercase()
+            .chars()
+            .filter(|c| c.is_alphanumeric() || *c == ' ')
+            .collect();
         if !seen.insert(cle) {
             continue;
         }
-        out.push(Assertion { texte: fait, genre, priorite: prio });
+        out.push(Assertion {
+            texte: fait,
+            genre,
+            priorite: prio,
+        });
     }
     out.sort_by(|a, b| b.priorite.cmp(&a.priorite));
     out.truncate(max_n);
@@ -339,16 +433,35 @@ mod tests {
         assert_eq!(extract_assertions(t2, 2).len(), 1);
     }
 
-
     #[test]
     fn english_assertions_extracted() {
         let t = "I live in Bordeaux since 2019. I prefer trains over planes for work trips. My laptop is a Framework 13. Remember that the demo is on Friday.";
         let a = extract_assertions(t, 6);
         let genres: Vec<&str> = a.iter().map(|x| x.genre.as_str()).collect();
-        assert!(a.iter().any(|x| x.genre == "memo" && x.texte.contains("demo is on Friday")), "{:?}", a);
-        assert!(a.iter().any(|x| x.genre == "pref" && x.texte.contains("I live in Bordeaux")), "{:?}", a);
-        assert!(a.iter().any(|x| x.genre == "pref" && x.texte.contains("I prefer trains")), "{:?}", a);
-        assert!(a.iter().any(|x| x.genre == "poss" && x.texte.contains("laptop")), "{:?}", a);
+        assert!(
+            a.iter()
+                .any(|x| x.genre == "memo" && x.texte.contains("demo is on Friday")),
+            "{:?}",
+            a
+        );
+        assert!(
+            a.iter()
+                .any(|x| x.genre == "pref" && x.texte.contains("I live in Bordeaux")),
+            "{:?}",
+            a
+        );
+        assert!(
+            a.iter()
+                .any(|x| x.genre == "pref" && x.texte.contains("I prefer trains")),
+            "{:?}",
+            a
+        );
+        assert!(
+            a.iter()
+                .any(|x| x.genre == "poss" && x.texte.contains("laptop")),
+            "{:?}",
+            a
+        );
         assert!(!genres.is_empty());
     }
 
@@ -357,7 +470,11 @@ mod tests {
         let t = "I don't like coffee after 3pm. I use Neovim every day. I'd rather work from home on Fridays. I'm based in Lyon. I own a Brompton bike.";
         let a = extract_assertions(t, 8);
         let tx: Vec<&str> = a.iter().map(|x| x.texte.as_str()).collect();
-        assert!(tx.iter().any(|s| s.contains("coffee after 3pm")), "{:?}", tx);
+        assert!(
+            tx.iter().any(|s| s.contains("coffee after 3pm")),
+            "{:?}",
+            tx
+        );
         assert!(tx.iter().any(|s| s.contains("Neovim")), "{:?}", tx);
         assert!(tx.iter().any(|s| s.contains("work from home")), "{:?}", tx);
         assert!(tx.iter().any(|s| s.contains("Lyon")), "{:?}", tx);
@@ -370,16 +487,31 @@ mod tests {
         assert!(extract_assertions("What is the port of the cockpit server?", 2).is_empty());
         assert!(extract_assertions("I think that maybe the port is 3001.", 2).is_empty());
         assert!(extract_assertions("I'm fine and I'm ready to go.", 2).is_empty());
-        assert!(extract_assertions("I have tested the build and I have finished it.", 2).is_empty());
+        assert!(
+            extract_assertions("I have tested the build and I have finished it.", 2).is_empty()
+        );
     }
 
     #[test]
     fn route_par_titre_puis_lexical() {
         let sujets = vec![
-            Sujet { topic: "bf3-app".into(), title: "Bf3 Inves'Tools — application".into(), ..Default::default() },
-            Sujet { topic: "chronolex".into(), title: "ChronoLex".into(), cible: "Relevé du temps de travail".into(), ..Default::default() },
+            Sujet {
+                topic: "bf3-app".into(),
+                title: "Bf3 Inves'Tools — application".into(),
+                ..Default::default()
+            },
+            Sujet {
+                topic: "chronolex".into(),
+                title: "ChronoLex".into(),
+                cible: "Relevé du temps de travail".into(),
+                ..Default::default()
+            },
         ];
-        let (s, m) = route_capture(&sujets, "Le cockpit Bf3 Inves'Tools tourne sur le port 3001", 2.0);
+        let (s, m) = route_capture(
+            &sujets,
+            "Le cockpit Bf3 Inves'Tools tourne sur le port 3001",
+            2.0,
+        );
         assert_eq!(s, "bf3-app");
         assert_eq!(m, "titre");
         let (s2, _) = route_capture(&sujets, "Rien à voir ici du tout", 2.0);

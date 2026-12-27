@@ -48,7 +48,11 @@ fn text_of_parts(v: &Value) -> String {
         Value::String(s) => s.clone(),
         Value::Array(a) => a
             .iter()
-            .filter_map(|p| p.get("text").and_then(|t| t.as_str()).or_else(|| p.as_str()))
+            .filter_map(|p| {
+                p.get("text")
+                    .and_then(|t| t.as_str())
+                    .or_else(|| p.as_str())
+            })
             .collect::<Vec<_>>()
             .join("\n"),
         _ => String::new(),
@@ -69,7 +73,11 @@ pub fn chatgpt(v: &Value) -> Result<Vec<Conv>, String> {
             .and_then(|x| x.as_str())
             .unwrap_or("")
             .to_string();
-        let titre = c.get("title").and_then(|x| x.as_str()).unwrap_or("").to_string();
+        let titre = c
+            .get("title")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_string();
         let mut msgs: Vec<(f64, Msg)> = Vec::new();
         if let Some(m) = c.get("mapping").and_then(|x| x.as_object()) {
             for node in m.values() {
@@ -100,7 +108,10 @@ pub fn chatgpt(v: &Value) -> Result<Vec<Conv>, String> {
                 if texte.trim().is_empty() {
                     continue;
                 }
-                let ct_f = msg.get("create_time").and_then(|x| x.as_f64()).unwrap_or(0.0);
+                let ct_f = msg
+                    .get("create_time")
+                    .and_then(|x| x.as_f64())
+                    .unwrap_or(0.0);
                 msgs.push((
                     ct_f,
                     Msg {
@@ -128,8 +139,16 @@ pub fn claude(v: &Value) -> Result<Vec<Conv>, String> {
         .ok_or_else(|| "Claude export: an array of conversations was expected".to_string())?;
     let mut out = Vec::new();
     for c in arr {
-        let id = c.get("uuid").and_then(|x| x.as_str()).unwrap_or("").to_string();
-        let titre = c.get("name").and_then(|x| x.as_str()).unwrap_or("").to_string();
+        let id = c
+            .get("uuid")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_string();
+        let titre = c
+            .get("name")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_string();
         let mut msgs = Vec::new();
         if let Some(cm) = c.get("chat_messages").and_then(|x| x.as_array()) {
             for m in cm {
@@ -170,7 +189,9 @@ pub fn claude_code(jsonl: &str, id: &str, titre: &str) -> Conv {
         if v.get("type").and_then(|x| x.as_str()) != Some("user") {
             continue;
         }
-        if v.get("isSidechain").and_then(|x| x.as_bool()).unwrap_or(false)
+        if v.get("isSidechain")
+            .and_then(|x| x.as_bool())
+            .unwrap_or(false)
             || v.get("isMeta").and_then(|x| x.as_bool()).unwrap_or(false)
         {
             continue;
@@ -200,12 +221,19 @@ pub fn gemini(v: &Value) -> Result<Vec<Conv>, String> {
         .ok_or_else(|| "Gemini export: an array of activity items was expected".to_string())?;
     let mut msgs = Vec::new();
     for it in arr {
-        let title = it.get("title").and_then(|x| x.as_str()).unwrap_or("").trim();
+        let title = it
+            .get("title")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .trim();
         if title.is_empty() {
             continue;
         }
         let ts = date_iso(it.get("time").and_then(|x| x.as_str()).unwrap_or(""));
-        msgs.push(Msg { ts, texte: title.to_string() });
+        msgs.push(Msg {
+            ts,
+            texte: title.to_string(),
+        });
     }
     Ok(vec![Conv {
         id: "gemini".to_string(),
@@ -219,15 +247,25 @@ pub fn notion(markdown: &str, id: &str, titre: &str) -> Conv {
     let texte = markdown.trim();
     let mut msgs = Vec::new();
     if !texte.is_empty() {
-        msgs.push(Msg { ts: String::new(), texte: texte.to_string() });
+        msgs.push(Msg {
+            ts: String::new(),
+            texte: texte.to_string(),
+        });
     }
-    Conv { id: id.to_string(), titre: titre.to_string(), msgs }
+    Conv {
+        id: id.to_string(),
+        titre: titre.to_string(),
+        msgs,
+    }
 }
 
 /// Notion names a page file `Title <32 hex>.md`: drop the trailing id when it looks like one.
 pub fn notion_title(stem: &str) -> String {
     if let Some((head, tail)) = stem.rsplit_once(' ') {
-        if tail.len() >= 16 && tail.chars().all(|c| c.is_ascii_hexdigit()) && !head.trim().is_empty() {
+        if tail.len() >= 16
+            && tail.chars().all(|c| c.is_ascii_hexdigit())
+            && !head.trim().is_empty()
+        {
             return head.trim().to_string();
         }
     }
@@ -255,7 +293,13 @@ mod tests {
         assert_eq!(cs.len(), 1);
         assert_eq!(cs[0].titre, "Voyage à Rome");
         let t: Vec<&str> = cs[0].msgs.iter().map(|m| m.texte.as_str()).collect();
-        assert_eq!(t, vec!["J'habite à Bordeaux depuis 2019.", "Je préfère les trains de nuit."]);
+        assert_eq!(
+            t,
+            vec![
+                "J'habite à Bordeaux depuis 2019.",
+                "Je préfère les trains de nuit."
+            ]
+        );
         assert_eq!(cs[0].msgs[0].ts, "2023-05-20");
     }
 
@@ -277,10 +321,14 @@ mod tests {
     #[test]
     fn claude_code_skips_tool_results() {
         let jsonl = concat!(
-            r#"{"type":"user","message":{"role":"user","content":"Je veux un thème sombre."},"timestamp":"2026-01-02T10:00:00Z"}"#, "\n",
-            r#"{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"ok"}]}}"#, "\n",
-            r#"{"type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"x"}]},"timestamp":"2026-01-02T10:01:00Z"}"#, "\n",
-            r#"{"type":"user","isSidechain":true,"message":{"role":"user","content":"side"},"timestamp":"2026-01-02T10:02:00Z"}"#, "\n"
+            r#"{"type":"user","message":{"role":"user","content":"Je veux un thème sombre."},"timestamp":"2026-01-02T10:00:00Z"}"#,
+            "\n",
+            r#"{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"ok"}]}}"#,
+            "\n",
+            r#"{"type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"x"}]},"timestamp":"2026-01-02T10:01:00Z"}"#,
+            "\n",
+            r#"{"type":"user","isSidechain":true,"message":{"role":"user","content":"side"},"timestamp":"2026-01-02T10:02:00Z"}"#,
+            "\n"
         );
         let c = claude_code(jsonl, "s1", "Session 1");
         assert_eq!(c.msgs.len(), 1);
@@ -307,7 +355,10 @@ mod tests {
         let c = notion("# Courses\n- pain\n- café\n", "page1", "Courses");
         assert_eq!(c.msgs.len(), 1);
         assert!(c.msgs[0].texte.starts_with("# Courses"));
-        assert_eq!(notion_title("Courses 1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d"), "Courses");
+        assert_eq!(
+            notion_title("Courses 1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d"),
+            "Courses"
+        );
         assert_eq!(notion_title("Sans identifiant"), "Sans identifiant");
     }
 

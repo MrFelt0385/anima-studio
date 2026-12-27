@@ -9,16 +9,16 @@ Machine-readable twin: [`front-api.json`](front-api.json). The UI guide is
 
 | command | params | returns | line | called by the UI | doc |
 |---|---|---|---:|---|---|
-| `creer_fait` | `sujet: String, texte: String, preuve: String, source: String` | `Value` | 112 | yes |  |
-| `ecarter_fait` | `id: String, motif: String` | `Value` | 141 | yes |  |
-| `dormir_fait` | `id: String` | `Value` | 147 | yes |  |
-| `ajouter_preuve` | `id: String, niveau: String, source: String` | `Value` | 153 | yes |  |
-| `prefs` | `—` | `Value` | 161 | **no** |  |
-| `ecrire_prefs` | `lang: String, wake_budget: Option<u64>` | `Value` | 166 | yes |  |
-| `snapshot` | `—` | `Value` | 185 | yes |  |
-| `journal_verify` | `—` | `Value` | 190 | **no** |  |
-| `contexte_large` | `question: String` | `Value` | 200 | yes | La lecture datée du journal : ce que le cœur donne à l'agent pour une question. |
-| `ingestion_a_faire` | `—` | `Value` | 212 | yes | File d'ingestion : les sessions qui n'ont encore aucune occurrence. |
+| `creer_fait` | `sujet: String, texte: String, preuve: String, source: String` | `Value` | 128 | yes |  |
+| `ecarter_fait` | `id: String, motif: String` | `Value` | 157 | yes |  |
+| `dormir_fait` | `id: String` | `Value` | 166 | yes |  |
+| `ajouter_preuve` | `id: String, niveau: String, source: String` | `Value` | 175 | yes |  |
+| `prefs` | `—` | `Value` | 185 | **no** |  |
+| `ecrire_prefs` | `lang: String, wake_budget: Option<u64>` | `Value` | 190 | yes |  |
+| `snapshot` | `—` | `Value` | 209 | yes |  |
+| `journal_verify` | `—` | `Value` | 214 | **no** |  |
+| `contexte_large` | `question: String` | `Value` | 224 | yes | La lecture datée du journal : ce que le cœur donne à l'agent pour une question. |
+| `ingestion_a_faire` | `—` | `Value` | 239 | yes | File d'ingestion : les sessions qui n'ont encore aucune occurrence. |
 
 The UI calls them through `action(cmd, args)` → `window.__TAURI__.core.invoke(cmd, args)`;
 in the browser preview (`file://`) there is no Tauri, the UI reads `snapshot.json` instead.
@@ -67,7 +67,7 @@ Type shapes (truncated) live in `front-api.json` → `snapshot.cles.<key>.type`.
 
 ## 3. Journal event kinds (`crates/anima-core/src/journal.rs` → `KINDS`)
 
-`sujet_cree`, `sujet_maj`, `fait_cree`, `fait_supplante`, `fait_ecarte`, `fait_dormant`, `fait_reveille`, `decision`, `correction`, `echec`, `observation_session`, `validation`, `alias`, `archivage`, `preuve_apportee`, `efface`, `fait_contrat`, `occurrence_cree`, `session_cree`, `lien_cree`, `entite_alias`, `retracte`, `conteste`, `fait_promu`
+`sujet_cree`, `sujet_maj`, `fait_cree`, `fait_supplante`, `fait_ecarte`, `fait_dormant`, `fait_reveille`, `decision`, `correction`, `echec`, `observation_session`, `validation`, `alias`, `archivage`, `preuve_apportee`, `efface`, `fait_contrat`, `occurrence_cree`, `session_cree`, `lien_cree`, `entite_alias`, `retracte`, `conteste`, `fait_promu`, `nuit`
 
 ## 4. Core API by module (`crates/anima-core/src/`) — the public surface
 
@@ -77,14 +77,14 @@ Signature and line. Everything else is private; the front should not reach furth
 
 - **struct** `Acteur` — l.14
 - **struct** `Registre` — l.42
-- `regler_espaces(home: &Path, ref_: &str, espaces: &[String]) -> Result<Acteur, String>` — l.133
-- `autorite_pour(action: &str) -> &'static str` — l.147
-- `chemin(home: &Path) -> PathBuf` — l.156
-- `charger(home: &Path) -> Registre` — l.161
-- `ecrire(home: &Path, reg: &Registre) -> std::io::Result<()>` — l.168
-- `init(home: &Path) -> Result<Registre, String>` — l.175
-- `changer_modele(home: &Path, r: &str, modele: &str, date: &str) -> Result<Acteur, String>` — l.185
-- `nouvel_acteur_ephemere() -> String` — l.196
+- `regler_espaces(home: &Path, ref_: &str, espaces: &[String]) -> Result<Acteur, String>` — l.169
+- `autorite_pour(action: &str) -> &'static str` — l.183
+- `chemin(home: &Path) -> PathBuf` — l.192
+- `charger(home: &Path) -> Registre` — l.197
+- `ecrire(home: &Path, reg: &Registre) -> std::io::Result<()>` — l.204
+- `init(home: &Path) -> Result<Registre, String>` — l.211
+- `changer_modele(home: &Path, r: &str, modele: &str, date: &str) -> Result<Acteur, String>` — l.221
+- `nouvel_acteur_ephemere() -> String` — l.236
 
 ### `arbitre`
 
@@ -92,11 +92,11 @@ Signature and line. Everything else is private; the front should not reach furth
 - **enum** `Issue` — l.18
 - `date_invalide_dans(texte: &str) -> Option<String>` — l.40
 - `contradiction(st: &Facts, sujet: &str, texte: &str, date: &str) -> Option<String>` — l.61
-- `arbitrer(nf: &NewFact, st: &Facts, today: &str) -> Verdict` — l.86
-- `soumettre(j: &Journal, nf: &NewFact) -> Result<Issue, String>` — l.146
-- `refs_mortes(st: &Facts) -> Vec<String>` — l.181
-- **struct** `Compteur` — l.196
-- `compteur(evs: &[Event]) -> Compteur` — l.203
+- `arbitrer(nf: &NewFact, st: &Facts, today: &str) -> Verdict` — l.90
+- `soumettre(j: &Journal, nf: &NewFact) -> Result<Issue, String>` — l.167
+- `refs_mortes(st: &Facts) -> Vec<String>` — l.202
+- **struct** `Compteur` — l.223
+- `compteur(evs: &[Event]) -> Compteur` — l.230
 
 ### `calendrier`
 
@@ -107,10 +107,10 @@ Signature and line. Everything else is private; the front should not reach furth
 
 - **struct** `Assertion` — l.11
 - `stop_pub() -> &'static [&'static str]` — l.17
-- `mots(text: &str) -> Vec<String>` — l.40
-- `route_capture(sujets: &[Sujet], texte: &str, seuil: f64) -> (String, String)` — l.49
-- `a_secret(text: &str) -> bool` — l.109
-- `extract_assertions(text: &str, max_n: usize) -> Vec<Assertion>` — l.164
+- `mots(text: &str) -> Vec<String>` — l.42
+- `route_capture(sujets: &[Sujet], texte: &str, seuil: f64) -> (String, String)` — l.51
+- `a_secret(text: &str) -> bool` — l.111
+- `extract_assertions(text: &str, max_n: usize) -> Vec<Assertion>` — l.169
 
 ### `chaleur`
 
@@ -119,40 +119,41 @@ Signature and line. Everything else is private; the front should not reach furth
 - `tier_of(last_touch: &str, today: &str) -> &'static str` — l.34
 - `tier_icone(tier: &str) -> &'static str` — l.49
 - `trace_strength(touches: u32, recalls: u32) -> f64` — l.59
-- `heat_of(last_touch: &str, touches: u32, recalls: u32, last_recall: &str, gaps: &[f64], today: &str) -> f64` — l.65
-- `charge(body: &str) -> f64` — l.84
-- `chaleur_sujet(s: &Sujet, today: &str) -> f64` — l.116
-- `echeances_dues(sujets: &[Sujet], today: &str, horizon_days: i64) -> Vec<(String, String, String, i64)>` — l.123
-- `voyant(sujets: &[Sujet], topic: &str, today: &str) -> (String, String)` — l.139
+- `heat_of(` — l.65
+- `charge(body: &str) -> f64` — l.91
+- `chaleur_sujet(s: &Sujet, today: &str) -> f64` — l.179
+- `echeances_dues(` — l.199
+- `voyant(sujets: &[Sujet], topic: &str, today: &str) -> (String, String)` — l.226
 
 ### `conversations`
 
 - **struct** `Tour` — l.12
 - **struct** `Session` — l.20
 - `ajouter(` — l.32
-- `from_events(evs: &[Event]) -> Vec<Session>` — l.54
-- `texte(s: &Session) -> String` — l.75
-- `a_ingerer(evs: &[Event]) -> Vec<Session>` — l.85
-- `phrase_source(evs: &[Event], session_id: &str, texte: &str) -> Option<String>` — l.99
+- `from_events(evs: &[Event]) -> Vec<Session>` — l.57
+- `texte(s: &Session) -> String` — l.87
+- `a_ingerer(evs: &[Event]) -> Vec<Session>` — l.97
+- `phrase_source(evs: &[Event], session_id: &str, texte: &str) -> Option<String>` — l.113
 
 ### `docteur`
 
 - **enum** `Soin` — l.25
 - **struct** `Ordonnance` — l.36
-- `diagnostiquer(s: &Sante, facts: &Facts, sujets: &[Sujet], today: &str) -> Vec<Ordonnance>` — l.80
-- `appliquer(j: &Journal, o: &Ordonnance, today: &str) -> Result<String, String>` — l.127
-- `dossier(facts: &Facts, sujets: &[Sujet], today: &str) -> String` — l.147
-- `lire_propositions(txt: &str) -> Result<Vec<Ordonnance>, String>` — l.170
+- `diagnostiquer(s: &Sante, facts: &Facts, sujets: &[Sujet], today: &str) -> Vec<Ordonnance>` — l.94
+- `appliquer(j: &Journal, o: &Ordonnance, today: &str) -> Result<String, String>` — l.180
+- `dossier(facts: &Facts, sujets: &[Sujet], today: &str) -> String` — l.208
+- `lire_propositions(txt: &str) -> Result<Vec<Ordonnance>, String>` — l.236
 
 ### `entites`
 
-- `cle(s: &str) -> String` — l.43
-- `candidats(texte: &str) -> Vec<String>` — l.86
-- **struct** `Entite` — l.115
-- `alias(evs: &[Event]) -> HashMap<String, String>` — l.131
-- `from_events(evs: &[Event]) -> Vec<Entite>` — l.152
-- `co_mentions(evs: &[Event], id: &str, max: usize) -> Vec<(String, String)>` — l.210
-- `creer_alias(j: &Journal, alias_nom: &str, vers: &str, acteur: &str) -> Result<(), String>` — l.236
+- `cle(s: &str) -> String` — l.237
+- `candidats(texte: &str) -> Vec<String>` — l.280
+- **struct** `Entite` — l.312
+- `alias(evs: &[Event]) -> HashMap<String, String>` — l.331
+- `from_events(evs: &[Event]) -> Vec<Entite>` — l.352
+- `from_events_pour(` — l.357
+- `co_mentions(evs: &[Event], id: &str, max: usize) -> Vec<(String, String)>` — l.424
+- `creer_alias(j: &Journal, alias_nom: &str, vers: &str, acteur: &str) -> Result<(), String>` — l.452
 
 ### `facts`
 
@@ -164,20 +165,20 @@ Signature and line. Everything else is private; the front should not reach furth
 - `date_ok(s: &str) -> bool` — l.181
 - `today() -> String` — l.185
 - `norm(s: &str) -> String` — l.190
-- **struct** `Facts` — l.196
-- `fiche_sujet(st: &Facts, sujet: &str) -> Option<String>` — l.429
-- `similaires(st: &Facts, sujet: &str, texte: &str) -> Vec<String>` — l.466
-- **struct** `NewFact` — l.504
-- `verifier_autorite(j: &Journal, acteur: &str, action: &str) -> Result<(), String>` — l.544
-- `create(j: &Journal, nf: &NewFact) -> Result<(String, bool), String>` — l.551
-- `ecarter(j: &Journal, id: &str, motif: &str, acteur: &str) -> Result<(), String>` — l.655
-- `dormir(j: &Journal, id: &str, acteur: &str) -> Result<(), String>` — l.670
-- `reveiller(j: &Journal, id: &str, acteur: &str) -> Result<(), String>` — l.682
-- `contester(j: &Journal, id: &str, texte: &str, acteur: &str) -> Result<(), String>` — l.697
-- `retracte(j: &Journal, ref_event: &str, motif: &str, acteur: &str) -> Result<(), String>` — l.710
-- `promouvoir(j: &Journal, id: &str, acteur: &str) -> Result<(), String>` — l.726
-- `ajouter_preuve(j: &Journal, id: &str, preuve: Preuve, ref_source: &str, acteur: &str) -> Result<(), String>` — l.741
-- `lint(facts: &Facts) -> Vec<String>` — l.760
+- **struct** `Facts` — l.198
+- `fiche_sujet(st: &Facts, sujet: &str) -> Option<String>` — l.516
+- `similaires(st: &Facts, sujet: &str, texte: &str) -> Vec<String>` — l.563
+- **struct** `NewFact` — l.611
+- `verifier_autorite(j: &Journal, acteur: &str, action: &str) -> Result<(), String>` — l.651
+- `create(j: &Journal, nf: &NewFact) -> Result<(String, bool), String>` — l.658
+- `ecarter(j: &Journal, id: &str, motif: &str, acteur: &str) -> Result<(), String>` — l.779
+- `dormir(j: &Journal, id: &str, acteur: &str) -> Result<(), String>` — l.806
+- `reveiller(j: &Journal, id: &str, acteur: &str) -> Result<(), String>` — l.827
+- `contester(j: &Journal, id: &str, texte: &str, acteur: &str) -> Result<(), String>` — l.851
+- `retracte(j: &Journal, ref_event: &str, motif: &str, acteur: &str) -> Result<(), String>` — l.873
+- `promouvoir(j: &Journal, id: &str, acteur: &str) -> Result<(), String>` — l.899
+- `ajouter_preuve(` — l.923
+- `lint(facts: &Facts) -> Vec<String>` — l.950
 
 ### `gmes`
 
@@ -193,21 +194,21 @@ Signature and line. Everything else is private; the front should not reach furth
 
 - **struct** `Msg` — l.10
 - **struct** `Conv` — l.17
-- `chatgpt(v: &Value) -> Result<Vec<Conv>, String>` — l.60
-- `claude(v: &Value) -> Result<Vec<Conv>, String>` — l.125
-- `claude_code(jsonl: &str, id: &str, titre: &str) -> Conv` — l.159
-- `gemini(v: &Value) -> Result<Vec<Conv>, String>` — l.197
-- `notion(markdown: &str, id: &str, titre: &str) -> Conv` — l.218
-- `notion_title(stem: &str) -> String` — l.228
+- `chatgpt(v: &Value) -> Result<Vec<Conv>, String>` — l.64
+- `claude(v: &Value) -> Result<Vec<Conv>, String>` — l.136
+- `claude_code(jsonl: &str, id: &str, titre: &str) -> Conv` — l.178
+- `gemini(v: &Value) -> Result<Vec<Conv>, String>` — l.218
+- `notion(markdown: &str, id: &str, titre: &str) -> Conv` — l.246
+- `notion_title(stem: &str) -> String` — l.263
 
 ### `index`
 
 - `index_path(home: &Path) -> PathBuf` — l.8
 - `rebuild(home: &Path, facts: &Facts, liens: &[crate::liens::Lien]) -> Result<usize, String>` — l.13
-- `voisins(home: &Path, id: &str, profondeur: usize) -> Result<Vec<(String, String, String)>, String>` — l.61
-- `texte_indexable(texte: &str) -> String` — l.104
-- `requete_fts(q: &str) -> String` — l.118
-- `search(home: &Path, q: &str, limit: usize, lecteur: &str) -> Result<Vec<(String, String, String, String)>, String>` — l.138
+- `voisins(` — l.61
+- `texte_indexable(texte: &str) -> String` — l.114
+- `requete_fts(q: &str) -> String` — l.133
+- `search(` — l.158
 
 ### `ingestion`
 
@@ -222,19 +223,19 @@ Signature and line. Everything else is private; the front should not reach furth
 
 - **struct** `Janus` — l.10
 - `pivot<'a>(st: &'a Facts, sujet: &str) -> Option<&'a Fact>` — l.19
-- `trace<'a>(st: &'a Facts, sujet: &str) -> Vec<&'a Fact>` — l.27
-- `par_sujet(st: &Facts, filtre: Option<&str>) -> Vec<Janus>` — l.34
+- `trace<'a>(st: &'a Facts, sujet: &str) -> Vec<&'a Fact>` — l.29
+- `par_sujet(st: &Facts, filtre: Option<&str>) -> Vec<Janus>` — l.42
 
 ### `journal`
 
 - **const** `KINDS` — l.18
-- `is_known_kind(k: &str) -> bool` — l.25
-- **struct** `Event` — l.30
-- `compute_hash(ev: &Event) -> String` — l.49
-- **struct** `Journal` — l.77
-- `maintenant() -> String` — l.179
-- `verifier_evenements(evs: &[Event]) -> Result<usize, String>` — l.184
-- `fiche(evs: &[Event], target: &str) -> Option<String>` — l.208
+- `is_known_kind(k: &str) -> bool` — l.48
+- **struct** `Event` — l.53
+- `compute_hash(ev: &Event) -> String` — l.72
+- **struct** `Journal` — l.100
+- `maintenant() -> String` — l.204
+- `verifier_evenements(evs: &[Event]) -> Result<usize, String>` — l.209
+- `fiche(evs: &[Event], target: &str) -> Option<String>` — l.244
 
 ### `lecture`
 
@@ -244,16 +245,16 @@ Signature and line. Everything else is private; the front should not reach furth
 - `lignes_avec(evs: &[Event], dormants: bool) -> Vec<Ligne>` — l.93
 - `lignes_pour(evs: &[Event], reg: &crate::acteurs::Registre, lecteur: &str) -> Vec<Ligne>` — l.103
 - `lignes_pour_avec(` — l.108
-- `bm25(lignes: &[Ligne], question: &str, k: usize) -> Vec<usize>` — l.161
-- `contexte(evs: &[Event], question: &str, today: &str, k: usize) -> String` — l.421
-- `contexte_pour(` — l.428
-- `contexte_pour_avec(` — l.440
-- `contexte_pour_dormants(` — l.455
-- `tronquer_bytes(texte: &str, max_bytes: usize) -> String` — l.597
-- **const** `PROTOCOLE` — l.642
-- `contexte_large(` — l.954
-- `contexte_large_pour(` — l.967
-- `contexte_large_pour_avec(` — l.980
+- `bm25(lignes: &[Ligne], question: &str, k: usize) -> Vec<usize>` — l.169
+- `contexte(evs: &[Event], question: &str, today: &str, k: usize) -> String` — l.456
+- `contexte_pour(` — l.463
+- `contexte_pour_avec(` — l.475
+- `contexte_pour_dormants(` — l.494
+- `tronquer_bytes(texte: &str, max_bytes: usize) -> String` — l.642
+- **const** `PROTOCOLE` — l.690
+- `contexte_large(` — l.1039
+- `contexte_large_pour(` — l.1054
+- `contexte_large_pour_avec(` — l.1069
 
 ### `lib`
 
@@ -266,39 +267,40 @@ Signature and line. Everything else is private; the front should not reach furth
 - **struct** `Lien` — l.26
 - `relation_valide(r: &str) -> bool` — l.36
 - `from_events(evs: &[Event]) -> Vec<Lien>` — l.41
-- `creer(j: &Journal, source: &str, relation: &str, cible: &str, acteur: &str) -> Result<String, String>` — l.64
-- `voisins(liens: &[Lien], id: &str) -> Vec<Lien>` — l.104
+- `from_events_pour(evs: &[Event], reg: &crate::acteurs::Registre, lecteur: &str) -> Vec<Lien>` — l.69
+- `creer(` — l.79
+- `voisins(liens: &[Lien], id: &str) -> Vec<Lien>` — l.127
 
 ### `mini`
 
 - `match_topics(sujets: &[Sujet], texte: &str, max_n: usize) -> Vec<(f64, String)>` — l.35
-- `match_topics_gated(sujets: &[Sujet], texte: &str, max_n: usize, seuil: f64) -> Vec<(f64, String)>` — l.66
-- `micro_rappel(sujets: &[Sujet], today: &str, max_n: usize) -> String` — l.71
-- `lignes_journal(body: &str) -> Vec<String>` — l.92
-- `mini_paquet(sujets: &[Sujet], st: &Facts, topic: &str, query: &str, budget_tokens: usize) -> Option<String>` — l.131
+- `match_topics_gated(` — l.70
+- `micro_rappel(sujets: &[Sujet], today: &str, max_n: usize) -> String` — l.83
+- `lignes_journal(body: &str) -> Vec<String>` — l.107
+- `mini_paquet(` — l.149
 
 ### `oubli`
 
 - **enum** `Cible` — l.18
 - **struct** `Apercu` — l.60
 - `apercu(j: &Journal, c: &Cible) -> Result<Apercu, String>` — l.67
-- **struct** `Rapport` — l.83
-- `oublier(j: &Journal, c: &Cible, acteur: &str) -> Result<Rapport, String>` — l.90
+- **struct** `Rapport` — l.92
+- `oublier(j: &Journal, c: &Cible, acteur: &str) -> Result<Rapport, String>` — l.99
 
 ### `parite`
 
 - `coupe_phrase(s: &str, max: usize) -> String` — l.16
 - `decision_lines(text: &str, max_n: usize) -> Vec<String>` — l.49
-- **struct** `Emotion` — l.96
-- `emotion_label(text: &str) -> Emotion` — l.130
-- **struct** `Conste` — l.167
-- `constellation(dir: &Path, texte: &str) -> Vec<Conste>` — l.191
-- `response_uses_topic(dir: &Path, slug: &str, reponse: &str) -> bool` — l.242
-- `content_words(text: &str) -> HashSet<String>` — l.301
-- `sup_mode(texte: &str) -> bool` — l.313
-- `supersede_target(live: &[(String, String)], new_text: &str) -> Option<String>` — l.323
-- `obs_cut(s: &str, maxc: usize) -> String` — l.351
-- `session_note_block(note_text: &str, budget_tokens: usize) -> String` — l.375
+- **struct** `Emotion` — l.154
+- `emotion_label(text: &str) -> Emotion` — l.188
+- **struct** `Conste` — l.242
+- `constellation(dir: &Path, texte: &str) -> Vec<Conste>` — l.266
+- `response_uses_topic(dir: &Path, slug: &str, reponse: &str) -> bool` — l.317
+- `content_words(text: &str) -> HashSet<String>` — l.467
+- `sup_mode(texte: &str) -> bool` — l.479
+- `supersede_target(live: &[(String, String)], new_text: &str) -> Option<String>` — l.489
+- `obs_cut(s: &str, maxc: usize) -> String` — l.516
+- `session_note_block(note_text: &str, budget_tokens: usize) -> String` — l.543
 
 ### `preferences`
 
@@ -309,12 +311,12 @@ Signature and line. Everything else is private; the front should not reach furth
 ### `projection`
 
 - `slug(texte: &str, max_mots: usize) -> String` — l.12
-- `md_fait(f: &crate::facts::Fact) -> String` — l.56
-- `md_sujet(st: &Facts, sujet: &str) -> String` — l.85
-- `md_moc(st: &Facts) -> String` — l.94
-- `projeter(st: &Facts, racine: &Path) -> Result<usize, String>` — l.112
-- `sha_fichier(p: &Path) -> String` — l.137
-- `sha_dossier(dir: &Path) -> String` — l.145
+- `md_fait(f: &crate::facts::Fact) -> String` — l.58
+- `md_sujet(st: &Facts, sujet: &str) -> String` — l.93
+- `md_moc(st: &Facts) -> String` — l.102
+- `projeter(st: &Facts, racine: &Path) -> Result<usize, String>` — l.126
+- `sha_fichier(p: &Path) -> String` — l.155
+- `sha_dossier(dir: &Path) -> String` — l.163
 
 ### `refs`
 
@@ -327,7 +329,7 @@ Signature and line. Everything else is private; the front should not reach furth
 - **struct** `Occurrence` — l.17
 - **struct** `Filtre` — l.32
 - **struct** `Registre` — l.66
-- `ajouter(` — l.117
+- `ajouter(` — l.143
 
 ### `reve`
 
@@ -345,40 +347,40 @@ Signature and line. Everything else is private; the front should not reach furth
 - **struct** `SessionState` — l.13
 - **struct** `NoteSession` — l.31
 - `observation_session(` — l.48
-- **struct** `EtatsSession` — l.200
-- **struct** `SessionMemo` — l.206
-- `charger_etats(home: &Path) -> EtatsSession` — l.217
-- `ecrire_etats(home: &Path, etats: &EtatsSession) -> Result<(), String>` — l.224
-- `set_last_topic(home: &Path, session_id: &str, slug: &str) -> Result<(), String>` — l.233
-- `get_last_topic(home: &Path, session_id: &str) -> String` — l.240
+- **struct** `EtatsSession` — l.238
+- **struct** `SessionMemo` — l.244
+- `charger_etats(home: &Path) -> EtatsSession` — l.255
+- `ecrire_etats(home: &Path, etats: &EtatsSession) -> Result<(), String>` — l.262
+- `set_last_topic(home: &Path, session_id: &str, slug: &str) -> Result<(), String>` — l.271
+- `get_last_topic(home: &Path, session_id: &str) -> String` — l.278
 
 ### `sessions`
 
 - **struct** `Session` — l.8
-- `charger_sessions(dir: &Path) -> Vec<Session>` — l.20
+- `charger_sessions(dir: &Path) -> Vec<Session>` — l.24
 
 ### `source`
 
 - `trouver_state_db(explicit: &str) -> Option<PathBuf>` — l.12
 - `cmd_source(db: &Path, sujets_dir: &Path, arg: &str, needle: &str) -> Result<String, String>` — l.47
-- `verifier(sujets_dir: &Path, question: &str, sujet: &str, date: &str) -> Result<String, String>` — l.127
+- `verifier(` — l.144
 
 ### `sujets`
 
 - **struct** `Sujet` — l.9
 - `lire_frontmatter(txt: &str) -> Vec<(String, String)>` — l.33
-- `charger_sujets(dir: &Path) -> Vec<Sujet>` — l.59
-- `extract_absences(body: &str) -> Vec<String>` — l.111
-- `absence(dir: &Path, q: &str, question: &str, date: &str) -> Result<String, String>` — l.144
-- `yaml_value(v: &str) -> String` — l.165
-- **struct** `Note` — l.178
-- `lire_note(f: &Path) -> Result<Note, String>` — l.183
-- `ecrire_note(f: &Path, n: &Note) -> Result<(), String>` — l.216
-- `trouver_fichier(dir: &Path, q: &str) -> Option<std::path::PathBuf>` — l.241
-- `touch(dir: &Path, q: &str, note: &str, rref: &str, deduit: bool, date: &str) -> Result<String, String>` — l.282
-- `next(dir: &Path, q: &str, action: &str, date: &str) -> Result<String, String>` — l.300
-- `echeance(dir: &Path, q: &str, date: &str) -> Result<String, String>` — l.333
-- `get<'a>(sujets: &'a [Sujet], topic: &str) -> Option<&'a Sujet>` — l.351
+- `charger_sujets(dir: &Path) -> Vec<Sujet>` — l.62
+- `extract_absences(body: &str) -> Vec<String>` — l.114
+- `absence(dir: &Path, q: &str, question: &str, date: &str) -> Result<String, String>` — l.151
+- `yaml_value(v: &str) -> String` — l.172
+- **struct** `Note` — l.190
+- `lire_note(f: &Path) -> Result<Note, String>` — l.195
+- `ecrire_note(f: &Path, n: &Note) -> Result<(), String>` — l.233
+- `trouver_fichier(dir: &Path, q: &str) -> Option<std::path::PathBuf>` — l.258
+- `touch(` — l.302
+- `next(dir: &Path, q: &str, action: &str, date: &str) -> Result<String, String>` — l.331
+- `echeance(dir: &Path, q: &str, date: &str) -> Result<String, String>` — l.367
+- `get<'a>(sujets: &'a [Sujet], topic: &str) -> Option<&'a Sujet>` — l.389
 
 ### `temps`
 
@@ -390,12 +392,12 @@ Signature and line. Everything else is private; the front should not reach furth
 ### `veille`
 
 - **const** `CHAMPS_SUIVIS` — l.23
-- **struct** `Change` — l.29
-- **struct** `Rapport` — l.38
-- `etat_path(home: &Path) -> std::path::PathBuf` — l.55
-- `scanner(dir: &Path) -> Value` — l.75
-- `diff(ancien: &Value, nouveau: &Value) -> (Vec<Change>, Vec<String>, Vec<String>)` — l.106
-- `veille(j: &Journal, home: &Path, dir: &Path, acteur: &str) -> Result<Rapport, String>` — l.144
+- **struct** `Change` — l.38
+- **struct** `Rapport` — l.47
+- `etat_path(home: &Path) -> std::path::PathBuf` — l.64
+- `scanner(dir: &Path) -> Value` — l.87
+- `diff(ancien: &Value, nouveau: &Value) -> (Vec<Change>, Vec<String>, Vec<String>)` — l.125
+- `veille(j: &Journal, home: &Path, dir: &Path, acteur: &str) -> Result<Rapport, String>` — l.173
 
 ### `wake`
 
@@ -409,12 +411,11 @@ Signature and line. Everything else is private; the front should not reach furth
 - `ecart_jours(a: &str, b: &str) -> Option<i64>` — l.59
 - `jour_n(date: &str) -> String` — l.64
 - `build(st: &Facts, today: &str, budget: usize, identite: Option<&str>) -> Wake` — l.84
-- `build_sujets(st: &Facts, sujets_vault: &[crate::sujets::Sujet], today: &str, budget: usize, identite: Option<&str>) -> Wake` — l.89
+- `build_sujets(` — l.89
 
 ## 5. CLI (`anima …`)
 
 ```
-anima journal add <kind> [--objet REF] [--sujet S] [--acteur A-…] [--payload JSON]
 anima journal verify | tail [N]
 anima fait new <sujet> <texte> [--preuve etabli|demontre|rapporte|conteste] [--type fait|recit|etat|evenement|preference|plan|assistant]
 anima fait list [sujet] [--tous] [--acteur A-…] [--pour A-…]
@@ -426,27 +427,22 @@ anima fait preuve <F-…> <niveau> [--ref R-…]
 anima fait vrai-au <date> [sujet]
 anima fait appris-le <date>
 anima index rebuild | search <mots…>
-anima lint | compteur | acteurs [init | modele A-2 <modele> | espaces A-3 perso:A-3]
 anima wake | brief [--budget N] [--vault <vault>] · resume <sujet>
-anima janus [sujet] [--json] — lecture arrière : d'où vient un sujet (pivot + trace)
 anima dossier [sujet] [--json] — le dossier de preuves : faits vivants, chaîne ancien → nouveau, contestations
 anima jours <AAAA-MM-JJ> [AAAA-MM-JJ] — écart en jours entre deux dates (ou depuis aujourd'hui)
 anima calendrier [AAAA-MM]        (index des jours ; grille d'un mois)
 anima sujet <touch|next|echeance|absence> <sujet> <texte|date> [--ref] [--deduit] [--vault <vault>]
 anima hot | tiers | echeances [--horizon N] [--today] · voyant <sujet>  [--vault]
 anima last <session_id> [sujet]   (dernier sujet touché, état par session)
-anima pull <sujet> · search <mots> · stats · export [--format md|json] [--out fichier]
 anima sujets <dossier 2-Chantiers> · sessions <dossier Sessions>
 anima session note <etat.json> <dossier Sessions> [--vault <vault>]
 anima projeter <dossier>   (Markdown : Faits/, Sujets/, MOC — n'écrit que dans ce dossier)
-anima ref <REF> · why <REF|question> — pourquoi ANIMA croit ça (preuve, date, chaîne)
 anima mcp [--vault <vault>] [--allow-write] — serveur MCP (Model Context Protocol) sur stdio
 anima mcp install [--client claude-code|cursor|claude-desktop|windsurf|codex] [--vault V] [--path F] [--print] — écrit la config MCP
 anima gmes — adaptateur GMES v1.0 (JSONL sur stdin/stdout, pistes 1A / 1B / 2) — aucun modèle
 anima oublie <REF> | --sujet <sujet> | --tout [--oui] — purge explicite (rechaîne le journal, écrit l'événement efface)
 anima veille [--vault <vault>] — détecte les éditions humaines des notes du vault → événements sujet_maj
 anima export --format journal --out <fichier> — journal complet + tête de chaîne (vérifiable hors ligne)
-anima verify <fichier> — vérifie une chaîne exportée : seq, prev, hash, refs uniques
 anima sante [--vault <vault>] [--jours 30] [--json] — santé mémoire : orphelins, contestés, échéances, inactifs
 anima reve [--json] [--appliquer O1] — la passe de consolidation : quasi-doublons proposés en fusion (n'écrit que sur --appliquer)
 anima registre [--sujet S] [--du AAAA-MM-JJ] [--au AAAA-MM-JJ] [--statut fait|plan] [--json] — liste datée

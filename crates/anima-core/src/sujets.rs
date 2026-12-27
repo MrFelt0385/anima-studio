@@ -52,7 +52,10 @@ pub fn lire_frontmatter(txt: &str) -> Vec<(String, String)> {
 }
 
 fn champ(fm: &[(String, String)], k: &str) -> String {
-    fm.iter().find(|(a, _)| a == k).map(|(_, v)| v.clone()).unwrap_or_default()
+    fm.iter()
+        .find(|(a, _)| a == k)
+        .map(|(_, v)| v.clone())
+        .unwrap_or_default()
 }
 
 /// Loads the topics of a directory (`2-Chantiers`): .md files that carry a `topic`.
@@ -66,7 +69,9 @@ pub fn charger_sujets(dir: &Path) -> Vec<Sujet> {
         if p.extension().and_then(|x| x.to_str()) != Some("md") {
             continue;
         }
-        let Ok(txt) = std::fs::read_to_string(&p) else { continue };
+        let Ok(txt) = std::fs::read_to_string(&p) else {
+            continue;
+        };
         let fm = lire_frontmatter(&txt);
         let topic = champ(&fm, "topic");
         if topic.is_empty() {
@@ -100,17 +105,17 @@ pub fn charger_sujets(dir: &Path) -> Vec<Sujet> {
     out
 }
 
-
 // ---------------------------------------------------------------------------
 // Topic note writes (touch, next, echeance) — the frontmatter + the
 // generated sections, never the rest of the human body.
 // ---------------------------------------------------------------------------
 
-
 /// Lines of the « Absences » section (memory of the « vérifié, aucune trace » entries).
 pub fn extract_absences(body: &str) -> Vec<String> {
     let lignes: Vec<&str> = body.lines().collect();
-    let Some((deb, fin)) = bornes_section(&lignes, "Absences").or_else(|| bornes_section(&lignes, "Absence")) else {
+    let Some((deb, fin)) =
+        bornes_section(&lignes, "Absences").or_else(|| bornes_section(&lignes, "Absence"))
+    else {
         return Vec::new();
     };
     lignes[deb + 1..fin]
@@ -123,7 +128,9 @@ pub fn extract_absences(body: &str) -> Vec<String> {
 
 fn ajouter_absence(body: &str, line: &str) -> String {
     let lignes: Vec<&str> = body.lines().collect();
-    if let Some((deb, fin)) = bornes_section(&lignes, "Absences").or_else(|| bornes_section(&lignes, "Absence")) {
+    if let Some((deb, fin)) =
+        bornes_section(&lignes, "Absences").or_else(|| bornes_section(&lignes, "Absence"))
+    {
         let mut out: Vec<String> = lignes[..fin].iter().map(|s| s.to_string()).collect();
         // drop the trailing empty lines of the block, then append the new line
         while out.len() > deb + 1 && out.last().map(|l| l.trim().is_empty()).unwrap_or(false) {
@@ -164,7 +171,12 @@ pub fn absence(dir: &Path, q: &str, question: &str, date: &str) -> Result<String
 
 pub fn yaml_value(v: &str) -> String {
     let s = v;
-    if s.is_empty() || s.starts_with('[') || s.starts_with('{') || s.starts_with('"') || s.starts_with('\'') {
+    if s.is_empty()
+        || s.starts_with('[')
+        || s.starts_with('{')
+        || s.starts_with('"')
+        || s.starts_with('\'')
+    {
         return s.to_string();
     }
     let first = s.chars().next().unwrap_or(' ');
@@ -206,7 +218,12 @@ pub fn lire_note(f: &Path) -> Result<Note, String> {
             }
         }
     }
-    n.body = lignes.drain(fin + 1..).collect::<Vec<_>>().join("\n").trim_start_matches('\n').to_string();
+    n.body = lignes
+        .drain(fin + 1..)
+        .collect::<Vec<_>>()
+        .join("\n")
+        .trim_start_matches('\n')
+        .to_string();
     if !n.body.ends_with('\n') && !n.body.is_empty() {
         n.body.push('\n');
     }
@@ -241,7 +258,10 @@ fn set_meta(meta: &mut Vec<(String, String)>, k: &str, v: &str) {
 pub fn trouver_fichier(dir: &Path, q: &str) -> Option<std::path::PathBuf> {
     let sujets = charger_sujets(dir);
     let qn = q.trim().to_lowercase();
-    if let Some(s) = sujets.iter().find(|s| s.topic.to_lowercase() == qn || s.title.to_lowercase() == qn) {
+    if let Some(s) = sujets
+        .iter()
+        .find(|s| s.topic.to_lowercase() == qn || s.title.to_lowercase() == qn)
+    {
         return Some(std::path::PathBuf::from(&s.fichier));
     }
     sujets
@@ -279,7 +299,14 @@ fn bornes_section(lignes: &[&str], nom: &str) -> Option<(usize, usize)> {
 }
 
 /// touch: records a contact (last_touch + a line in the Journal).
-pub fn touch(dir: &Path, q: &str, note: &str, rref: &str, deduit: bool, date: &str) -> Result<String, String> {
+pub fn touch(
+    dir: &Path,
+    q: &str,
+    note: &str,
+    rref: &str,
+    deduit: bool,
+    date: &str,
+) -> Result<String, String> {
     let path = trouver_fichier(dir, q).ok_or_else(|| format!("sujet introuvable : « {q} »"))?;
     let mut n = lire_note(&path)?;
     set_meta(&mut n.meta, "last_touch", date);
@@ -290,7 +317,11 @@ pub fn touch(dir: &Path, q: &str, note: &str, rref: &str, deduit: bool, date: &s
     if deduit && !texte.to_lowercase().starts_with('[') {
         texte = format!("[déduit] {texte}");
     }
-    let suffixe = if rref.trim().is_empty() { String::new() } else { format!(" [{}]", rref.trim()) };
+    let suffixe = if rref.trim().is_empty() {
+        String::new()
+    } else {
+        format!(" [{}]", rref.trim())
+    };
     n.body = format!("{}\n- {date} — {texte}{suffixe}\n", n.body.trim_end());
     ecrire_note(&path, &n)?;
     Ok(format!("✓ contact enregistré ({date})"))
@@ -326,7 +357,10 @@ pub fn next(dir: &Path, q: &str, action: &str, date: &str) -> Result<String, Str
     set_meta(&mut n.meta, "last_touch", date);
     set_meta(&mut n.meta, "prochain_pas", action);
     ecrire_note(&path, &n)?;
-    Ok(format!("✓ prochain pas = {}", action.chars().take(90).collect::<String>()))
+    Ok(format!(
+        "✓ prochain pas = {}",
+        action.chars().take(90).collect::<String>()
+    ))
 }
 
 /// echeance: sets a YYYY-MM-DD date, or removes it with « - ».
@@ -334,7 +368,11 @@ pub fn echeance(dir: &Path, q: &str, date: &str) -> Result<String, String> {
     let path = trouver_fichier(dir, q).ok_or_else(|| format!("sujet introuvable : « {q} »"))?;
     let mut n = lire_note(&path)?;
     let d = date.trim();
-    if d.is_empty() || d == "-" || d.eq_ignore_ascii_case("aucune") || d.eq_ignore_ascii_case("none") {
+    if d.is_empty()
+        || d == "-"
+        || d.eq_ignore_ascii_case("aucune")
+        || d.eq_ignore_ascii_case("none")
+    {
         n.meta.retain(|(k, _)| k != "echeance");
         ecrire_note(&path, &n)?;
         return Ok("échéance retirée".to_string());
@@ -371,7 +409,10 @@ mod tests {
             "anima-suj-{}-{}-{}",
             std::process::id(),
             tag,
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
         ));
         std::fs::create_dir_all(&d).unwrap();
         std::fs::write(d.join("demo.md"), "---\ntopic: demo\ntitle: Démo\nstatus: actif\nlast_touch: 2026-12-20\nprochain_pas: Ancien pas\n---\n\n## État actuel\n\nUn état.\n\n## Journal\n\n- 2026-12-20 — ancien contact\n").unwrap();
@@ -381,10 +422,20 @@ mod tests {
     #[test]
     fn touch_appends_journal_and_updates_last_touch() {
         let d = dossier_test("touch");
-        touch(&d, "demo", "Nouveau contact sur le banc", "s:sess-1", false, "2026-12-22").unwrap();
+        touch(
+            &d,
+            "demo",
+            "Nouveau contact sur le banc",
+            "s:sess-1",
+            false,
+            "2026-12-22",
+        )
+        .unwrap();
         let n = lire_note(&d.join("demo.md")).unwrap();
         assert_eq!(champ(&n.meta, "last_touch"), "2026-12-22");
-        assert!(n.body.contains("- 2026-12-22 — Nouveau contact sur le banc [s:sess-1]"));
+        assert!(n
+            .body
+            .contains("- 2026-12-22 — Nouveau contact sur le banc [s:sess-1]"));
         assert!(n.body.contains("## État actuel\n\nUn état.")); // human body intact
         touch(&d, "demo", "Déduit par l'agent", "", true, "2026-12-22").unwrap();
         let n = lire_note(&d.join("demo.md")).unwrap();
@@ -414,7 +465,9 @@ mod tests {
         absence(&d, "demo", "Le portail est-il ouvert ?", "2026-12-22").unwrap();
         let n = lire_note(&d.join("demo.md")).unwrap();
         assert!(n.body.contains("## Absences"));
-        assert!(n.body.contains("- 2026-12-22 — vérifié, aucune trace : Le portail est-il ouvert ?"));
+        assert!(n
+            .body
+            .contains("- 2026-12-22 — vérifié, aucune trace : Le portail est-il ouvert ?"));
         assert_eq!(champ(&n.meta, "last_touch"), "2026-12-22");
         assert_eq!(extract_absences(&n.body).len(), 1);
         let r = absence(&d, "demo", "le portail est-il ouvert ?", "2026-12-23").unwrap();
@@ -436,11 +489,15 @@ mod tests {
         echeance(&d, "demo", "2027-03-01").unwrap();
         let n = lire_note(&d.join("demo.md")).unwrap();
         assert_eq!(champ(&n.meta, "echeance"), "2027-03-01");
-        assert!(echeance(&d, "demo", "01/03/2027").unwrap_err().contains("AAAA-MM-JJ"));
+        assert!(echeance(&d, "demo", "01/03/2027")
+            .unwrap_err()
+            .contains("AAAA-MM-JJ"));
         echeance(&d, "demo", "-").unwrap();
         let n = lire_note(&d.join("demo.md")).unwrap();
         assert!(n.meta.iter().all(|(k, _)| k != "echeance"));
-        assert!(echeance(&d, "inconnu", "2027-03-01").unwrap_err().contains("introuvable"));
+        assert!(echeance(&d, "inconnu", "2027-03-01")
+            .unwrap_err()
+            .contains("introuvable"));
         let _ = std::fs::remove_dir_all(&d);
     }
 

@@ -199,10 +199,24 @@ mod tests {
     fn evs_deux_jours() -> Vec<Event> {
         let d = tmp("deux");
         let j = Journal::in_home(&d);
-        j.add("fait_cree", "A-2", Some("F-AAA"), Some("plantes"), None,
-              json!({"texte":"acheté un sansevieria","valide_du":"2026-03-05"})).unwrap();
-        j.add("fait_cree", "A-2", Some("F-BBB"), Some("plantes"), None,
-              json!({"texte":"acheté un peace lily","valide_du":"2026-03-20"})).unwrap();
+        j.add(
+            "fait_cree",
+            "A-2",
+            Some("F-AAA"),
+            Some("plantes"),
+            None,
+            json!({"texte":"acheté un sansevieria","valide_du":"2026-03-05"}),
+        )
+        .unwrap();
+        j.add(
+            "fait_cree",
+            "A-2",
+            Some("F-BBB"),
+            Some("plantes"),
+            None,
+            json!({"texte":"acheté un peace lily","valide_du":"2026-03-20"}),
+        )
+        .unwrap();
         j.read_all().unwrap()
     }
 

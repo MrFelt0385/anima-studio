@@ -52,7 +52,11 @@ fn frontmatter(t: &str) -> (BTreeMap<String, String>, &str) {
             for l in reste[..i].lines() {
                 if let Some(j) = l.find(':') {
                     let k = l[..j].trim().to_string();
-                    let v = l[j + 1..].trim().trim_matches('"').trim_matches('\'').to_string();
+                    let v = l[j + 1..]
+                        .trim()
+                        .trim_matches('"')
+                        .trim_matches('\'')
+                        .to_string();
                     map.insert(k, v);
                 }
             }
@@ -101,12 +105,21 @@ pub fn lire_notes(dir: &Path) -> Vec<Note> {
                     .find(|l| l.starts_with("# "))
                     .map(|l| l.trim_start_matches("# ").trim().to_string())
             })
-            .unwrap_or_else(|| p.file_stem().and_then(|x| x.to_str()).unwrap_or("").to_string());
+            .unwrap_or_else(|| {
+                p.file_stem()
+                    .and_then(|x| x.to_str())
+                    .unwrap_or("")
+                    .to_string()
+            });
         let texte = corps.trim().to_string();
         if texte.is_empty() || titre.is_empty() {
             continue;
         }
-        let chemin = p.strip_prefix(dir).unwrap_or(&p).to_string_lossy().to_string();
+        let chemin = p
+            .strip_prefix(dir)
+            .unwrap_or(&p)
+            .to_string_lossy()
+            .to_string();
         let sujet = p
             .parent()
             .and_then(|x| x.strip_prefix(dir).ok())
@@ -122,7 +135,14 @@ pub fn lire_notes(dir: &Path) -> Vec<Note> {
             .map(|d| d[..10].to_string())
             .unwrap_or_else(|| today.clone());
         let tags = fm.get("tags").map(|v| tags_de(v)).unwrap_or_default();
-        out.push(Note { chemin, sujet, titre, texte, tags, date });
+        out.push(Note {
+            chemin,
+            sujet,
+            titre,
+            texte,
+            tags,
+            date,
+        });
     }
     out
 }
@@ -152,7 +172,11 @@ pub fn run_vault(
     let mut refus: Vec<String> = Vec::new();
     for n in &notes {
         let mut nf = NewFact::default();
-        nf.sujet = if n.sujet == "racine" { "vault".to_string() } else { n.sujet.clone() };
+        nf.sujet = if n.sujet == "racine" {
+            "vault".to_string()
+        } else {
+            n.sujet.clone()
+        };
         nf.texte = format!("{} — {}", n.titre, n.texte);
         nf.valide_du = n.date.clone();
         nf.preuve = Preuve::Etabli;
@@ -231,7 +255,10 @@ pub fn run_vault(
         }
     }
     let nq = questions.len().max(1);
-    let recall: BTreeMap<usize, f64> = hits.iter().map(|(k, v)| (*k, *v as f64 / nq as f64)).collect();
+    let recall: BTreeMap<usize, f64> = hits
+        .iter()
+        .map(|(k, v)| (*k, *v as f64 / nq as f64))
+        .collect();
 
     // ---------- une ligne de résumé + nettoyage ----------
     let duree = t0.elapsed().as_secs_f64();
@@ -278,7 +305,9 @@ mod tests {
         .unwrap();
         let notes = lire_notes(&d);
         assert_eq!(notes.len(), 2);
-        assert!(notes.iter().any(|n| n.titre == "Le vélo de Barnabé" && n.tags.contains(&"atelier".to_string())));
+        assert!(notes
+            .iter()
+            .any(|n| n.titre == "Le vélo de Barnabé" && n.tags.contains(&"atelier".to_string())));
         assert!(notes.iter().all(|n| n.sujet == "sujets"));
 
         let (recall, nq, nn, resume) = run_vault(&d, Some(2), &[1, 2], "titre").unwrap();

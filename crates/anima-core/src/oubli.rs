@@ -72,11 +72,20 @@ pub fn apercu(j: &Journal, c: &Cible) -> Result<Apercu, String> {
         if correspond(e, c) {
             effaces += 1;
             if refs_out.len() < 20 {
-                refs_out.push(format!("{} {} {}", e.ref_, e.kind, e.objet.clone().unwrap_or_default()));
+                refs_out.push(format!(
+                    "{} {} {}",
+                    e.ref_,
+                    e.kind,
+                    e.objet.clone().unwrap_or_default()
+                ));
             }
         }
     }
-    Ok(Apercu { effaces, restants: evs.len() - effaces, refs: refs_out })
+    Ok(Apercu {
+        effaces,
+        restants: evs.len() - effaces,
+        refs: refs_out,
+    })
 }
 
 #[derive(Debug)]
@@ -128,7 +137,11 @@ pub fn oublier(j: &Journal, c: &Cible, acteur: &str) -> Result<Rapport, String> 
         acteur: acteur.to_string(),
         objet: Some(c.valeur()),
         source: None,
-        sujet: if let Cible::Sujet(s) = c { Some(s.clone()) } else { None },
+        sujet: if let Cible::Sujet(s) = c {
+            Some(s.clone())
+        } else {
+            None
+        },
         payload: json!({
             "cible": c.genre(),
             "valeur": c.valeur(),
@@ -150,7 +163,11 @@ pub fn oublier(j: &Journal, c: &Cible, acteur: &str) -> Result<Rapport, String> 
     fs::write(&tmp, out).map_err(|e| e.to_string())?;
     fs::rename(&tmp, &j.path).map_err(|e| e.to_string())?;
 
-    Ok(Rapport { effaces, restants: gardes.len() - 1, ev_ref: r })
+    Ok(Rapport {
+        effaces,
+        restants: gardes.len() - 1,
+        ev_ref: r,
+    })
 }
 
 #[cfg(test)]
@@ -163,16 +180,44 @@ mod tests {
             "anima-oubli-{}-{}-{}",
             std::process::id(),
             tag,
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
         ));
         fs::create_dir_all(&dir).unwrap();
         (Journal::in_home(&dir), dir)
     }
 
     fn seed(j: &Journal) -> (String, String) {
-        let a = j.add("fait_cree", "A-2", Some("F-AAAA1111"), Some("alpha"), None, json!({"texte": "un", "preuve": "etabli"})).unwrap();
-        j.add("fait_cree", "A-2", Some("F-BBBB2222"), Some("beta"), None, json!({"texte": "deux", "preuve": "etabli"})).unwrap();
-        j.add("fait_cree", "A-2", Some("F-CCCC3333"), Some("alpha"), None, json!({"texte": "trois", "preuve": "etabli"})).unwrap();
+        let a = j
+            .add(
+                "fait_cree",
+                "A-2",
+                Some("F-AAAA1111"),
+                Some("alpha"),
+                None,
+                json!({"texte": "un", "preuve": "etabli"}),
+            )
+            .unwrap();
+        j.add(
+            "fait_cree",
+            "A-2",
+            Some("F-BBBB2222"),
+            Some("beta"),
+            None,
+            json!({"texte": "deux", "preuve": "etabli"}),
+        )
+        .unwrap();
+        j.add(
+            "fait_cree",
+            "A-2",
+            Some("F-CCCC3333"),
+            Some("alpha"),
+            None,
+            json!({"texte": "trois", "preuve": "etabli"}),
+        )
+        .unwrap();
         (a.ref_, a.objet.unwrap())
     }
 
@@ -186,7 +231,9 @@ mod tests {
         assert_eq!(r.effaces, 1);
         assert_eq!(j.verify().unwrap(), 3); // 2 facts left + the efface event
         let evs: Vec<Event> = j.read_all().unwrap();
-        assert!(!evs.iter().any(|e| e.objet.as_deref() == Some(fref.as_str()) && e.kind != "efface"));
+        assert!(!evs
+            .iter()
+            .any(|e| e.objet.as_deref() == Some(fref.as_str()) && e.kind != "efface"));
         let last = evs.last().unwrap();
         assert_eq!(last.kind, "efface");
         assert_eq!(last.objet.as_deref(), Some(fref.as_str()));
@@ -200,7 +247,9 @@ mod tests {
         let r = oublier(&j, &Cible::Sujet("alpha".into()), "A-1").unwrap();
         assert_eq!(r.effaces, 2);
         let evs = j.read_all().unwrap();
-        assert!(!evs.iter().any(|e| e.sujet.as_deref() == Some("alpha") && e.kind != "efface"));
+        assert!(!evs
+            .iter()
+            .any(|e| e.sujet.as_deref() == Some("alpha") && e.kind != "efface"));
         assert_eq!(j.verify().unwrap(), 2); // beta fact + efface
     }
 

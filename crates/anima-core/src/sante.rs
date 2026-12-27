@@ -53,16 +53,16 @@ pub struct Sante {
     pub ecartees: usize,
     pub dormantes: usize,
     pub sujets: usize,
-    pub orphelins: Vec<(String, String)>,            // (id, sujet inconnu)
-    pub contestes: Vec<String>,                      // id
-    pub echeances_depassees: Vec<(String, String)>,  // (topic, date)
-    pub sans_activite: Vec<(String, String)>,        // (topic, last_touch)
-    pub sans_fait: Vec<String>,                      // topic
-    pub perimes: Vec<String>,                        // id — valide_jusqu_a < today
-    pub sans_source: Vec<String>,                    // id
-    pub doublons: Vec<(String, String)>,             // (id1, id2) — même sujet, même texte
-    pub chaines: usize,                              // faits supplantés par un autre (remplace_par)
-    pub indice: u32,                                 // % de faits VIFS sourcés, non contestés
+    pub orphelins: Vec<(String, String)>, // (id, sujet inconnu)
+    pub contestes: Vec<String>,           // id
+    pub echeances_depassees: Vec<(String, String)>, // (topic, date)
+    pub sans_activite: Vec<(String, String)>, // (topic, last_touch)
+    pub sans_fait: Vec<String>,           // topic
+    pub perimes: Vec<String>,             // id — valide_jusqu_a < today
+    pub sans_source: Vec<String>,         // id
+    pub doublons: Vec<(String, String)>,  // (id1, id2) — même sujet, même texte
+    pub chaines: usize,                   // faits supplantés par un autre (remplace_par)
+    pub indice: u32,                      // % de faits VIFS sourcés, non contestés
 }
 
 impl Sante {
@@ -89,12 +89,21 @@ impl Sante {
 pub fn rapport(facts: &Facts, sujets: &[Sujet], today: &str, seuil_jours: u32) -> Sante {
     let mut s = Sante {
         faits: facts.facts.len(),
-        vives: 0, supplantees: 0, ecartees: 0, dormantes: 0,
+        vives: 0,
+        supplantees: 0,
+        ecartees: 0,
+        dormantes: 0,
         sujets: sujets.len(),
-        orphelins: Vec::new(), contestes: Vec::new(), echeances_depassees: Vec::new(),
-        sans_activite: Vec::new(), sans_fait: Vec::new(),
-        perimes: Vec::new(), sans_source: Vec::new(), doublons: Vec::new(),
-        chaines: 0, indice: 0,
+        orphelins: Vec::new(),
+        contestes: Vec::new(),
+        echeances_depassees: Vec::new(),
+        sans_activite: Vec::new(),
+        sans_fait: Vec::new(),
+        perimes: Vec::new(),
+        sans_source: Vec::new(),
+        doublons: Vec::new(),
+        chaines: 0,
+        indice: 0,
     };
     let topics: Vec<&str> = sujets.iter().map(|x| x.topic.as_str()).collect();
     let mut faits_vifs: Vec<&crate::facts::Fact> = Vec::new();
@@ -116,7 +125,10 @@ pub fn rapport(facts: &Facts, sujets: &[Sujet], today: &str, seuil_jours: u32) -
         if conteste {
             s.contestes.push(f.id.clone());
         }
-        if f.statut == Statut::Vive && !f.valide_jusqu_a.is_empty() && f.valide_jusqu_a.as_str() < today {
+        if f.statut == Statut::Vive
+            && !f.valide_jusqu_a.is_empty()
+            && f.valide_jusqu_a.as_str() < today
+        {
             s.perimes.push(f.id.clone());
         }
         if f.source.trim().is_empty() {
@@ -145,14 +157,16 @@ pub fn rapport(facts: &Facts, sujets: &[Sujet], today: &str, seuil_jours: u32) -
     }
     for x in sujets {
         if !x.echeance.is_empty() && x.echeance.as_str() < today {
-            s.echeances_depassees.push((x.topic.clone(), x.echeance.clone()));
+            s.echeances_depassees
+                .push((x.topic.clone(), x.echeance.clone()));
         }
         let ancien = match jours_depuis(&x.last_touch, today) {
             Some(d) => d >= seuil_jours as i64,
             None => true,
         };
         if ancien {
-            s.sans_activite.push((x.topic.clone(), x.last_touch.clone()));
+            s.sans_activite
+                .push((x.topic.clone(), x.last_touch.clone()));
         }
         if !facts.facts.iter().any(|f| f.sujet == x.topic) {
             s.sans_fait.push(x.topic.clone());
@@ -181,7 +195,10 @@ mod tests {
         let d = std::env::temp_dir().join(format!(
             "anima-sante-{}-{}",
             std::process::id(),
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
         ));
         std::fs::create_dir_all(&d).unwrap();
         let j = Journal::in_home(&d);
@@ -226,14 +243,24 @@ mod tests {
         let d = std::env::temp_dir().join(format!(
             "anima-sante2-{}-{}",
             std::process::id(),
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
         ));
         std::fs::create_dir_all(&d).unwrap();
         let j = Journal::in_home(&d);
         crate::arbitre::soumettre(
             &j,
-            &NewFact { sujet: "alpha".into(), texte: "Le ciel est vert".into(), preuve: Preuve::Conteste, source: "s:t".into(), ..Default::default() },
-        ).unwrap();
+            &NewFact {
+                sujet: "alpha".into(),
+                texte: "Le ciel est vert".into(),
+                preuve: Preuve::Conteste,
+                source: "s:t".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
         let f = Facts::from_events(&j.read_all().unwrap());
         let s = rapport(&f, &[], "2026-12-25", 30);
         assert_eq!(s.contestes.len(), 1);
@@ -242,9 +269,21 @@ mod tests {
     #[test]
     fn doublons_et_indice() {
         let facts = facts_de(&[
-            ("a", "alpha", "Le vélo de randonnée s'appelle Barnabé et dort dans l'atelier"),
-            ("b", "alpha", "Le vélo de randonnée s'appelle Barnabé, il dort dans l'atelier"),
-            ("c", "beta", "Les clés de l'atelier sont chez la voisine Marie-Noëlle"),
+            (
+                "a",
+                "alpha",
+                "Le vélo de randonnée s'appelle Barnabé et dort dans l'atelier",
+            ),
+            (
+                "b",
+                "alpha",
+                "Le vélo de randonnée s'appelle Barnabé, il dort dans l'atelier",
+            ),
+            (
+                "c",
+                "beta",
+                "Les clés de l'atelier sont chez la voisine Marie-Noëlle",
+            ),
         ]);
         let s = rapport(&facts, &[], "2026-12-25", 30);
         assert_eq!(s.doublons.len(), 1, "a et b disent la même chose");
@@ -256,23 +295,45 @@ mod tests {
         let d = std::env::temp_dir().join(format!(
             "anima-sante3-{}-{}",
             std::process::id(),
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
         ));
         std::fs::create_dir_all(&d).unwrap();
         let j = Journal::in_home(&d);
-        for t in ["Le premier fait est vrai", "Le second fait est mort et enterre"] {
-            crate::arbitre::soumettre(&j, &NewFact {
-                sujet: "alpha".into(), texte: t.into(), preuve: Preuve::Rapporte,
-                source: "s:t".into(), ..Default::default()
-            }).unwrap();
+        for t in [
+            "Le premier fait est vrai",
+            "Le second fait est mort et enterre",
+        ] {
+            crate::arbitre::soumettre(
+                &j,
+                &NewFact {
+                    sujet: "alpha".into(),
+                    texte: t.into(),
+                    preuve: Preuve::Rapporte,
+                    source: "s:t".into(),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
         }
         let fs = Facts::from_events(&j.read_all().unwrap());
-        let mort = fs.facts.iter().find(|f| f.texte.contains("mort")).unwrap().id.clone();
+        let mort = fs
+            .facts
+            .iter()
+            .find(|f| f.texte.contains("mort"))
+            .unwrap()
+            .id
+            .clone();
         crate::facts::ecarter(&j, &mort, "test", "A-2").unwrap();
         let apres = Facts::from_events(&j.read_all().unwrap());
         let s = rapport(&apres, &[], "2026-12-25", 30);
         assert_eq!(s.vives, 1);
         assert_eq!(s.ecartees, 1);
-        assert_eq!(s.indice, 100, "un fait ecarte est de l'historique, pas une maladie");
+        assert_eq!(
+            s.indice, 100,
+            "un fait ecarte est de l'historique, pas une maladie"
+        );
     }
 }

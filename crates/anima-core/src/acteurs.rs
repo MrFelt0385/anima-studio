@@ -43,7 +43,14 @@ pub struct Registre {
     pub acteurs: Vec<Acteur>,
 }
 
-fn act(ref_: &str, nom: &str, role: &str, canal: &str, portee: &[&str], autorite: &[&str]) -> Acteur {
+fn act(
+    ref_: &str,
+    nom: &str,
+    role: &str,
+    canal: &str,
+    portee: &[&str],
+    autorite: &[&str],
+) -> Acteur {
     Acteur {
         ref_: ref_.to_string(),
         nom: nom.to_string(),
@@ -63,10 +70,31 @@ impl Registre {
     pub fn par_defaut() -> Registre {
         Registre {
             acteurs: vec![
-                act("A-1", "François", "humain", "hud", &["global"], &["cibles", "validation", "ecriture"]),
-                act("A-2", "Hermès anima-test", "agent_principal", "hermes", &["anima", "bf3", "chronolex"], &["ecriture"]),
+                act(
+                    "A-1",
+                    "François",
+                    "humain",
+                    "hud",
+                    &["global"],
+                    &["cibles", "validation", "ecriture"],
+                ),
+                act(
+                    "A-2",
+                    "Hermès anima-test",
+                    "agent_principal",
+                    "hermes",
+                    &["anima", "bf3", "chronolex"],
+                    &["ecriture"],
+                ),
                 act("A-3", "sous-agent local", "sous_agent", "hermes", &[], &[]),
-                act("A-4", "crons et veille X", "cron", "cron", &["veille-x"], &["ecriture"]),
+                act(
+                    "A-4",
+                    "crons et veille X",
+                    "cron",
+                    "cron",
+                    &["veille-x"],
+                    &["ecriture"],
+                ),
                 act("A-5", "autres bots", "bot_externe", "externe", &[], &[]),
             ],
         }
@@ -77,7 +105,9 @@ impl Registre {
     }
 
     pub fn a_autorite(&self, r: &str, quoi: &str) -> bool {
-        self.get(r).map(|a| a.autorite.iter().any(|x| x == quoi)).unwrap_or(false)
+        self.get(r)
+            .map(|a| a.autorite.iter().any(|x| x == quoi))
+            .unwrap_or(false)
     }
 
     /// Only A-1 has authority over targets and intents.
@@ -88,7 +118,9 @@ impl Registre {
     /// May this actor do this action? A `humain` actor always may; an inactive or unknown
     /// actor never may; anyone else needs the authority the action requires.
     pub fn peut(&self, acteur: &str, action: &str) -> Result<(), String> {
-        let a = self.get(acteur).ok_or_else(|| format!("acteur inconnu : {acteur}"))?;
+        let a = self
+            .get(acteur)
+            .ok_or_else(|| format!("acteur inconnu : {acteur}"))?;
         if a.role == "humain" {
             return Ok(());
         }
@@ -102,7 +134,9 @@ impl Registre {
         if a.autorite.iter().any(|x| x == besoin) {
             Ok(())
         } else {
-            Err(format!("{acteur} n'a pas l'autorité « {besoin} » ({action})"))
+            Err(format!(
+                "{acteur} n'a pas l'autorité « {besoin} » ({action})"
+            ))
         }
     }
 }
@@ -112,7 +146,9 @@ impl Registre {
     /// `espaces` déclarés suit la règle historique (l'autorité `ecriture` décide) ; sinon
     /// l'espace demandé (vide = `partage`) doit figurer dans sa liste, ou `*`.
     pub fn peut_ecrire_dans(&self, acteur: &str, espace: &str) -> Result<(), String> {
-        let a = self.get(acteur).ok_or_else(|| format!("acteur inconnu : {acteur}"))?;
+        let a = self
+            .get(acteur)
+            .ok_or_else(|| format!("acteur inconnu : {acteur}"))?;
         if a.role == "humain" || a.espaces.is_empty() {
             return Ok(());
         }
@@ -184,7 +220,11 @@ pub fn init(home: &Path) -> Result<Registre, String> {
 /// Changes an actor's model (the actor stays the same, dated).
 pub fn changer_modele(home: &Path, r: &str, modele: &str, date: &str) -> Result<Acteur, String> {
     let mut reg = charger(home);
-    let a = reg.acteurs.iter_mut().find(|a| a.ref_ == r).ok_or_else(|| format!("acteur inconnu : {r}"))?;
+    let a = reg
+        .acteurs
+        .iter_mut()
+        .find(|a| a.ref_ == r)
+        .ok_or_else(|| format!("acteur inconnu : {r}"))?;
     a.modele = modele.to_string();
     a.modele_depuis = date.to_string();
     let out = a.clone();
@@ -206,7 +246,10 @@ mod tests {
             "anima-act-{}-{}-{}",
             std::process::id(),
             tag,
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
         ));
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -241,7 +284,12 @@ mod tests {
         let a = changer_modele(&h, "A-2", "deepseek-v4.1-flash", "2026-12-22").unwrap();
         assert_eq!(a.ref_, "A-2");
         assert_eq!(a.modele, "deepseek-v4.1-flash");
-        assert_eq!(changer_modele(&h, "A-9", "x", "2026-12-22").unwrap_err().contains("inconnu"), true);
+        assert_eq!(
+            changer_modele(&h, "A-9", "x", "2026-12-22")
+                .unwrap_err()
+                .contains("inconnu"),
+            true
+        );
     }
 
     #[test]
@@ -256,7 +304,10 @@ mod tests {
         let r = Registre::par_defaut();
         assert!(r.peut("A-1", "ecriture").is_ok());
         assert!(r.peut("A-2", "ecriture").is_ok());
-        assert!(r.peut("A-3", "ecriture").is_err(), "un sous-agent sans autorité n'écrit pas");
+        assert!(
+            r.peut("A-3", "ecriture").is_err(),
+            "un sous-agent sans autorité n'écrit pas"
+        );
         assert!(r.peut("A-5", "ecriture").is_err());
         assert!(r.peut("A-2", "validation").is_err(), "seul l'humain valide");
         assert!(r.peut("A-1", "cibles").is_ok());
@@ -271,17 +322,29 @@ mod tests {
         assert!(reg.peut_ecrire_dans("A-2", "partage").is_ok());
         assert!(reg.peut_ecrire_dans("A-1", "perso:A-3").is_ok());
         let mut r2 = reg.clone();
-        r2.acteurs.iter_mut().find(|a| a.ref_ == "A-3").unwrap().espaces = vec!["perso:A-3".into()];
+        r2.acteurs
+            .iter_mut()
+            .find(|a| a.ref_ == "A-3")
+            .unwrap()
+            .espaces = vec!["perso:A-3".into()];
         assert!(r2.peut_ecrire_dans("A-3", "perso:A-3").is_ok());
         assert!(r2.peut_ecrire_dans("A-3", "partage").is_err());
         assert!(r2.peut_ecrire_dans("A-3", "").is_err());
         // un humain n'est jamais restreint
         let mut r3 = r2.clone();
-        r3.acteurs.iter_mut().find(|a| a.ref_ == "A-1").unwrap().espaces = vec!["perso:A-1".into()];
+        r3.acteurs
+            .iter_mut()
+            .find(|a| a.ref_ == "A-1")
+            .unwrap()
+            .espaces = vec!["perso:A-1".into()];
         assert!(r3.peut_ecrire_dans("A-1", "partage").is_ok());
         // « * » ouvre tous les espaces
         let mut r4 = reg.clone();
-        r4.acteurs.iter_mut().find(|a| a.ref_ == "A-5").unwrap().espaces = vec!["*".into()];
+        r4.acteurs
+            .iter_mut()
+            .find(|a| a.ref_ == "A-5")
+            .unwrap()
+            .espaces = vec!["*".into()];
         assert!(r4.peut_ecrire_dans("A-5", "partage").is_ok());
         assert!(r4.peut_ecrire_dans("A-5", "perso:A-2").is_ok());
     }

@@ -157,9 +157,16 @@ impl Adaptateur {
     pub fn appeler(&self, outil: &str, arguments: &Value) -> Result<Vec<Value>, String> {
         match outil {
             "search" => {
-                let q = arguments.get("query").and_then(|x| x.as_str()).unwrap_or("");
+                let q = arguments
+                    .get("query")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("");
                 let lim = arguments.get("limit").and_then(|x| x.as_u64()).unwrap_or(5) as usize;
-                Ok(self.items_1b(q, 24_000).into_iter().take(lim.max(1)).collect())
+                Ok(self
+                    .items_1b(q, 24_000)
+                    .into_iter()
+                    .take(lim.max(1))
+                    .collect())
             }
             "timeline" => {
                 let mut vus: Vec<String> = Vec::new();
@@ -170,7 +177,11 @@ impl Adaptateur {
                         continue;
                     }
                     vus.push(s.clone());
-                    let nb = self.turns.iter().filter(|x| x.session.clone().unwrap_or_default() == s).count();
+                    let nb = self
+                        .turns
+                        .iter()
+                        .filter(|x| x.session.clone().unwrap_or_default() == s)
+                        .count();
                     let premier = t.date.clone().unwrap_or_default();
                     out.push(json!({
                         "text": format!("{s} — {nb} tour(s), premier {premier}"),
@@ -182,9 +193,18 @@ impl Adaptateur {
                 Ok(out)
             }
             "read_session" => {
-                let s = arguments.get("session").and_then(|x| x.as_str()).unwrap_or("");
-                let lim = arguments.get("limit").and_then(|x| x.as_u64()).unwrap_or(20) as usize;
-                let off = arguments.get("offset").and_then(|x| x.as_u64()).unwrap_or(0) as usize;
+                let s = arguments
+                    .get("session")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("");
+                let lim = arguments
+                    .get("limit")
+                    .and_then(|x| x.as_u64())
+                    .unwrap_or(20) as usize;
+                let off = arguments
+                    .get("offset")
+                    .and_then(|x| x.as_u64())
+                    .unwrap_or(0) as usize;
                 Ok(self
                     .turns
                     .iter()
@@ -203,7 +223,11 @@ impl Adaptateur {
     pub fn traiter(&mut self, ligne: &str) -> Option<String> {
         let v: Value = match serde_json::from_str(ligne) {
             Ok(v) => v,
-            Err(e) => return Some(json!({"ok": false, "error": format!("json invalide : {e}")}).to_string()),
+            Err(e) => {
+                return Some(
+                    json!({"ok": false, "error": format!("json invalide : {e}")}).to_string(),
+                )
+            }
         };
         let op = v.get("op").and_then(|x| x.as_str()).unwrap_or("");
         if let Some(t) = v.get("track").and_then(|x| x.as_str()) {
@@ -214,7 +238,11 @@ impl Adaptateur {
                 let turns: Vec<Turn> = v
                     .get("turns")
                     .and_then(|x| x.as_array())
-                    .map(|a| a.iter().filter_map(|x| serde_json::from_value(x.clone()).ok()).collect())
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|x| serde_json::from_value(x.clone()).ok())
+                            .collect()
+                    })
                     .unwrap_or_default();
                 self.ingerer(turns);
                 Some(self.ok_ingest().to_string())
@@ -224,23 +252,32 @@ impl Adaptateur {
                 self.question_vue = true;
                 let q = v.get("question").and_then(|x| x.as_str()).unwrap_or("");
                 let max_items = v.get("max_items").and_then(|x| x.as_u64()).unwrap_or(10) as usize;
-                let max_bytes = v.get("max_bytes").and_then(|x| x.as_u64()).unwrap_or(16_000) as usize;
+                let max_bytes = v
+                    .get("max_bytes")
+                    .and_then(|x| x.as_u64())
+                    .unwrap_or(16_000) as usize;
                 if self.track.eq_ignore_ascii_case("1A") {
-                    Some(json!({
-                        "ok": true,
-                        "ranked_turn_ids": self.rangs_1a(q, max_items.max(1)),
-                        "search_ms": 0.0,
-                        "search_llm_tokens": 0,
-                        "search_usd": 0.0
-                    }).to_string())
+                    Some(
+                        json!({
+                            "ok": true,
+                            "ranked_turn_ids": self.rangs_1a(q, max_items.max(1)),
+                            "search_ms": 0.0,
+                            "search_llm_tokens": 0,
+                            "search_usd": 0.0
+                        })
+                        .to_string(),
+                    )
                 } else {
-                    Some(json!({
-                        "ok": true,
-                        "items": self.items_1b(q, max_bytes),
-                        "search_ms": 0.0,
-                        "search_llm_tokens": 0,
-                        "search_usd": 0.0
-                    }).to_string())
+                    Some(
+                        json!({
+                            "ok": true,
+                            "items": self.items_1b(q, max_bytes),
+                            "search_ms": 0.0,
+                            "search_llm_tokens": 0,
+                            "search_usd": 0.0
+                        })
+                        .to_string(),
+                    )
                 }
             }
             "list_tools" => Some(json!({"ok": true, "tools": Self::outils()}).to_string()),
@@ -253,7 +290,9 @@ impl Adaptateur {
                 }
             }
             "close" => None,
-            autre => Some(json!({"ok": false, "error": format!("op inconnue « {autre} »")}).to_string()),
+            autre => {
+                Some(json!({"ok": false, "error": format!("op inconnue « {autre} »")}).to_string())
+            }
         }
     }
 }
@@ -277,9 +316,27 @@ mod tests {
         let mut a = Adaptateur::new();
         a.track = "1A".into();
         a.ingerer(vec![
-            tour("s000t000", "s000", "2023-05-20T08:34:00Z", "user", "My bicycle is bright purple."),
-            tour("s000t001", "s000", "2023-05-20T08:35:00Z", "assistant", "Nice colour."),
-            tour("s001t000", "s001", "2023-06-02T10:00:00Z", "user", "I cooked a mushroom risotto."),
+            tour(
+                "s000t000",
+                "s000",
+                "2023-05-20T08:34:00Z",
+                "user",
+                "My bicycle is bright purple.",
+            ),
+            tour(
+                "s000t001",
+                "s000",
+                "2023-05-20T08:35:00Z",
+                "assistant",
+                "Nice colour.",
+            ),
+            tour(
+                "s001t000",
+                "s001",
+                "2023-06-02T10:00:00Z",
+                "user",
+                "I cooked a mushroom risotto.",
+            ),
         ]);
         a
     }
@@ -333,17 +390,34 @@ mod tests {
     #[test]
     fn piste_2_outils_lecture_seule_et_reponses_items() {
         let mut a = base();
-        let lt: Value = serde_json::from_str(&a.traiter(&json!({"op":"list_tools"}).to_string()).unwrap()).unwrap();
+        let lt: Value =
+            serde_json::from_str(&a.traiter(&json!({"op":"list_tools"}).to_string()).unwrap())
+                .unwrap();
         let tools = lt["tools"].as_array().unwrap();
         assert!(tools.len() <= 16);
         assert!(tools.iter().all(|t| t["read_only"] == true));
         let s: Value = serde_json::from_str(&a.traiter(&json!({"op":"tool_call","tool":"search","arguments":{"query":"risotto","limit":2}}).to_string()).unwrap()).unwrap();
         assert_eq!(s["items"][0]["session"], "s001");
-        let t: Value = serde_json::from_str(&a.traiter(&json!({"op":"tool_call","tool":"timeline","arguments":{}}).to_string()).unwrap()).unwrap();
+        let t: Value = serde_json::from_str(
+            &a.traiter(&json!({"op":"tool_call","tool":"timeline","arguments":{}}).to_string())
+                .unwrap(),
+        )
+        .unwrap();
         assert_eq!(t["items"].as_array().unwrap().len(), 2);
-        let rs: Value = serde_json::from_str(&a.traiter(&json!({"op":"tool_call","tool":"read_session","arguments":{"session":"s000"}}).to_string()).unwrap()).unwrap();
+        let rs: Value = serde_json::from_str(
+            &a.traiter(
+                &json!({"op":"tool_call","tool":"read_session","arguments":{"session":"s000"}})
+                    .to_string(),
+            )
+            .unwrap(),
+        )
+        .unwrap();
         assert_eq!(rs["items"].as_array().unwrap().len(), 2);
-        let ko: Value = serde_json::from_str(&a.traiter(&json!({"op":"tool_call","tool":"rm -rf","arguments":{}}).to_string()).unwrap()).unwrap();
+        let ko: Value = serde_json::from_str(
+            &a.traiter(&json!({"op":"tool_call","tool":"rm -rf","arguments":{}}).to_string())
+                .unwrap(),
+        )
+        .unwrap();
         assert_eq!(ko["ok"], false);
     }
 }

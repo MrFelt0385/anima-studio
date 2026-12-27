@@ -49,7 +49,11 @@ pub fn match_topics(sujets: &[Sujet], texte: &str, max_n: usize) -> Vec<(f64, St
         for w in &uniq {
             let c = full.matches(w.as_str()).count();
             if c > 0 {
-                let df = sujets.iter().filter(|x| plein(x).contains(w.as_str())).count().max(1) as f64;
+                let df = sujets
+                    .iter()
+                    .filter(|x| plein(x).contains(w.as_str()))
+                    .count()
+                    .max(1) as f64;
                 sc += (c.min(4) as f64) * (1.0 + n / df).ln();
             }
         }
@@ -63,8 +67,16 @@ pub fn match_topics(sujets: &[Sujet], texte: &str, max_n: usize) -> Vec<(f64, St
 }
 
 /// Topics matched above a threshold (equivalent of the gating).
-pub fn match_topics_gated(sujets: &[Sujet], texte: &str, max_n: usize, seuil: f64) -> Vec<(f64, String)> {
-    match_topics(sujets, texte, max_n).into_iter().filter(|(s, _)| *s >= seuil).collect()
+pub fn match_topics_gated(
+    sujets: &[Sujet],
+    texte: &str,
+    max_n: usize,
+    seuil: f64,
+) -> Vec<(f64, String)> {
+    match_topics(sujets, texte, max_n)
+        .into_iter()
+        .filter(|(s, _)| *s >= seuil)
+        .collect()
 }
 
 /// Micro-recall: today's date, hottest topics (most recently touched), overdue ones.
@@ -76,7 +88,10 @@ pub fn micro_rappel(sujets: &[Sujet], today: &str, max_n: usize) -> String {
         .take(max_n)
         .filter_map(|s| jour_j(today, &s.last_touch).map(|j| format!("{} (J-{})", s.topic, j)))
         .collect();
-    let mut out = format!("Micro-rappel memoire : aujourd'hui {today} · chauds : {}", parts.join(", "));
+    let mut out = format!(
+        "Micro-rappel memoire : aujourd'hui {today} · chauds : {}",
+        parts.join(", ")
+    );
     let ech: Vec<String> = sujets
         .iter()
         .filter(|s| !s.echeance.is_empty() && s.echeance.as_str() <= today)
@@ -119,7 +134,10 @@ fn pertinence(ligne: &str, query: &str) -> f64 {
         }
     }
     // 6-letter root
-    for w in ql.split(|c: char| !c.is_alphanumeric()).filter(|w| w.chars().count() >= 6) {
+    for w in ql
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| w.chars().count() >= 6)
+    {
         if lm.contains(&w[..6.min(w.len())]) {
             sc += 0.5;
         }
@@ -128,33 +146,67 @@ fn pertinence(ligne: &str, query: &str) -> f64 {
 }
 
 /// Turn mini packet for a topic: header, target/intention, 2 journal lines, next step.
-pub fn mini_paquet(sujets: &[Sujet], st: &Facts, topic: &str, query: &str, budget_tokens: usize) -> Option<String> {
+pub fn mini_paquet(
+    sujets: &[Sujet],
+    st: &Facts,
+    topic: &str,
+    query: &str,
+    budget_tokens: usize,
+) -> Option<String> {
     let s = sujets::get(sujets, topic)?;
     let maxc = (budget_tokens * 3).max(120);
-    let note = sujets::lire_note(std::path::Path::new(&s.fichier)).map(|n| n.body).unwrap_or_default();
+    let note = sujets::lire_note(std::path::Path::new(&s.fichier))
+        .map(|n| n.body)
+        .unwrap_or_default();
     let journal = lignes_journal(&note);
-    let mut out = format!("[{}] {} ({})", s.topic, s.title, if s.status.is_empty() { "?" } else { &s.status });
+    let mut out = format!(
+        "[{}] {} ({})",
+        s.topic,
+        s.title,
+        if s.status.is_empty() { "?" } else { &s.status }
+    );
     if !s.cible.is_empty() {
         out.push_str(&format!("\nCible : {}", coupe_phrase(&s.cible, 110)));
     }
     if !s.intention.is_empty() {
-        out.push_str(&format!("\nIntention : {}", coupe_phrase(&s.intention, 150)));
+        out.push_str(&format!(
+            "\nIntention : {}",
+            coupe_phrase(&s.intention, 150)
+        ));
     }
     // Live facts of the topic (most recent first, 2 max)
-    let mut faits: Vec<&crate::facts::Fact> = st.facts.iter().filter(|f| f.sujet == topic && f.statut == Statut::Vive).collect();
+    let mut faits: Vec<&crate::facts::Fact> = st
+        .facts
+        .iter()
+        .filter(|f| f.sujet == topic && f.statut == Statut::Vive)
+        .collect();
     faits.sort_by(|a, b| b.valide_du.cmp(&a.valide_du));
     // Journal lines: relevant if query, otherwise last + longest
     let mut choisis: Vec<usize> = Vec::new();
     if !journal.is_empty() {
         if !query.trim().is_empty() {
-            let mut scores: Vec<(f64, usize)> = journal.iter().enumerate().map(|(i, l)| (pertinence(l, query), i)).collect();
+            let mut scores: Vec<(f64, usize)> = journal
+                .iter()
+                .enumerate()
+                .map(|(i, l)| (pertinence(l, query), i))
+                .collect();
             scores.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
-            choisis = scores.into_iter().filter(|(sc, _)| *sc > 0.0).take(2).map(|(_, i)| i).collect();
+            choisis = scores
+                .into_iter()
+                .filter(|(sc, _)| *sc > 0.0)
+                .take(2)
+                .map(|(_, i)| i)
+                .collect();
             choisis.sort();
         }
         if choisis.is_empty() {
             let dernier = journal.len() - 1;
-            let chaud = journal.iter().enumerate().max_by_key(|(i, l)| (l.chars().count(), *i)).map(|(i, _)| i).unwrap_or(dernier);
+            let chaud = journal
+                .iter()
+                .enumerate()
+                .max_by_key(|(i, l)| (l.chars().count(), *i))
+                .map(|(i, _)| i)
+                .unwrap_or(dernier);
             choisis = vec![dernier];
             if chaud != dernier {
                 choisis.push(chaud);
@@ -166,10 +218,18 @@ pub fn mini_paquet(sujets: &[Sujet], st: &Facts, topic: &str, query: &str, budge
         out.push_str(&format!("\n{}", coupe_phrase(&journal[i], 160)));
     }
     for f in faits.iter().take(2) {
-        out.push_str(&format!("\n- [{}] {} [{}]", f.valide_du, coupe_phrase(&f.texte, 140), f.id));
+        out.push_str(&format!(
+            "\n- [{}] {} [{}]",
+            f.valide_du,
+            coupe_phrase(&f.texte, 140),
+            f.id
+        ));
     }
     if !s.prochain_pas.is_empty() {
-        out.push_str(&format!("\nProchain pas : {}", coupe_phrase(&s.prochain_pas, 140)));
+        out.push_str(&format!(
+            "\nProchain pas : {}",
+            coupe_phrase(&s.prochain_pas, 140)
+        ));
     }
     if out.chars().count() > maxc {
         let t: String = out.chars().take(maxc.saturating_sub(1)).collect();

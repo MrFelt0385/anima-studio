@@ -80,7 +80,10 @@ fn main() {
             let t0 = std::time::Instant::now();
             match anima_bench::vault::run_vault(Path::new(&dir), limit, &ks, &mode) {
                 Ok((glob, nq, nn, resume)) => {
-                    println!("=== anima-bench — vault {}, n={} notes, {} questions ({}) ===", dir, nn, nq, mode);
+                    println!(
+                        "=== anima-bench — vault {}, n={} notes, {} questions ({}) ===",
+                        dir, nn, nq, mode
+                    );
                     println!("  {}", resume);
                     let head: Vec<String> = ks.iter().map(|k| format!("@{k}")).collect();
                     print!("  {:<10} {}", "recall", head.join(" "));

@@ -14,7 +14,11 @@ pub struct Session {
 }
 
 fn nettoie(v: &str) -> String {
-    v.trim().trim_matches('"').trim_matches('\'').trim().to_string()
+    v.trim()
+        .trim_matches('"')
+        .trim_matches('\'')
+        .trim()
+        .to_string()
 }
 
 pub fn charger_sessions(dir: &Path) -> Vec<Session> {
@@ -27,13 +31,22 @@ pub fn charger_sessions(dir: &Path) -> Vec<Session> {
         if p.extension().and_then(|x| x.to_str()) != Some("md") {
             continue;
         }
-        let Some(nom) = p.file_name().and_then(|x| x.to_str()) else { continue };
+        let Some(nom) = p.file_name().and_then(|x| x.to_str()) else {
+            continue;
+        };
         if !nom.starts_with("S-") {
             continue;
         }
-        let Ok(txt) = std::fs::read_to_string(&p) else { continue };
+        let Ok(txt) = std::fs::read_to_string(&p) else {
+            continue;
+        };
         let fm = crate::sujets::lire_frontmatter(&txt);
-        let get = |k: &str| fm.iter().find(|(a, _)| a == k).map(|(_, v)| v.clone()).unwrap_or_default();
+        let get = |k: &str| {
+            fm.iter()
+                .find(|(a, _)| a == k)
+                .map(|(_, v)| v.clone())
+                .unwrap_or_default()
+        };
         let sujets_brut = get("sujets");
         let sujets: Vec<String> = sujets_brut
             .trim_start_matches('[')
@@ -44,9 +57,19 @@ pub fn charger_sessions(dir: &Path) -> Vec<Session> {
             .collect();
         let id = {
             let g = get("id");
-            if g.is_empty() { nom.trim_end_matches(".md").to_string() } else { g }
+            if g.is_empty() {
+                nom.trim_end_matches(".md").to_string()
+            } else {
+                g
+            }
         };
-        out.push(Session { id, date: get("date"), status: get("status"), sujets, fichier: p.to_string_lossy().to_string() });
+        out.push(Session {
+            id,
+            date: get("date"),
+            status: get("status"),
+            sujets,
+            fichier: p.to_string_lossy().to_string(),
+        });
     }
     out.sort_by(|a, b| b.date.cmp(&a.date).then(b.id.cmp(&a.id)));
     out
@@ -68,7 +91,10 @@ mod tests {
         let s = charger_sessions(&dir);
         assert_eq!(s.len(), 1);
         assert_eq!(s[0].id, "S-20261222-1629");
-        assert_eq!(s[0].sujets, vec!["bf3-app".to_string(), "chronolex".to_string()]);
+        assert_eq!(
+            s[0].sujets,
+            vec!["bf3-app".to_string(), "chronolex".to_string()]
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

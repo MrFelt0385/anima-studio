@@ -62,13 +62,18 @@ pub fn observation_session(
     let mut sujets: Vec<String> = touched.iter().take(4).map(|(k, _)| (*k).clone()).collect();
     let mut last_slug = etat.last_slug.clone();
     if last_slug.is_empty() {
-        last_slug = touched.first().map(|(k, _)| (*k).clone()).unwrap_or_default();
+        last_slug = touched
+            .first()
+            .map(|(k, _)| (*k).clone())
+            .unwrap_or_default();
     }
     if !last_slug.is_empty() && !sujets.contains(&last_slug) {
         sujets.push(last_slug.clone());
     }
     let t_last: Option<&Sujet> = sujets_vault.iter().find(|s| s.topic == last_slug);
-    let nxt_last = t_last.map(|s| coupe(&s.prochain_pas, 90)).unwrap_or_default();
+    let nxt_last = t_last
+        .map(|s| coupe(&s.prochain_pas, 90))
+        .unwrap_or_default();
 
     let mut fact_lines: Vec<String> = Vec::new();
     let start = etat.facts_captured.len().saturating_sub(6);
@@ -77,7 +82,12 @@ pub fn observation_session(
             if f.statut != Statut::Vive {
                 continue;
             }
-            fact_lines.push(format!("- 🔴 Fait [{}] : {} ({})", f.sujet, coupe(&f.texte, 108), fid));
+            fact_lines.push(format!(
+                "- 🔴 Fait [{}] : {} ({})",
+                f.sujet,
+                coupe(&f.texte, 108),
+                fid
+            ));
         }
     }
     if fact_lines.len() > 3 {
@@ -102,8 +112,16 @@ pub fn observation_session(
         sujet_lines.push(format!(
             "- 🟡 Sujet : {} — {}{}",
             last_slug,
-            if stt.is_empty() { "état inconnu".to_string() } else { stt },
-            if nxt_last.is_empty() { String::new() } else { format!(" · {nxt_last}") }
+            if stt.is_empty() {
+                "état inconnu".to_string()
+            } else {
+                stt
+            },
+            if nxt_last.is_empty() {
+                String::new()
+            } else {
+                format!(" · {nxt_last}")
+            }
         ));
     }
 
@@ -136,13 +154,26 @@ pub fn observation_session(
         format!(
             "{} — {}{}",
             last_slug,
-            t_last.map(|s| if s.status.is_empty() { "?" } else { &s.status[..] }).unwrap_or("?"),
-            if nxt_last.is_empty() { String::new() } else { format!(" · prochain pas : {nxt_last}") }
+            t_last
+                .map(|s| if s.status.is_empty() {
+                    "?"
+                } else {
+                    &s.status[..]
+                })
+                .unwrap_or("?"),
+            if nxt_last.is_empty() {
+                String::new()
+            } else {
+                format!(" · prochain pas : {nxt_last}")
+            }
         )
     } else {
         "aucun sujet activé".to_string()
     };
-    let mut reprise = ums.last().map(|u| coupe(u, 160)).unwrap_or_else(|| "aucune demande".to_string());
+    let mut reprise = ums
+        .last()
+        .map(|u| coupe(u, 160))
+        .unwrap_or_else(|| "aucune demande".to_string());
     if !nxt_last.is_empty() {
         reprise = format!("{reprise} → {nxt_last}");
     }
@@ -175,7 +206,14 @@ pub fn observation_session(
     let suffixe: String = if etat.sid.is_empty() {
         "ses000".to_string()
     } else {
-        etat.sid.chars().rev().take(6).collect::<Vec<_>>().into_iter().rev().collect()
+        etat.sid
+            .chars()
+            .rev()
+            .take(6)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .collect()
     };
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let path = dir.join(format!("S-{date_s}-{suffixe}.md"));
@@ -238,7 +276,11 @@ pub fn set_last_topic(home: &Path, session_id: &str, slug: &str) -> Result<(), S
 }
 
 pub fn get_last_topic(home: &Path, session_id: &str) -> String {
-    charger_etats(home).sessions.get(session_id).map(|s| s.last.clone()).unwrap_or_default()
+    charger_etats(home)
+        .sessions
+        .get(session_id)
+        .map(|s| s.last.clone())
+        .unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -252,7 +294,10 @@ mod tests {
             "anima-sess-{}-{}-{}",
             std::process::id(),
             tag,
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
         ));
         std::fs::create_dir_all(&d).unwrap();
         d

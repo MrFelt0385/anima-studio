@@ -58,7 +58,11 @@ pub fn rebuild(home: &Path, facts: &Facts, liens: &[crate::liens::Lien]) -> Resu
 
 /// The links touching `id`, walked `profondeur` hops (1 or 2) in either direction:
 /// (src, rel, dst) rows, no duplicates.
-pub fn voisins(home: &Path, id: &str, profondeur: usize) -> Result<Vec<(String, String, String)>, String> {
+pub fn voisins(
+    home: &Path,
+    id: &str,
+    profondeur: usize,
+) -> Result<Vec<(String, String, String)>, String> {
     let conn = Connection::open(index_path(home)).map_err(|e| e.to_string())?;
     let mut out: Vec<(String, String, String)> = Vec::new();
     let mut vus: std::collections::HashSet<String> = std::collections::HashSet::new();
@@ -71,7 +75,11 @@ pub fn voisins(home: &Path, id: &str, profondeur: usize) -> Result<Vec<(String, 
                 .map_err(|e| e.to_string())?;
             let rows = stmt
                 .query_map(params![x], |r| {
-                    Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?))
+                    Ok((
+                        r.get::<_, String>(0)?,
+                        r.get::<_, String>(1)?,
+                        r.get::<_, String>(2)?,
+                    ))
                 })
                 .map_err(|e| e.to_string())?;
             for row in rows {
@@ -96,7 +104,9 @@ fn ngrammes_mot(w: &str) -> Vec<String> {
     if c.len() < 4 {
         return Vec::new();
     }
-    (0..=c.len() - 4).map(|i| c[i..i + 4].iter().collect()).collect()
+    (0..=c.len() - 4)
+        .map(|i| c[i..i + 4].iter().collect())
+        .collect()
 }
 
 /// "combo" indexed text: each word + its 4-grams (language-free stemming:
@@ -105,7 +115,12 @@ pub fn texte_indexable(texte: &str) -> String {
     let mut out: Vec<String> = Vec::new();
     for w in texte
         .split_whitespace()
-        .map(|w| w.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase())
+        .map(|w| {
+            w.chars()
+                .filter(|c| c.is_alphanumeric())
+                .collect::<String>()
+                .to_lowercase()
+        })
         .filter(|w| !w.is_empty())
     {
         out.extend(ngrammes_mot(&w));
@@ -120,7 +135,12 @@ pub fn requete_fts(q: &str) -> String {
     let mut terms: Vec<String> = Vec::new();
     for w in q
         .split_whitespace()
-        .map(|w| w.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase())
+        .map(|w| {
+            w.chars()
+                .filter(|c| c.is_alphanumeric())
+                .collect::<String>()
+                .to_lowercase()
+        })
         .filter(|w| w.chars().count() >= 2)
     {
         for t in std::iter::once(w.clone()).chain(ngrammes_mot(&w)) {
@@ -135,7 +155,12 @@ pub fn requete_fts(q: &str) -> String {
 /// Full-text search: (id, sujet, preuve, texte) sorted by BM25 relevance.
 /// Only living facts visible to `lecteur` are returned: the shared space, its own private
 /// space (`perso:<lecteur>`), or all of them when the reader is a `humain` actor.
-pub fn search(home: &Path, q: &str, limit: usize, lecteur: &str) -> Result<Vec<(String, String, String, String)>, String> {
+pub fn search(
+    home: &Path,
+    q: &str,
+    limit: usize,
+    lecteur: &str,
+) -> Result<Vec<(String, String, String, String)>, String> {
     let path = index_path(home);
     if !path.exists() {
         return Err("index absent — lancer `anima index rebuild`".into());
@@ -160,9 +185,22 @@ pub fn search(home: &Path, q: &str, limit: usize, lecteur: &str) -> Result<Vec<(
         .map(|a| a.role == "humain")
         .unwrap_or(false);
     let rows = stmt
-        .query_map(params![expr, limit as i64, format!("perso:{lecteur}"), humain as i64], |r| {
-            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?))
-        })
+        .query_map(
+            params![
+                expr,
+                limit as i64,
+                format!("perso:{lecteur}"),
+                humain as i64
+            ],
+            |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, String>(3)?,
+                ))
+            },
+        )
         .map_err(|e| e.to_string())?;
     let mut out = Vec::new();
     for r in rows {
@@ -182,7 +220,10 @@ mod tests {
             "anima-index-{}-{}-{}",
             std::process::id(),
             tag,
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
         ));
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -265,8 +306,15 @@ mod tests {
         let st = Facts::from_events(&j.read_all().unwrap());
         rebuild(&home, &st, &[]).unwrap();
         assert_eq!(search(&home, "coffre", 5, "A-2").unwrap().len(), 1);
-        assert!(search(&home, "coffre", 5, "A-3").unwrap().is_empty(), "A-3 ne voit pas perso:A-2");
-        assert_eq!(search(&home, "coffre", 5, "A-1").unwrap().len(), 1, "l'humain voit tout");
+        assert!(
+            search(&home, "coffre", 5, "A-3").unwrap().is_empty(),
+            "A-3 ne voit pas perso:A-2"
+        );
+        assert_eq!(
+            search(&home, "coffre", 5, "A-1").unwrap().len(),
+            1,
+            "l'humain voit tout"
+        );
         assert_eq!(search(&home, "portail", 5, "A-3").unwrap().len(), 1);
     }
 
@@ -288,7 +336,15 @@ mod tests {
         let st = Facts::from_events(&j.read_all().unwrap());
         rebuild(&home, &st, &[]).unwrap();
         let r = search(&home, "remboursement", 10, "A-2").unwrap();
-        assert!(r.iter().all(|(id, ..)| id != &old), "revoked fact served: {:?}", r);
-        assert!(r.iter().any(|(id, ..)| id == &new), "replacement missing: {:?}", r);
+        assert!(
+            r.iter().all(|(id, ..)| id != &old),
+            "revoked fact served: {:?}",
+            r
+        );
+        assert!(
+            r.iter().any(|(id, ..)| id == &new),
+            "replacement missing: {:?}",
+            r
+        );
     }
 }

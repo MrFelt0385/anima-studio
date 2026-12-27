@@ -16,10 +16,33 @@ use crate::RefKind;
 
 /// Known event kinds (notebook §6).
 pub const KINDS: &[&str] = &[
-    "sujet_cree", "sujet_maj", "fait_cree", "fait_supplante", "fait_ecarte", "fait_dormant", "fait_reveille",
-    "decision", "correction", "echec", "observation_session", "validation", "alias", "archivage",
-    "preuve_apportee", "efface", "fait_contrat", "occurrence_cree", "session_cree",
-    "lien_cree", "entite_alias", "retracte", "conteste", "fait_promu",
+    "sujet_cree",
+    "sujet_maj",
+    "fait_cree",
+    "fait_supplante",
+    "fait_ecarte",
+    "fait_dormant",
+    "fait_reveille",
+    "decision",
+    "correction",
+    "echec",
+    "observation_session",
+    "validation",
+    "alias",
+    "archivage",
+    "preuve_apportee",
+    "efface",
+    "fait_contrat",
+    "occurrence_cree",
+    "session_cree",
+    "lien_cree",
+    "entite_alias",
+    "retracte",
+    "conteste",
+    "fait_promu",
+    // historique : écrit par `anima nuit` le 24/12 (couche rêve retirée le 25/12), toujours
+    // présent dans les journaux existants — on l'accepte, on ne l'écrit plus.
+    "nuit",
 ];
 
 pub fn is_known_kind(k: &str) -> bool {
@@ -80,7 +103,9 @@ pub struct Journal {
 
 impl Journal {
     pub fn in_home(home: &Path) -> Journal {
-        Journal { path: home.join("journal.jsonl") }
+        Journal {
+            path: home.join("journal.jsonl"),
+        }
     }
     pub fn new(path: PathBuf) -> Journal {
         Journal { path }
@@ -187,7 +212,12 @@ pub fn verifier_evenements(evs: &[Event]) -> Result<usize, String> {
     for (i, ev) in evs.iter().enumerate() {
         let want_seq = (i as u64) + 1;
         if ev.seq != want_seq {
-            return Err(format!("seq {} attendu à la ligne {}, trouvé {}", want_seq, i + 1, ev.seq));
+            return Err(format!(
+                "seq {} attendu à la ligne {}, trouvé {}",
+                want_seq,
+                i + 1,
+                ev.seq
+            ));
         }
         if ev.prev != prev {
             return Err(format!("chaîne rompue au seq {} : prev inattendu", ev.seq));
@@ -199,6 +229,12 @@ pub fn verifier_evenements(evs: &[Event]) -> Result<usize, String> {
         if !seen.insert(ev.ref_.clone()) {
             return Err(format!("référence dupliquée {}", ev.ref_));
         }
+        if !is_known_kind(&ev.kind) {
+            return Err(format!(
+                "type d'événement inconnu « {} » au seq {}",
+                ev.kind, ev.seq
+            ));
+        }
         prev = ev.hash.clone();
     }
     Ok(evs.len())
@@ -207,7 +243,10 @@ pub fn verifier_evenements(evs: &[Event]) -> Result<usize, String> {
 /// Dossier of a reference: the event itself or the events pointing to it (`objet`).
 pub fn fiche(evs: &[Event], target: &str) -> Option<String> {
     let own = evs.iter().find(|e| e.ref_ == target);
-    let related: Vec<&Event> = evs.iter().filter(|e| e.objet.as_deref() == Some(target)).collect();
+    let related: Vec<&Event> = evs
+        .iter()
+        .filter(|e| e.objet.as_deref() == Some(target))
+        .collect();
     if own.is_none() && related.is_empty() {
         return None;
     }
@@ -226,13 +265,19 @@ pub fn fiche(evs: &[Event], target: &str) -> Option<String> {
         if let Some(src) = &e.source {
             out.push_str(&format!("source : {src}\n"));
         }
-        out.push_str(&format!("payload : {}\n", serde_json::to_string(&e.payload).unwrap_or_default()));
+        out.push_str(&format!(
+            "payload : {}\n",
+            serde_json::to_string(&e.payload).unwrap_or_default()
+        ));
     } else {
         out.push_str("type : objet référencé (fiche détaillée à l'étape 2)\n");
     }
     out.push_str(&format!("événements liés : {}\n", related.len()));
     for e in related.iter().take(10) {
-        out.push_str(&format!("  - {} {} {} (acteur {})\n", e.ref_, e.kind, e.ts, e.acteur));
+        out.push_str(&format!(
+            "  - {} {} {} (acteur {})\n",
+            e.ref_, e.kind, e.ts, e.acteur
+        ));
     }
     Some(out)
 }
@@ -258,8 +303,26 @@ mod tests {
     #[test]
     fn append_and_verify_chain() {
         let (j, _d) = tmp_journal("chain");
-        let e1 = j.add("fait_cree", "A-2", Some("F-AAAA1111"), Some("anima"), None, json!({"texte": "un"})).unwrap();
-        let e2 = j.add("fait_cree", "A-2", Some("F-BBBB2222"), Some("anima"), None, json!({"texte": "deux"})).unwrap();
+        let e1 = j
+            .add(
+                "fait_cree",
+                "A-2",
+                Some("F-AAAA1111"),
+                Some("anima"),
+                None,
+                json!({"texte": "un"}),
+            )
+            .unwrap();
+        let e2 = j
+            .add(
+                "fait_cree",
+                "A-2",
+                Some("F-BBBB2222"),
+                Some("anima"),
+                None,
+                json!({"texte": "deux"}),
+            )
+            .unwrap();
         assert_eq!(e1.seq, 1);
         assert_eq!(e2.seq, 2);
         assert_eq!(e2.prev, e1.hash);
@@ -271,7 +334,15 @@ mod tests {
     #[test]
     fn tampering_is_detected() {
         let (j, _d) = tmp_journal("tamper");
-        j.add("fait_cree", "A-2", None, None, None, json!({"texte": "vrai"})).unwrap();
+        j.add(
+            "fait_cree",
+            "A-2",
+            None,
+            None,
+            None,
+            json!({"texte": "vrai"}),
+        )
+        .unwrap();
         let content = fs::read_to_string(&j.path).unwrap();
         let bad = content.replace("vrai", "faux");
         fs::write(&j.path, bad).unwrap();
@@ -281,9 +352,12 @@ mod tests {
     #[test]
     fn middle_gap_is_detected() {
         let (j, _d) = tmp_journal("gap");
-        j.add("fait_cree", "A-2", None, None, None, json!({})).unwrap();
-        j.add("fait_cree", "A-2", None, None, None, json!({})).unwrap();
-        j.add("fait_cree", "A-2", None, None, None, json!({})).unwrap();
+        j.add("fait_cree", "A-2", None, None, None, json!({}))
+            .unwrap();
+        j.add("fait_cree", "A-2", None, None, None, json!({}))
+            .unwrap();
+        j.add("fait_cree", "A-2", None, None, None, json!({}))
+            .unwrap();
         let content = fs::read_to_string(&j.path).unwrap();
         let lines: Vec<&str> = content.lines().collect();
         // Remove the middle line: the next `prev` no longer matches.
@@ -294,7 +368,16 @@ mod tests {
     #[test]
     fn fiche_finds_event_and_links() {
         let (j, _d) = tmp_journal("fiche");
-        let e1 = j.add("fait_cree", "A-2", Some("F-CCCC3333"), Some("bf3"), None, json!({"texte": "x"})).unwrap();
+        let e1 = j
+            .add(
+                "fait_cree",
+                "A-2",
+                Some("F-CCCC3333"),
+                Some("bf3"),
+                None,
+                json!({"texte": "x"}),
+            )
+            .unwrap();
         let evs = j.read_all().unwrap();
         let f = fiche(&evs, &e1.ref_).unwrap();
         assert!(f.contains("fait_cree"));
@@ -325,8 +408,15 @@ mod test_concurrence {
             let jj = j.clone();
             hs.push(std::thread::spawn(move || {
                 for i in 0..25 {
-                    jj.add("fait_cree", "A-2", None, Some("demo"), None, json!({"t": t, "i": i}))
-                        .unwrap();
+                    jj.add(
+                        "fait_cree",
+                        "A-2",
+                        None,
+                        Some("demo"),
+                        None,
+                        json!({"t": t, "i": i}),
+                    )
+                    .unwrap();
                 }
             }));
         }
@@ -351,15 +441,59 @@ mod test_concurrence {
         ));
         std::fs::create_dir_all(&d).unwrap();
         let j = Journal::in_home(&d);
-        j.add("fait_cree", "A-2", None, Some("demo"), None, json!({"i": 0})).unwrap();
-        let f = OpenOptions::new().read(true).write(true).open(&j.path).unwrap();
+        j.add(
+            "fait_cree",
+            "A-2",
+            None,
+            Some("demo"),
+            None,
+            json!({"i": 0}),
+        )
+        .unwrap();
+        let f = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&j.path)
+            .unwrap();
         f.lock().unwrap();
         let j2 = j.clone();
         let h = std::thread::spawn(move || j2.read_all().map(|v| v.len()));
         std::thread::sleep(std::time::Duration::from_millis(150));
-        assert!(!h.is_finished(), "la lecture doit attendre le verrou exclusif");
+        assert!(
+            !h.is_finished(),
+            "la lecture doit attendre le verrou exclusif"
+        );
         drop(f);
         let n = h.join().unwrap().unwrap();
         assert_eq!(n, 1);
+    }
+
+    #[test]
+    fn verify_refuse_un_type_inconnu() {
+        let dir = std::env::temp_dir().join(format!("anima-test-kind-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let j = Journal::in_home(&dir);
+        j.add(
+            "fait_cree",
+            "A-2",
+            Some("F-AAAA1111"),
+            Some("demo"),
+            None,
+            serde_json::json!({"texte": "ok"}),
+        )
+        .unwrap();
+        let mut evs = j.read_all().unwrap();
+        assert!(verifier_evenements(&evs).is_ok());
+        // un genre inconnu, même correctement haché, ne doit pas passer
+        let mut e = evs[0].clone();
+        e.ref_ = "F-ZZZZZZZZ".into();
+        e.kind = "genre_inexistant".into();
+        e.seq = 2;
+        e.prev = evs[0].hash.clone();
+        e.hash = compute_hash(&e);
+        evs.push(e);
+        let err = verifier_evenements(&evs).unwrap_err();
+        assert!(err.contains("type d'événement inconnu"), "{err}");
     }
 }

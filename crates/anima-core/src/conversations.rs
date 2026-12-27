@@ -38,7 +38,10 @@ pub fn ajouter(
     source: &str,
 ) -> io::Result<Event> {
     if date.trim().is_empty() || id.trim().is_empty() {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "date et id obligatoires"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "date et id obligatoires",
+        ));
     }
     let payload = json!({
         "date": date,
@@ -57,7 +60,11 @@ pub fn from_events(evs: &[Event]) -> Vec<Session> {
         if e.kind != "session_cree" {
             continue;
         }
-        let sid = e.payload.get("session_id").and_then(Value::as_str).unwrap_or("");
+        let sid = e
+            .payload
+            .get("session_id")
+            .and_then(Value::as_str)
+            .unwrap_or("");
         let date = e.payload.get("date").and_then(Value::as_str).unwrap_or("");
         let titre = e.payload.get("titre").and_then(Value::as_str).unwrap_or("");
         let tours: Vec<Tour> = e
@@ -65,7 +72,12 @@ pub fn from_events(evs: &[Event]) -> Vec<Session> {
             .get("tours")
             .and_then(|v| serde_json::from_value(v.clone()).ok())
             .unwrap_or_default();
-        out.push(Session { id: sid.to_string(), date: date.to_string(), titre: titre.to_string(), tours });
+        out.push(Session {
+            id: sid.to_string(),
+            date: date.to_string(),
+            titre: titre.to_string(),
+            tours,
+        });
     }
     out.sort_by(|a, b| a.date.cmp(&b.date));
     out
@@ -89,7 +101,9 @@ pub fn a_ingerer(evs: &[Event]) -> Vec<Session> {
         .into_iter()
         .filter(|s| {
             let marque = format!("s:{}", s.id);
-            !sources.iter().any(|x| *x == marque || x.starts_with(&format!("{marque} ")))
+            !sources
+                .iter()
+                .any(|x| *x == marque || x.starts_with(&format!("{marque} ")))
         })
         .collect()
 }

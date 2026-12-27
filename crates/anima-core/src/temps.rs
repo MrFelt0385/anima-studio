@@ -84,7 +84,10 @@ pub fn comprendre(question: &str, today: &str) -> Option<Quand> {
 
     // « before today » / « avant aujourd'hui » : une borne sur le passé, pas le jour même.
     if r.avant_today.is_match(&q) {
-        return Some(Quand::Fenetre { du: EPOQUE_LOIN, au: t - 1 });
+        return Some(Quand::Fenetre {
+            du: EPOQUE_LOIN,
+            au: t - 1,
+        });
     }
 
     // 2. Relatives de base : aujourd'hui, hier, avant-hier, demain.
@@ -117,7 +120,10 @@ pub fn comprendre(question: &str, today: &str) -> Option<Quand> {
     }
     if let Some(c) = r.avant.captures(&q) {
         if let Some((d, _)) = span_tout(&c[1], t) {
-            return Some(Quand::Fenetre { du: EPOQUE_LOIN, au: d - 1 });
+            return Some(Quand::Fenetre {
+                du: EPOQUE_LOIN,
+                au: d - 1,
+            });
         }
     }
     if let Some(c) = r.apres.captures(&q) {
@@ -125,7 +131,6 @@ pub fn comprendre(question: &str, today: &str) -> Option<Quand> {
             return Some(Quand::Fenetre { du: a + 1, au: t });
         }
     }
-
 
     // 3. Relatives : il y a N jours, N days ago, dans N jours.
     if let Some(c) = r.ilya.captures(&q) {
@@ -247,7 +252,9 @@ fn ensemble(q: &str) -> Option<Quand> {
         return Some(Quand::Ensembles { jours: vec![num] });
     }
     if q.contains("en semaine") || q.contains("days of the week") || q.contains("weekdays") {
-        return Some(Quand::Ensembles { jours: vec![0, 1, 2, 3, 4] });
+        return Some(Quand::Ensembles {
+            jours: vec![0, 1, 2, 3, 4],
+        });
     }
     None
 }
@@ -258,7 +265,9 @@ const EPOQUE_LOIN: i64 = -719000;
 /// « plus rien à comparer » : la normalisation de la question.
 fn normalise(s: &str) -> String {
     let s = s.to_lowercase();
-    let s = s.replace(['’', 'ʼ', '`'], "'").replace(['–', '—', '−'], "-");
+    let s = s
+        .replace(['’', 'ʼ', '`'], "'")
+        .replace(['–', '—', '−'], "-");
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
@@ -429,13 +438,22 @@ fn span_tout(s: &str, t: i64) -> Option<(i64, i64)> {
 fn relative_jour(s: &str, t: i64) -> Option<Quand> {
     let r = regles();
     if r.avant_hier.is_match(s) {
-        return Some(Quand::Fenetre { du: t - 2, au: t - 2 });
+        return Some(Quand::Fenetre {
+            du: t - 2,
+            au: t - 2,
+        });
     }
     if r.hier.is_match(s) {
-        return Some(Quand::Fenetre { du: t - 1, au: t - 1 });
+        return Some(Quand::Fenetre {
+            du: t - 1,
+            au: t - 1,
+        });
     }
     if r.demain.is_match(s) {
-        return Some(Quand::Fenetre { du: t + 1, au: t + 1 });
+        return Some(Quand::Fenetre {
+            du: t + 1,
+            au: t + 1,
+        });
     }
     if r.aujourdhui.is_match(s) {
         return Some(Quand::Fenetre { du: t, au: t });
@@ -494,13 +512,15 @@ fn span_absolu_an(s: &str, an: i32) -> Option<(i64, i64)> {
     let r = regles();
 
     if let Some(c) = r.iso.captures(s) {
-        let (y, m, d): (i32, u32, u32) = (c[1].parse().ok()?, c[2].parse().ok()?, c[3].parse().ok()?);
+        let (y, m, d): (i32, u32, u32) =
+            (c[1].parse().ok()?, c[2].parse().ok()?, c[3].parse().ok()?);
         if let Some(j) = jour_de(y, m, d) {
             return Some((j, j));
         }
     }
     if let Some(c) = r.dmy.captures(s) {
-        let (d, m, y): (u32, u32, i32) = (c[1].parse().ok()?, c[2].parse().ok()?, c[3].parse().ok()?);
+        let (d, m, y): (u32, u32, i32) =
+            (c[1].parse().ok()?, c[2].parse().ok()?, c[3].parse().ok()?);
         if let Some(j) = jour_de(y, m, d) {
             return Some((j, j));
         }
@@ -611,7 +631,9 @@ fn decaler(t: i64, n: i64, u: &str) -> i64 {
 /// Décale de `n` mois calendaires, jour borné à la fin du mois d'arrivée
 /// (le 31 janvier + 1 mois = le 28/29 février).
 fn decale_mois(j: i64, n: i64) -> i64 {
-    let Some(d) = date_de(j) else { return j - n * 30 };
+    let Some(d) = date_de(j) else {
+        return j - n * 30;
+    };
     let total = d.year() as i64 * 12 + (d.month() as i64 - 1) - n;
     let y = total.div_euclid(12) as i32;
     let m = (total.rem_euclid(12) + 1) as u32;
@@ -672,7 +694,10 @@ mod tests {
         jour_iso(date).unwrap()
     }
     fn f(du: &str, au: &str) -> Quand {
-        Quand::Fenetre { du: jour(du), au: jour(au) }
+        Quand::Fenetre {
+            du: jour(du),
+            au: jour(au),
+        }
     }
 
     #[test]
@@ -683,7 +708,10 @@ mod tests {
         assert_eq!(jour_iso("2026-12-23"), Some(20810));
         assert_eq!(20813 - 20810, 3);
         // changement de mois et d'année
-        assert_eq!(date_iso(jour("2026-01-02") - 3).as_deref(), Some("2025-12-30"));
+        assert_eq!(
+            date_iso(jour("2026-01-02") - 3).as_deref(),
+            Some("2025-12-30")
+        );
     }
 
     #[test]
@@ -693,16 +721,25 @@ mod tests {
         assert_eq!(q("avant-hier"), Some(f("2026-12-24", "2026-12-24")));
         assert_eq!(q("demain"), Some(f("2026-12-27", "2026-12-27")));
         assert_eq!(q("yesterday"), Some(f("2026-12-25", "2026-12-25")));
-        assert_eq!(q("the day before yesterday"), Some(f("2026-12-24", "2026-12-24")));
+        assert_eq!(
+            q("the day before yesterday"),
+            Some(f("2026-12-24", "2026-12-24"))
+        );
     }
 
     #[test]
     fn il_y_a_n_jours() {
         // la question de mon humain : 26/12/2026 − 3 jours = 23/12/2026
-        assert_eq!(q("Qu'est-ce qui s'est passé il y a 3 jours ?"), Some(f("2026-12-23", "2026-12-23")));
+        assert_eq!(
+            q("Qu'est-ce qui s'est passé il y a 3 jours ?"),
+            Some(f("2026-12-23", "2026-12-23"))
+        );
         assert_eq!(q("il y a trois jours"), Some(f("2026-12-23", "2026-12-23")));
         assert_eq!(q("il y a un jour"), Some(f("2026-12-25", "2026-12-25")));
-        assert_eq!(q("il y a deux semaines"), Some(f("2026-12-12", "2026-12-12")));
+        assert_eq!(
+            q("il y a deux semaines"),
+            Some(f("2026-12-12", "2026-12-12"))
+        );
         assert_eq!(q("3 days ago"), Some(f("2026-12-23", "2026-12-23")));
         assert_eq!(q("two weeks ago"), Some(f("2026-12-12", "2026-12-12")));
         assert_eq!(q("dans 3 jours"), Some(f("2026-12-29", "2026-12-29")));
@@ -713,15 +750,24 @@ mod tests {
         // 2026-12-26 est un samedi : le lundi de la semaine est le 21 décembre.
         assert_eq!(q("the past weekend"), Some(f("2026-12-19", "2026-12-20")));
         assert_eq!(q("last weekend"), Some(f("2026-12-19", "2026-12-20")));
-        assert_eq!(q("in the past three months"), Some(f("2026-09-26", "2026-12-26")));
-        assert_eq!(q("during the past month"), Some(f("2026-11-26", "2026-12-26")));
+        assert_eq!(
+            q("in the past three months"),
+            Some(f("2026-09-26", "2026-12-26"))
+        );
+        assert_eq!(
+            q("during the past month"),
+            Some(f("2026-11-26", "2026-12-26"))
+        );
     }
 
     #[test]
     fn semaines_mois_annees_civils() {
         // 2026-12-26 est un samedi. Semaine courante : lundi 21 → dimanche 27.
         // Semaine dernière : lundi 14 → dimanche 20.
-        assert_eq!(q("la semaine dernière"), Some(f("2026-12-14", "2026-12-20")));
+        assert_eq!(
+            q("la semaine dernière"),
+            Some(f("2026-12-14", "2026-12-20"))
+        );
         assert_eq!(q("last week"), Some(f("2026-12-14", "2026-12-20")));
         assert_eq!(q("cette semaine"), Some(f("2026-12-21", "2026-12-26")));
         assert_eq!(q("le mois dernier"), Some(f("2026-11-01", "2026-11-30")));
@@ -733,7 +779,10 @@ mod tests {
     #[test]
     fn dates_absolues() {
         assert_eq!(q("le 3 mai 2025"), Some(f("2025-05-03", "2025-05-03")));
-        assert_eq!(q("les faits du 2025-05-20"), Some(f("2025-05-20", "2025-05-20")));
+        assert_eq!(
+            q("les faits du 2025-05-20"),
+            Some(f("2025-05-20", "2025-05-20"))
+        );
         assert_eq!(q("le 20/05/2025"), Some(f("2025-05-20", "2025-05-20")));
         assert_eq!(q("en mai 2025"), Some(f("2025-05-01", "2025-05-31")));
         assert_eq!(q("in May 2025"), Some(f("2025-05-01", "2025-05-31")));
@@ -749,17 +798,38 @@ mod tests {
             q("entre 2025-05-01 et 2025-05-20"),
             Some(f("2025-05-01", "2025-05-20"))
         );
-        assert_eq!(q("between 2025-05-01 and 2025-05-20"), Some(f("2025-05-01", "2025-05-20")));
-        assert_eq!(q("du 3 mai au 10 mai 2025"), Some(f("2025-05-03", "2025-05-10")));
-        assert_eq!(q("depuis le 1er mai 2025"), Some(f("2025-05-01", "2026-12-26")));
-        assert_eq!(q("avant le 1er mai 2025"), Some(Quand::Fenetre { du: EPOQUE_LOIN, au: jour("2025-04-30") }));
-        assert_eq!(q("après le 1er mai 2025"), Some(f("2025-05-02", "2026-12-26")));
+        assert_eq!(
+            q("between 2025-05-01 and 2025-05-20"),
+            Some(f("2025-05-01", "2025-05-20"))
+        );
+        assert_eq!(
+            q("du 3 mai au 10 mai 2025"),
+            Some(f("2025-05-03", "2025-05-10"))
+        );
+        assert_eq!(
+            q("depuis le 1er mai 2025"),
+            Some(f("2025-05-01", "2026-12-26"))
+        );
+        assert_eq!(
+            q("avant le 1er mai 2025"),
+            Some(Quand::Fenetre {
+                du: EPOQUE_LOIN,
+                au: jour("2025-04-30")
+            })
+        );
+        assert_eq!(
+            q("après le 1er mai 2025"),
+            Some(f("2025-05-02", "2026-12-26"))
+        );
         assert_eq!(q("depuis 3 jours"), Some(f("2026-12-23", "2026-12-26")));
     }
 
     #[test]
     fn ordinaux() {
-        assert_eq!(q("la dernière fois que j'ai vu Léon"), Some(Quand::Derniere));
+        assert_eq!(
+            q("la dernière fois que j'ai vu Léon"),
+            Some(Quand::Derniere)
+        );
         assert_eq!(q("the last time we spoke"), Some(Quand::Derniere));
         assert_eq!(q("la première fois"), Some(Quand::Premiere));
     }
@@ -785,43 +855,70 @@ mod tests {
         let t = "2026-12-26";
         assert_eq!(
             comprendre("la veille du 3 mai 2025", t),
-            Some(Quand::Fenetre { du: jour("2025-05-02"), au: jour("2025-05-02") })
+            Some(Quand::Fenetre {
+                du: jour("2025-05-02"),
+                au: jour("2025-05-02")
+            })
         );
         assert_eq!(
             comprendre("le lendemain du 3 mai 2025", t),
-            Some(Quand::Fenetre { du: jour("2025-05-04"), au: jour("2025-05-04") })
+            Some(Quand::Fenetre {
+                du: jour("2025-05-04"),
+                au: jour("2025-05-04")
+            })
         );
         assert_eq!(
             comprendre("la veille de mon entretien", t),
-            Some(Quand::Decalage { delta: -1, base: "mon entretien".into() })
+            Some(Quand::Decalage {
+                delta: -1,
+                base: "mon entretien".into()
+            })
         );
         assert_eq!(
             comprendre("le lendemain de mon entretien ?", t),
-            Some(Quand::Decalage { delta: 1, base: "mon entretien".into() })
+            Some(Quand::Decalage {
+                delta: 1,
+                base: "mon entretien".into()
+            })
         );
         assert_eq!(
             comprendre("the day before my interview", t),
-            Some(Quand::Decalage { delta: -1, base: "my interview".into() })
+            Some(Quand::Decalage {
+                delta: -1,
+                base: "my interview".into()
+            })
         );
         assert_eq!(
             comprendre("the day after the party", t),
-            Some(Quand::Decalage { delta: 1, base: "the party".into() })
+            Some(Quand::Decalage {
+                delta: 1,
+                base: "the party".into()
+            })
         );
         // « the day before yesterday » reste avant-hier.
         assert_eq!(
             comprendre("the day before yesterday", t),
-            Some(Quand::Fenetre { du: jour("2026-12-24"), au: jour("2026-12-24") })
+            Some(Quand::Fenetre {
+                du: jour("2026-12-24"),
+                au: jour("2026-12-24")
+            })
         );
     }
 
     #[test]
     fn ensembles() {
-        assert_eq!(q("Qu'est-ce que je fais tous les lundis ?"), Some(Quand::Ensembles { jours: vec![0] }));
+        assert_eq!(
+            q("Qu'est-ce que je fais tous les lundis ?"),
+            Some(Quand::Ensembles { jours: vec![0] })
+        );
         assert_eq!(q("chaque mardi"), Some(Quand::Ensembles { jours: vec![1] }));
         assert_eq!(q("every Monday"), Some(Quand::Ensembles { jours: vec![0] }));
         assert_eq!(q("every sunday"), Some(Quand::Ensembles { jours: vec![6] }));
         // Une date précise ne devient pas un ensemble.
-        assert_eq!(q("le lundi 3 mai 2025"), Some(f("2025-05-03", "2025-05-03")));
+        assert_eq!(
+            q("le lundi 3 mai 2025"),
+            Some(f("2025-05-03", "2025-05-03"))
+        );
         // un jour sans quantificateur reste sans réponse typée
         assert_eq!(q("le lundi"), None);
     }
@@ -829,10 +926,16 @@ mod tests {
     #[test]
     fn durees_approximatives() {
         let t = "2026-12-26";
-        assert_eq!(q("a couple of days ago"), Some(f("2026-12-24", "2026-12-24")));
+        assert_eq!(
+            q("a couple of days ago"),
+            Some(f("2026-12-24", "2026-12-24"))
+        );
         assert_eq!(q("a few months ago"), Some(f("2026-09-26", "2026-09-26")));
         assert_eq!(q("several weeks ago"), Some(f("2026-12-05", "2026-12-05")));
-        assert_eq!(q("il y a quelques jours"), Some(f("2026-12-23", "2026-12-23")));
+        assert_eq!(
+            q("il y a quelques jours"),
+            Some(f("2026-12-23", "2026-12-23"))
+        );
     }
 
     #[test]
@@ -884,13 +987,19 @@ mod tests {
                 let recul = comprendre(&format!("il y a {n} jours"), today);
                 assert_eq!(
                     recul,
-                    Some(Quand::Fenetre { du: t - n, au: t - n }),
+                    Some(Quand::Fenetre {
+                        du: t - n,
+                        au: t - n
+                    }),
                     "il y a {n} jours depuis {today}"
                 );
                 let avant = comprendre(&format!("dans {n} jours"), today);
                 assert_eq!(
                     avant,
-                    Some(Quand::Fenetre { du: t + n, au: t + n }),
+                    Some(Quand::Fenetre {
+                        du: t + n,
+                        au: t + n
+                    }),
                     "dans {n} jours depuis {today}"
                 );
             }
@@ -898,7 +1007,8 @@ mod tests {
                 Some(Quand::Fenetre { du, au }) => {
                     assert_eq!(au - du + 1, 7, "sept jours");
                     assert!(au < t, "la semaine dernière est avant aujourd'hui");
-                    let d = chrono::NaiveDate::parse_from_str(&date_iso(au).unwrap(), "%Y-%m-%d").unwrap();
+                    let d = chrono::NaiveDate::parse_from_str(&date_iso(au).unwrap(), "%Y-%m-%d")
+                        .unwrap();
                     assert_eq!(d.weekday(), chrono::Weekday::Sun, "elle finit un dimanche");
                 }
                 autre => panic!("la semaine dernière → {autre:?}"),

@@ -122,16 +122,20 @@ pub fn bm25_idx(
             }
             for (w, cnt) in docs[i].iter() {
                 let dw = *df.get(w).unwrap_or(&0) as f64;
-                if !qt.contains(w) && dw <= 0.15 * n as f64 && w.chars().count() > 3 && !w.chars().all(|c| c.is_ascii_digit()) {
+                if !qt.contains(w)
+                    && dw <= 0.15 * n as f64
+                    && w.chars().count() > 3
+                    && !w.chars().all(|c| c.is_ascii_digit())
+                {
                     add.push((w.clone(), *cnt));
                 }
             }
         }
         add.sort_by(|a, b| {
-            let ka = -(a.1 as f64)
-                * (1.0 + n as f64 / (*df.get(&a.0).unwrap_or(&0)).max(1) as f64).ln();
-            let kb = -(b.1 as f64)
-                * (1.0 + n as f64 / (*df.get(&b.0).unwrap_or(&0)).max(1) as f64).ln();
+            let ka =
+                -(a.1 as f64) * (1.0 + n as f64 / (*df.get(&a.0).unwrap_or(&0)).max(1) as f64).ln();
+            let kb =
+                -(b.1 as f64) * (1.0 + n as f64 / (*df.get(&b.0).unwrap_or(&0)).max(1) as f64).ln();
             ka.partial_cmp(&kb).unwrap()
         });
         let mut q2 = qt.to_vec();
@@ -140,7 +144,11 @@ pub fn bm25_idx(
         }
         sc = score(&q2);
     }
-    sc.into_iter().filter(|(s, _)| *s > 0.0).map(|(_, i)| i).take(k).collect()
+    sc.into_iter()
+        .filter(|(s, _)| *s > 0.0)
+        .map(|(_, i)| i)
+        .take(k)
+        .collect()
 }
 
 fn dedup(v: Vec<String>) -> Vec<String> {
@@ -150,11 +158,18 @@ fn dedup(v: Vec<String>) -> Vec<String> {
 
 /// One question: haystack lines (like `prep_lme`), line → session mapping.
 fn lines_of(q: &serde_json::Value) -> (Vec<String>, Vec<usize>, Vec<String>) {
-    let sess_arr = q["haystack_sessions"].as_array().cloned().unwrap_or_default();
+    let sess_arr = q["haystack_sessions"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
     let dates = q["haystack_dates"].as_array().cloned().unwrap_or_default();
     let mut sids: Vec<String> = q["haystack_session_ids"]
         .as_array()
-        .map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| x.as_str().map(|s| s.to_string()))
+                .collect()
+        })
         .unwrap_or_default();
     if sids.is_empty() {
         sids = (0..sess_arr.len()).map(|i| i.to_string()).collect();
@@ -162,10 +177,19 @@ fn lines_of(q: &serde_json::Value) -> (Vec<String>, Vec<usize>, Vec<String>) {
     let mut lines = Vec::new();
     let mut ls = Vec::new();
     for (si, sess) in sess_arr.iter().enumerate() {
-        let day = dates.get(si).and_then(|d| d.as_str()).unwrap_or("").replace('/', "-");
+        let day = dates
+            .get(si)
+            .and_then(|d| d.as_str())
+            .unwrap_or("")
+            .replace('/', "-");
         for t in sess.as_array().cloned().unwrap_or_default() {
             let role = t["role"].as_str().unwrap_or("?");
-            let content: String = t["content"].as_str().unwrap_or("").chars().take(240).collect();
+            let content: String = t["content"]
+                .as_str()
+                .unwrap_or("")
+                .chars()
+                .take(240)
+                .collect();
             lines.push(format!("{day} — {role}: {content}"));
             ls.push(si);
         }
@@ -180,7 +204,14 @@ pub fn run_lme(
     ngram: bool,
     ks: &[usize],
     limit: Option<usize>,
-) -> Result<(BTreeMap<usize, f64>, BTreeMap<String, BTreeMap<usize, f64>>, usize), String> {
+) -> Result<
+    (
+        BTreeMap<usize, f64>,
+        BTreeMap<String, BTreeMap<usize, f64>>,
+        usize,
+    ),
+    String,
+> {
     let txt = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
     let arr: Vec<serde_json::Value> = serde_json::from_str(&txt).map_err(|e| e.to_string())?;
     let mut glob: BTreeMap<usize, f64> = ks.iter().map(|&k| (k, 0.0)).collect();
@@ -194,7 +225,11 @@ pub fn run_lme(
         let qtype = q["question_type"].as_str().unwrap_or("?").to_string();
         let gold: HashSet<String> = q["answer_session_ids"]
             .as_array()
-            .map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|x| x.as_str().map(|s| s.to_string()))
+                    .collect()
+            })
             .unwrap_or_default();
         let (lines, ls, sids) = lines_of(q);
         let mut docs: Vec<HashMap<String, u32>> = Vec::with_capacity(lines.len());
@@ -226,9 +261,14 @@ pub fn run_lme(
                 }
             }
         }
-        let e = per.entry(qtype).or_insert_with(|| ks.iter().map(|&k| (k, 0.0)).collect());
+        let e = per
+            .entry(qtype)
+            .or_insert_with(|| ks.iter().map(|&k| (k, 0.0)).collect());
         for &k in ks {
-            let hit = rank.iter().take(k).any(|&si| sids.get(si).map(|s| gold.contains(s)).unwrap_or(false));
+            let hit = rank
+                .iter()
+                .take(k)
+                .any(|&si| sids.get(si).map(|s| gold.contains(s)).unwrap_or(false));
             if hit {
                 *glob.get_mut(&k).unwrap() += 1.0;
                 *e.get_mut(&k).unwrap() += 1.0;
@@ -243,7 +283,9 @@ pub fn run_lme(
     // per-type denominator
     let mut counts: BTreeMap<String, f64> = BTreeMap::new();
     for q in arr.iter().take(max_n) {
-        *counts.entry(q["question_type"].as_str().unwrap_or("?").to_string()).or_insert(0.0) += 1.0;
+        *counts
+            .entry(q["question_type"].as_str().unwrap_or("?").to_string())
+            .or_insert(0.0) += 1.0;
     }
     for (t, v) in per.iter_mut() {
         let c = counts.get(t).copied().unwrap_or(1.0).max(1.0);
@@ -260,16 +302,25 @@ mod tests {
 
     #[test]
     fn tok_et_4_grammes() {
-        assert_eq!(tok("The farmer's CAT — 2023"), vec!["farmer", "cat", "2023"]);
+        assert_eq!(
+            tok("The farmer's CAT — 2023"),
+            vec!["farmer", "cat", "2023"]
+        );
         let g = tok_combo("décision");
-        assert!(g.contains(&"^dec".to_string()) && g.contains(&"ion$".to_string()) && g.contains(&"decision".to_string()));
+        assert!(
+            g.contains(&"^dec".to_string())
+                && g.contains(&"ion$".to_string())
+                && g.contains(&"decision".to_string())
+        );
         assert!(tok("a an the").is_empty());
     }
 
     #[test]
     fn bm25_base_et_expansion() {
         let docs: Vec<HashMap<String, u32>> = vec![
-            [("wake".to_string(), 2u32), ("budget".to_string(), 1)].into_iter().collect(),
+            [("wake".to_string(), 2u32), ("budget".to_string(), 1)]
+                .into_iter()
+                .collect(),
             [("vault".to_string(), 1u32)].into_iter().collect(),
         ];
         let mut df: HashMap<String, u32> = HashMap::new();

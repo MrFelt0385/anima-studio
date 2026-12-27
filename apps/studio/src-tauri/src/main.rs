@@ -10,7 +10,6 @@ fn vault() -> PathBuf {
         .unwrap_or_else(|_| PathBuf::from("/Volumes/Stockage/Obsidian/vault/Hermes/Memory"))
 }
 
-
 /// Preferences live in the ANIMA home: `prefs.json`. Defaults when absent.
 fn prefs_path() -> PathBuf {
     home::anima_home().join("prefs.json")
@@ -29,7 +28,10 @@ fn mcp_status() -> Value {
     let candidates: Vec<(&str, PathBuf)> = vec![
         ("Claude Code", h.join(".claude.json")),
         ("Cursor", h.join(".cursor").join("mcp.json")),
-        ("Claude Desktop", h.join("Library/Application Support/Claude/claude_desktop_config.json")),
+        (
+            "Claude Desktop",
+            h.join("Library/Application Support/Claude/claude_desktop_config.json"),
+        ),
     ];
     let mut clients: Vec<String> = Vec::new();
     for (name, path) in &candidates {
@@ -41,8 +43,12 @@ fn mcp_status() -> Value {
             }
         }
     }
-    let bin = std::process::Command::new("/usr/bin/which").arg("anima").output()
-        .ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
+    let bin = std::process::Command::new("/usr/bin/which")
+        .arg("anima")
+        .output()
+        .ok()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default();
     json!({"configured": !clients.is_empty(), "clients": clients, "binary": bin})
 }
 
@@ -51,16 +57,26 @@ fn snapshot_value() -> Value {
     let t0 = std::time::Instant::now();
     let h = home::anima_home();
     let j = Journal::in_home(&h);
-    let evs = j.read_all().unwrap_or_default();
+    // Un journal illisible n'est JAMAIS une mémoire vide : on le dit (journal_ok false + message).
+    let (evs, err_journal) = match j.read_all() {
+        Ok(e) => (e, None),
+        Err(e) => (Vec::new(), Some(format!("journal illisible : {e}"))),
+    };
     let st = facts::Facts::from_events(&evs);
     let today = facts::today();
     let sujets_v = sujets::charger_sujets(&vault().join("2-Chantiers"));
     let identite = std::fs::read_to_string(h.join("identity.md")).ok();
     let prefs = lire_prefs();
-    let budget = prefs.get("wake_budget").and_then(|x| x.as_u64()).unwrap_or(700) as usize;
+    let budget = prefs
+        .get("wake_budget")
+        .and_then(|x| x.as_u64())
+        .unwrap_or(700) as usize;
     let w = wake::build_sujets(&st, &sujets_v, &today, budget, identite.as_deref());
     let reg = acteurs::charger(&h);
-    let verif = j.verify();
+    let verif = match &err_journal {
+        Some(m) => Err(m.clone()),
+        None => j.verify(),
+    };
     let journal_msg = match &verif {
         Ok(n) => format!("{n} événement(s), chaîne valide"),
         Err(e) => e.clone(),
@@ -72,10 +88,11 @@ fn snapshot_value() -> Value {
         .map(|x| json!({"date": x.date, "j": x.j, "faits": x.faits, "occurrences": x.occurrences, "sujets": x.sujets}))
         .collect();
     let sante = anima_core::sante::rapport(&st, &sujets_v, &today, 30);
-    let ordonnances: Vec<Value> = anima_core::docteur::diagnostiquer(&sante, &st, &sujets_v, &today)
-        .iter()
-        .map(|o| o.to_json())
-        .collect();
+    let ordonnances: Vec<Value> =
+        anima_core::docteur::diagnostiquer(&sante, &st, &sujets_v, &today)
+            .iter()
+            .map(|o| o.to_json())
+            .collect();
     json!({
         "version": anima_core::VERSION,
         "today": today,
@@ -99,7 +116,6 @@ fn snapshot_value() -> Value {
         "mcp": mcp_status(),
     })
 }
-
 
 /// Result of a write: message + fresh snapshot (the UI redraws in one go).
 fn apres_ecriture(r: Result<(), String>, ok_msg: String) -> Value {
@@ -141,22 +157,30 @@ fn creer_fait(sujet: String, texte: String, preuve: String, source: String) -> V
 #[tauri::command]
 fn ecarter_fait(id: String, motif: String) -> Value {
     let j = Journal::in_home(&home::anima_home());
-    apres_ecriture(facts::ecarter(&j, &id, &motif, "A-1"), format!("{id} écarté"))
+    apres_ecriture(
+        facts::ecarter(&j, &id, &motif, "A-1"),
+        format!("{id} écarté"),
+    )
 }
 
 #[tauri::command]
 fn dormir_fait(id: String) -> Value {
     let j = Journal::in_home(&home::anima_home());
-    apres_ecriture(facts::dormir(&j, &id, "A-1"), format!("{id} mis en sommeil"))
+    apres_ecriture(
+        facts::dormir(&j, &id, "A-1"),
+        format!("{id} mis en sommeil"),
+    )
 }
 
 #[tauri::command]
 fn ajouter_preuve(id: String, niveau: String, source: String) -> Value {
     let j = Journal::in_home(&home::anima_home());
     let p = facts::Preuve::parse(&niveau).unwrap_or(facts::Preuve::Etabli);
-    apres_ecriture(facts::ajouter_preuve(&j, &id, p, &source, "A-1"), format!("preuve ajoutée à {id}"))
+    apres_ecriture(
+        facts::ajouter_preuve(&j, &id, p, &source, "A-1"),
+        format!("preuve ajoutée à {id}"),
+    )
 }
-
 
 #[tauri::command]
 fn prefs() -> Value {
@@ -200,7 +224,10 @@ fn journal_verify() -> Value {
 #[tauri::command]
 fn contexte_large(question: String) -> Value {
     let j = Journal::in_home(&home::anima_home());
-    let evs = j.read_all().unwrap_or_default();
+    let evs = match j.read_all() {
+        Ok(e) => e,
+        Err(e) => return json!({ "ok": false, "message": format!("journal illisible : {e}") }),
+    };
     if question.trim().is_empty() {
         return json!({ "ok": false, "message": "question vide" });
     }
@@ -212,7 +239,12 @@ fn contexte_large(question: String) -> Value {
 #[tauri::command]
 fn ingestion_a_faire() -> Value {
     let j = Journal::in_home(&home::anima_home());
-    let evs = j.read_all().unwrap_or_default();
+    let evs = match j.read_all() {
+        Ok(e) => e,
+        Err(e) => {
+            return json!({ "ok": false, "message": format!("journal illisible : {e}"), "sessions": [] })
+        }
+    };
     let p = anima_core::conversations::a_ingerer(&evs);
     json!({ "ok": true, "sessions": p.iter().map(|s| json!({
         "id": s.id, "date": s.date, "titre": s.titre, "tours": s.tours.len()
@@ -221,11 +253,25 @@ fn ingestion_a_faire() -> Value {
 
 fn main() {
     if std::env::args().any(|a| a == "--dump") {
-        println!("{}", serde_json::to_string(&snapshot_value()).unwrap_or_default());
+        println!(
+            "{}",
+            serde_json::to_string(&snapshot_value()).unwrap_or_default()
+        );
         return;
     }
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![snapshot, journal_verify, creer_fait, ecarter_fait, dormir_fait, ajouter_preuve, prefs, ecrire_prefs, contexte_large, ingestion_a_faire])
+        .invoke_handler(tauri::generate_handler![
+            snapshot,
+            journal_verify,
+            creer_fait,
+            ecarter_fait,
+            dormir_fait,
+            ajouter_preuve,
+            prefs,
+            ecrire_prefs,
+            contexte_large,
+            ingestion_a_faire
+        ])
         .run(tauri::generate_context!())
         .expect("erreur ANIMA Studio");
 }
@@ -245,7 +291,12 @@ mod tests {
         std::env::set_var("ANIMA_HOME", &dir);
         std::env::set_var("ANIMA_VAULT", "/nonexistent");
 
-        let v = creer_fait("studio-test".into(), "Fait de test créé depuis ANIMA Studio.".into(), "etabli".into(), "".into());
+        let v = creer_fait(
+            "studio-test".into(),
+            "Fait de test créé depuis ANIMA Studio.".into(),
+            "etabli".into(),
+            "".into(),
+        );
         assert_eq!(v["ok"], true, "création : {v}");
         let msg = v["message"].as_str().unwrap();
         let id = msg.split_whitespace().nth(1).unwrap().to_string();
@@ -257,9 +308,20 @@ mod tests {
         assert_eq!(v["ok"], true, "écarter : {v}");
 
         // dormir only applies to a live fact: dedicated second fact
-        let v2 = creer_fait("studio-test".into(), "Second fait de test, voué au sommeil.".into(), "rapporte".into(), "".into());
+        let v2 = creer_fait(
+            "studio-test".into(),
+            "Second fait de test, voué au sommeil.".into(),
+            "rapporte".into(),
+            "".into(),
+        );
         assert_eq!(v2["ok"], true, "création 2 : {v2}");
-        let id2 = v2["message"].as_str().unwrap().split_whitespace().nth(1).unwrap().to_string();
+        let id2 = v2["message"]
+            .as_str()
+            .unwrap()
+            .split_whitespace()
+            .nth(1)
+            .unwrap()
+            .to_string();
         let v = dormir_fait(id2.clone());
         assert_eq!(v["ok"], true, "dormir : {v}");
 
@@ -269,7 +331,10 @@ mod tests {
         let f = st.get(&id).expect("fait introuvable");
         assert_eq!(f.statut, facts::Statut::Ecartee);
         assert_eq!(f.preuve, facts::Preuve::Demontre);
-        assert_eq!(st.get(&id2).expect("fait 2 introuvable").statut, facts::Statut::Dormante);
+        assert_eq!(
+            st.get(&id2).expect("fait 2 introuvable").statut,
+            facts::Statut::Dormante
+        );
 
         let _ = std::fs::remove_dir_all(&dir);
     }

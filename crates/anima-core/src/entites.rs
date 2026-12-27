@@ -13,29 +13,223 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// Common words that never open an entity when they open a sentence.
 const DEBUT: &[&str] = &[
-    "le", "la", "les", "un", "une", "des", "du", "de", "au", "aux", "et", "ou", "mais", "donc",
-    "or", "ni", "car", "je", "tu", "il", "elle", "on", "nous", "vous", "ils", "elles", "ce",
-    "cet", "cette", "ces", "ca", "cela", "mon", "ma", "mes", "ton", "ta", "tes", "son", "sa",
-    "ses", "notre", "nos", "votre", "vos", "leur", "leurs", "qui", "que", "quoi", "dont", "ou",
-    "quand", "si", "comme", "pour", "par", "avec", "sans", "dans", "sur", "sous", "entre", "chez",
-    "vers", "apres", "avant", "depuis", "pendant", "tout", "tous", "toute", "toutes", "rien",
-    "plus", "moins", "tres", "bien", "alors", "ensuite", "puis", "enfin", "oui", "non", "merci",
-    "bonjour", "salut", "aujourdhui", "hier", "demain", "ici", "la", "chaque", "plusieurs",
-    "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche", "janvier", "fevrier",
-    "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre",
+    "le",
+    "la",
+    "les",
+    "un",
+    "une",
+    "des",
+    "du",
+    "de",
+    "au",
+    "aux",
+    "et",
+    "ou",
+    "mais",
+    "donc",
+    "or",
+    "ni",
+    "car",
+    "je",
+    "tu",
+    "il",
+    "elle",
+    "on",
+    "nous",
+    "vous",
+    "ils",
+    "elles",
+    "ce",
+    "cet",
+    "cette",
+    "ces",
+    "ca",
+    "cela",
+    "mon",
+    "ma",
+    "mes",
+    "ton",
+    "ta",
+    "tes",
+    "son",
+    "sa",
+    "ses",
+    "notre",
+    "nos",
+    "votre",
+    "vos",
+    "leur",
+    "leurs",
+    "qui",
+    "que",
+    "quoi",
+    "dont",
+    "ou",
+    "quand",
+    "si",
+    "comme",
+    "pour",
+    "par",
+    "avec",
+    "sans",
+    "dans",
+    "sur",
+    "sous",
+    "entre",
+    "chez",
+    "vers",
+    "apres",
+    "avant",
+    "depuis",
+    "pendant",
+    "tout",
+    "tous",
+    "toute",
+    "toutes",
+    "rien",
+    "plus",
+    "moins",
+    "tres",
+    "bien",
+    "alors",
+    "ensuite",
+    "puis",
+    "enfin",
+    "oui",
+    "non",
+    "merci",
+    "bonjour",
+    "salut",
+    "aujourdhui",
+    "hier",
+    "demain",
+    "ici",
+    "la",
+    "chaque",
+    "plusieurs",
+    "lundi",
+    "mardi",
+    "mercredi",
+    "jeudi",
+    "vendredi",
+    "samedi",
+    "dimanche",
+    "janvier",
+    "fevrier",
+    "mars",
+    "avril",
+    "mai",
+    "juin",
+    "juillet",
+    "aout",
+    "septembre",
+    "octobre",
+    "novembre",
     "decembre",
     // English function words — the bench is in English
-    "the", "a", "an", "i", "you", "we", "they", "he", "she", "it", "my", "your", "our", "his",
-    "her", "their", "this", "that", "these", "those", "yes", "no", "well", "so", "and", "but", "or",
-    "if", "when", "what", "why", "how", "who", "which", "there", "here", "then", "now", "today",
-    "yesterday", "tomorrow", "ok", "okay", "hi", "hello", "sure", "thanks", "thank", "please",
-    "also", "just", "not", "do", "did", "does", "have", "has", "had", "was", "were", "are", "is",
-    "be", "been", "will", "would", "can", "could", "should", "may", "might", "must", "let", "its",
-    "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "january",
-    "february", "march", "april", "june", "july", "august", "september", "october", "november",
+    "the",
+    "a",
+    "an",
+    "i",
+    "you",
+    "we",
+    "they",
+    "he",
+    "she",
+    "it",
+    "my",
+    "your",
+    "our",
+    "his",
+    "her",
+    "their",
+    "this",
+    "that",
+    "these",
+    "those",
+    "yes",
+    "no",
+    "well",
+    "so",
+    "and",
+    "but",
+    "or",
+    "if",
+    "when",
+    "what",
+    "why",
+    "how",
+    "who",
+    "which",
+    "there",
+    "here",
+    "then",
+    "now",
+    "today",
+    "yesterday",
+    "tomorrow",
+    "ok",
+    "okay",
+    "hi",
+    "hello",
+    "sure",
+    "thanks",
+    "thank",
+    "please",
+    "also",
+    "just",
+    "not",
+    "do",
+    "did",
+    "does",
+    "have",
+    "has",
+    "had",
+    "was",
+    "were",
+    "are",
+    "is",
+    "be",
+    "been",
+    "will",
+    "would",
+    "can",
+    "could",
+    "should",
+    "may",
+    "might",
+    "must",
+    "let",
+    "its",
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday",
+    "sunday",
+    "january",
+    "february",
+    "march",
+    "april",
+    "june",
+    "july",
+    "august",
+    "september",
+    "october",
+    "november",
     "december",
     // French elisions: « J'ai » is not an entity
-    "jai", "cest", "quil", "quelle", "quelles", "quels", "celui", "celle", "ceux", "celles",
+    "jai",
+    "cest",
+    "quil",
+    "quelle",
+    "quelles",
+    "quels",
+    "celui",
+    "celle",
+    "ceux",
+    "celles",
     "ailleurs",
 ];
 
@@ -97,9 +291,12 @@ pub fn candidats(texte: &str) -> Vec<String> {
         let cap = w.chars().next().map(|c| c.is_uppercase()).unwrap_or(false);
         // an entity name needs letters: « 24 », « 22122026 », « 1M » are numbers, not names
         let lettres = w.chars().filter(|c| c.is_alphabetic()).count();
-        let acronyme = w.chars().count() >= 2 && lettres >= 2 && w.chars().all(|c| c.is_uppercase() || !c.is_alphabetic());
+        let acronyme = w.chars().count() >= 2
+            && lettres >= 2
+            && w.chars().all(|c| c.is_uppercase() || !c.is_alphabetic());
         let stop = debut && DEBUT.contains(&k.as_str());
-        let ok = !k.is_empty() && lettres >= 2 && (acronyme || (cap && k.chars().count() >= 3)) && !stop;
+        let ok =
+            !k.is_empty() && lettres >= 2 && (acronyme || (cap && k.chars().count() >= 3)) && !stop;
         if ok {
             groupe.push(w);
         } else {
@@ -123,7 +320,10 @@ pub struct Entite {
 
 impl Entite {
     pub fn nom(&self) -> String {
-        self.noms.first().cloned().unwrap_or_else(|| self.cle.clone())
+        self.noms
+            .first()
+            .cloned()
+            .unwrap_or_else(|| self.cle.clone())
     }
 }
 
@@ -150,7 +350,20 @@ pub fn alias(evs: &[Event]) -> HashMap<String, String> {
 
 /// The entity index, derived from the living facts of the journal.
 pub fn from_events(evs: &[Event]) -> Vec<Entite> {
-    let facts = Facts::from_events(evs);
+    from_events_avec(evs, Facts::from_events(evs))
+}
+
+/// Les entités visibles pour un lecteur : dérivées de sa seule vue (partagé + son privé).
+pub fn from_events_pour(
+    evs: &[Event],
+    reg: &crate::acteurs::Registre,
+    lecteur: &str,
+) -> Vec<Entite> {
+    from_events_avec(evs, Facts::from_events(evs).pour(reg, lecteur))
+}
+
+/// The entity index over an already-filtered fact state.
+fn from_events_avec(evs: &[Event], facts: Facts) -> Vec<Entite> {
     let al = alias(evs);
     let mut map: BTreeMap<String, Entite> = BTreeMap::new();
     for f in facts.vivants() {
@@ -171,7 +384,8 @@ pub fn from_events(evs: &[Event]) -> Vec<Entite> {
             if !e.noms.iter().any(|n| cle(n) == cle(&c)) {
                 e.noms.push(c);
             }
-            if e.faits.last().map(|x| x.as_str()) != Some(f.id.as_str()) && !e.faits.contains(&f.id) {
+            if e.faits.last().map(|x| x.as_str()) != Some(f.id.as_str()) && !e.faits.contains(&f.id)
+            {
                 e.faits.push(f.id.clone());
             }
             if !e.sujets.contains(&f.sujet) {
@@ -209,7 +423,9 @@ pub fn from_events(evs: &[Event]) -> Vec<Entite> {
 /// Returns (fact id, entity name).
 pub fn co_mentions(evs: &[Event], id: &str, max: usize) -> Vec<(String, String)> {
     let facts = Facts::from_events(evs);
-    let Some(f) = facts.get(id) else { return Vec::new() };
+    let Some(f) = facts.get(id) else {
+        return Vec::new();
+    };
     let cles: Vec<String> = candidats(&f.texte).iter().map(|c| cle(c)).collect();
     if cles.is_empty() {
         return Vec::new();
@@ -268,7 +484,10 @@ mod tests {
             "anima-entites-{}-{}-{}",
             std::process::id(),
             tag,
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
         ));
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -276,8 +495,14 @@ mod tests {
 
     #[test]
     fn candidats_et_debut_de_phrase() {
-        assert_eq!(candidats("Le déploiement est prévu mardi."), Vec::<String>::new());
-        assert_eq!(candidats("Camille part en congé le 5 janvier."), vec!["Camille"]);
+        assert_eq!(
+            candidats("Le déploiement est prévu mardi."),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            candidats("Camille part en congé le 5 janvier."),
+            vec!["Camille"]
+        );
         assert_eq!(
             candidats("Le projet Alpha dépend du module Beta."),
             vec!["Alpha", "Beta"]
@@ -286,7 +511,13 @@ mod tests {
         assert_eq!(candidats("Le serveur s'appelle Zagros."), vec!["Zagros"]);
         // numbers, dates and hour ranges are not entities
         assert_eq!(candidats("le 22 12 2026 et 24."), Vec::<String>::new());
-        assert_eq!(candidats("Rappel : 10 h, 1M et Q4.").iter().filter(|c| c.as_str() == "10" || c.as_str() == "1M" || c.as_str() == "Q4").count(), 0);
+        assert_eq!(
+            candidats("Rappel : 10 h, 1M et Q4.")
+                .iter()
+                .filter(|c| c.as_str() == "10" || c.as_str() == "1M" || c.as_str() == "Q4")
+                .count(),
+            0
+        );
         // « J'ai » is not an entity
         assert_eq!(candidats("J'ai relancé Zagros."), vec!["Zagros"]);
     }
@@ -318,7 +549,13 @@ mod tests {
         let c = es.iter().find(|e| e.cle == "camille").unwrap();
         assert!(c.noms.iter().any(|x| x == "Camille Dufour"), "{:?}", c.noms);
         let co = co_mentions(&evs, &f3, 5);
-        assert!(co.iter().any(|(x, _)| x == &f1), "Camille co-mentionnée : {co:?}");
-        assert!(co.iter().any(|(x, _)| x == &f2), "Zagros co-mentionné : {co:?}");
+        assert!(
+            co.iter().any(|(x, _)| x == &f1),
+            "Camille co-mentionnée : {co:?}"
+        );
+        assert!(
+            co.iter().any(|(x, _)| x == &f2),
+            "Zagros co-mentionné : {co:?}"
+        );
     }
 }

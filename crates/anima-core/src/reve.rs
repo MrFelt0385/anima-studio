@@ -73,7 +73,11 @@ pub fn plan(facts: &Facts, sujets: &[Sujet], today: &str) -> Vec<Ordonnance> {
                 continue;
             }
             // on garde le plus récent (à date égale, le premier cité)
-            let (garde, ancien) = if b.valide_du > a.valide_du { (b, a) } else { (a, b) };
+            let (garde, ancien) = if b.valide_du > a.valide_du {
+                (b, a)
+            } else {
+                (a, b)
+            };
             n += 1;
             os.push(Ordonnance {
                 id: format!("O{n}"),
@@ -119,7 +123,10 @@ mod tests {
         let (j, _d) = journal_vide("quasi");
         for (t, v) in [
             ("Le vélo Barnabé dort dans l'atelier", "2026-12-20"),
-            ("Le vélo Barnabé dort dans l'atelier rouge, près du garage", "2026-12-24"),
+            (
+                "Le vélo Barnabé dort dans l'atelier rouge, près du garage",
+                "2026-12-24",
+            ),
         ] {
             crate::arbitre::soumettre(
                 &j,

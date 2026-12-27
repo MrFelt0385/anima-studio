@@ -20,13 +20,21 @@ pub fn pivot<'a>(st: &'a Facts, sujet: &str) -> Option<&'a Fact> {
     st.facts
         .iter()
         .filter(|f| f.statut == Statut::Vive && f.sujet == sujet)
-        .min_by(|a, b| (a.valide_du.as_str(), a.id.as_str()).cmp(&(b.valide_du.as_str(), b.id.as_str())))
+        .min_by(|a, b| {
+            (a.valide_du.as_str(), a.id.as_str()).cmp(&(b.valide_du.as_str(), b.id.as_str()))
+        })
 }
 
 /// Trace arrière complète : tous les faits vivants d'un sujet, du plus ancien au plus récent.
 pub fn trace<'a>(st: &'a Facts, sujet: &str) -> Vec<&'a Fact> {
-    let mut v: Vec<&Fact> = st.facts.iter().filter(|f| f.statut == Statut::Vive && f.sujet == sujet).collect();
-    v.sort_by(|a, b| (a.valide_du.as_str(), a.id.as_str()).cmp(&(b.valide_du.as_str(), b.id.as_str())));
+    let mut v: Vec<&Fact> = st
+        .facts
+        .iter()
+        .filter(|f| f.statut == Statut::Vive && f.sujet == sujet)
+        .collect();
+    v.sort_by(|a, b| {
+        (a.valide_du.as_str(), a.id.as_str()).cmp(&(b.valide_du.as_str(), b.id.as_str()))
+    });
     v
 }
 
@@ -50,7 +58,11 @@ pub fn par_sujet(st: &Facts, filtre: Option<&str>) -> Vec<Janus> {
                 .iter()
                 .map(|f| (f.valide_du.clone(), f.id.clone(), f.texte.clone()))
                 .collect();
-            Janus { sujet: s, pivot, trace }
+            Janus {
+                sujet: s,
+                pivot,
+                trace,
+            }
         })
         .collect();
     out.sort_by(|a, b| {
@@ -72,7 +84,10 @@ mod tests {
             "anima-janus-{}-{}-{}",
             std::process::id(),
             tag,
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
         ));
         std::fs::create_dir_all(&dir).unwrap();
         Journal::in_home(&dir)
@@ -114,4 +129,3 @@ mod tests {
         assert_eq!(only[0].trace.len(), 1);
     }
 }
-

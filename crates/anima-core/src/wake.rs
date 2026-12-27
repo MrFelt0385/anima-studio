@@ -86,7 +86,13 @@ pub fn build(st: &Facts, today: &str, budget: usize, identite: Option<&str>) -> 
 }
 
 /// Variant with the vault topics (target, next step): THEME displays them first.
-pub fn build_sujets(st: &Facts, sujets_vault: &[crate::sujets::Sujet], today: &str, budget: usize, identite: Option<&str>) -> Wake {
+pub fn build_sujets(
+    st: &Facts,
+    sujets_vault: &[crate::sujets::Sujet],
+    today: &str,
+    budget: usize,
+    identite: Option<&str>,
+) -> Wake {
     // Topics: live facts only, grouped, sorted by most recent date.
     let mut par_sujet: BTreeMap<String, Vec<&crate::facts::Fact>> = BTreeMap::new();
     for f in st.facts.iter().filter(|f| f.statut == Statut::Vive) {
@@ -94,7 +100,9 @@ pub fn build_sujets(st: &Facts, sujets_vault: &[crate::sujets::Sujet], today: &s
     }
     let mut groupes: Vec<(String, Vec<&crate::facts::Fact>)> = par_sujet.into_iter().collect();
     for (_, fs) in groupes.iter_mut() {
-        fs.sort_by(|a, b| (b.valide_du.as_str(), b.id.as_str()).cmp(&(a.valide_du.as_str(), a.id.as_str())));
+        fs.sort_by(|a, b| {
+            (b.valide_du.as_str(), b.id.as_str()).cmp(&(a.valide_du.as_str(), a.id.as_str()))
+        });
     }
     groupes.sort_by(|a, b| {
         let da = a.1.first().map(|f| f.valide_du.clone()).unwrap_or_default();
@@ -103,13 +111,23 @@ pub fn build_sujets(st: &Facts, sujets_vault: &[crate::sujets::Sujet], today: &s
     });
 
     // Most recent facts, all topics mixed (VOIX FINE).
-    let mut recents: Vec<&crate::facts::Fact> = st.facts.iter().filter(|f| f.statut == Statut::Vive).collect();
-    recents.sort_by(|a, b| (b.valide_du.as_str(), b.id.as_str()).cmp(&(a.valide_du.as_str(), a.id.as_str())));
+    let mut recents: Vec<&crate::facts::Fact> = st
+        .facts
+        .iter()
+        .filter(|f| f.statut == Statut::Vive)
+        .collect();
+    recents.sort_by(|a, b| {
+        (b.valide_du.as_str(), b.id.as_str()).cmp(&(a.valide_du.as_str(), a.id.as_str()))
+    });
 
     let mut cap: usize = 150; // per-topic-line truncation
     let mut voix_n: usize = 4;
     let mut ancres_n: usize = 2; // recent facts served in full text
-    let mut sujet_n: usize = if groupes.is_empty() { sujets_vault.len() } else { groupes.len() };
+    let mut sujet_n: usize = if groupes.is_empty() {
+        sujets_vault.len()
+    } else {
+        groupes.len()
+    };
     loop {
         let mut lines: Vec<String> = Vec::new();
         if let Some(id) = identite {
@@ -129,7 +147,12 @@ pub fn build_sujets(st: &Facts, sujets_vault: &[crate::sujets::Sujet], today: &s
         if !contrats.is_empty() {
             lines.push("## CONTRAT — NON NÉGOCIABLE".to_string());
             for f in &contrats {
-                lines.push(format!("- [{}] {} [{}]", f.valide_du, f.texte.trim().replace('\n', " "), f.id));
+                lines.push(format!(
+                    "- [{}] {} [{}]",
+                    f.valide_du,
+                    f.texte.trim().replace('\n', " "),
+                    f.id
+                ));
             }
         }
         lines.push("## THEME — SUJETS ACTIFS".to_string());
@@ -142,7 +165,8 @@ pub fn build_sujets(st: &Facts, sujets_vault: &[crate::sujets::Sujet], today: &s
             // Explicit hierarchy: a topic cited in another's `sous_cibles` is
             // attached to it (↳ line, without its target) instead of being listed flat.
             let attache = |s: &crate::sujets::Sujet| -> bool {
-                sv.iter().any(|p| p.topic != s.topic && p.sous_cibles.iter().any(|c| c == &s.topic))
+                sv.iter()
+                    .any(|p| p.topic != s.topic && p.sous_cibles.iter().any(|c| c == &s.topic))
             };
             let mut ordre: Vec<(bool, &crate::sujets::Sujet)> = Vec::new();
             for s in sv.iter() {
@@ -150,21 +174,38 @@ pub fn build_sujets(st: &Facts, sujets_vault: &[crate::sujets::Sujet], today: &s
                     continue;
                 }
                 ordre.push((false, s));
-                for e in sv.iter().filter(|e| s.sous_cibles.iter().any(|c| c == &e.topic)) {
+                for e in sv
+                    .iter()
+                    .filter(|e| s.sous_cibles.iter().any(|c| c == &e.topic))
+                {
                     if e.topic != s.topic {
                         ordre.push((true, e));
                     }
                 }
             }
             for (est_attache, s) in ordre.iter().take(sujet_n) {
-                let td = if s.last_touch.is_empty() { String::new() } else { format!(" · {}", jour_j(today, &s.last_touch)) };
+                let td = if s.last_touch.is_empty() {
+                    String::new()
+                } else {
+                    format!(" · {}", jour_j(today, &s.last_touch))
+                };
                 if *est_attache {
-                    lines.push(format!("  ↳ {} · {}{} — {}", s.topic, s.title, td, coupe(&s.prochain_pas, cap)));
+                    lines.push(format!(
+                        "  ↳ {} · {}{} — {}",
+                        s.topic,
+                        s.title,
+                        td,
+                        coupe(&s.prochain_pas, cap)
+                    ));
                 } else {
                     let detail = if s.cible.is_empty() {
                         coupe(&s.prochain_pas, cap)
                     } else {
-                        format!("cible : {} · prochain pas : {}", coupe(&s.cible, cap), coupe(&s.prochain_pas, cap))
+                        format!(
+                            "cible : {} · prochain pas : {}",
+                            coupe(&s.cible, cap),
+                            coupe(&s.prochain_pas, cap)
+                        )
                     };
                     lines.push(format!("- {} · {}{} — {}", s.topic, s.title, td, detail));
                 }
@@ -198,7 +239,11 @@ pub fn build_sujets(st: &Facts, sujets_vault: &[crate::sujets::Sujet], today: &s
                 String::new()
             };
             let nc = fs.iter().filter(|f| !f.contestations.is_empty()).count();
-            let flag_c = if nc > 0 { format!(" · ⚠ {} contesté(s)", nc) } else { String::new() };
+            let flag_c = if nc > 0 {
+                format!(" · ⚠ {} contesté(s)", nc)
+            } else {
+                String::new()
+            };
             lines.push(format!(
                 "- {nom} : dernier {} ({}, {}){} · premier {} « {} » [{}] · {} faits{}",
                 dernier.valide_du,
@@ -213,18 +258,48 @@ pub fn build_sujets(st: &Facts, sujets_vault: &[crate::sujets::Sujet], today: &s
             ));
         }
         if groupes.is_empty() && !sujets_vault.is_empty() {
-            let mut sv: Vec<&crate::sujets::Sujet> = sujets_vault.iter().filter(|s| !s.last_touch.is_empty()).collect();
+            let mut sv: Vec<&crate::sujets::Sujet> = sujets_vault
+                .iter()
+                .filter(|s| !s.last_touch.is_empty())
+                .collect();
             sv.sort_by(|a, b| b.last_touch.cmp(&a.last_touch));
             for s in sv.iter().take(sujet_n) {
-                lines.push(format!("- {} : dernier {} ({}) · 0 fait", s.topic, s.last_touch, jour_j(today, &s.last_touch)));
+                lines.push(format!(
+                    "- {} : dernier {} ({}) · 0 fait",
+                    s.topic,
+                    s.last_touch,
+                    jour_j(today, &s.last_touch)
+                ));
             }
         }
         lines.push("## VOIX FINE — DERNIERS FAITS".to_string());
         for f in recents.iter().take(voix_n) {
-            let niv = if f.preuve == crate::facts::Preuve::Etabli { String::new() } else { format!(" ({})", f.preuve.libelle()) };
-            let ty = if f.r#type.as_str() == "fait" { String::new() } else { format!(" ({})", f.r#type.as_str()) };
-            let cc = if f.contestations.is_empty() { String::new() } else { " ⚠ contesté".to_string() };
-            lines.push(format!("- [{}] ({}, {}) {} [{}]{}{}{}", f.valide_du, jour_j(today, &f.valide_du), jour_n(&f.valide_du), coupe(&f.texte, cap.max(120)), f.id, niv, ty, cc));
+            let niv = if f.preuve == crate::facts::Preuve::Etabli {
+                String::new()
+            } else {
+                format!(" ({})", f.preuve.libelle())
+            };
+            let ty = if f.r#type.as_str() == "fait" {
+                String::new()
+            } else {
+                format!(" ({})", f.r#type.as_str())
+            };
+            let cc = if f.contestations.is_empty() {
+                String::new()
+            } else {
+                " ⚠ contesté".to_string()
+            };
+            lines.push(format!(
+                "- [{}] ({}, {}) {} [{}]{}{}{}",
+                f.valide_du,
+                jour_j(today, &f.valide_du),
+                jour_n(&f.valide_du),
+                coupe(&f.texte, cap.max(120)),
+                f.id,
+                niv,
+                ty,
+                cc
+            ));
         }
         if ancres_n > 0 {
             let ancres: Vec<&crate::facts::Fact> = recents
@@ -282,7 +357,11 @@ pub fn build_sujets(st: &Facts, sujets_vault: &[crate::sujets::Sujet], today: &s
                 .filter(|f| f.statut == Statut::Vive && text2.contains(&f.id))
                 .map(|f| f.id.clone())
                 .collect();
-            return Wake { text: text2, tokens: tokens2, refs };
+            return Wake {
+                text: text2,
+                tokens: tokens2,
+                refs,
+            };
         }
     }
 }
@@ -298,7 +377,10 @@ mod tests {
             "anima-wake-{}-{}-{}",
             std::process::id(),
             tag,
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
         ));
         std::fs::create_dir_all(&dir).unwrap();
         Journal::in_home(&dir)
@@ -325,7 +407,12 @@ mod tests {
     #[test]
     fn wake_montre_le_remplacement() {
         let j = tmp_journal("remplace");
-        let a = add(&j, "anima", "Les widgets sont sans animation.", "2026-12-21");
+        let a = add(
+            &j,
+            "anima",
+            "Les widgets sont sans animation.",
+            "2026-12-21",
+        );
         let mut n = NewFact::default();
         n.sujet = "anima".into();
         n.texte = "Finalement les widgets sont avec animation.".into();
@@ -341,8 +428,18 @@ mod tests {
     #[test]
     fn wake_contains_three_sections_and_refs() {
         let j = tmp_journal("sections");
-        let a = add(&j, "anima", "Le wake est composé de THEME, LEVIER et VOIX.", "2026-12-22");
-        let b = add(&j, "bf3", "Les widgets Bf3 sont sans animation.", "2026-12-21");
+        let a = add(
+            &j,
+            "anima",
+            "Le wake est composé de THEME, LEVIER et VOIX.",
+            "2026-12-22",
+        );
+        let b = add(
+            &j,
+            "bf3",
+            "Les widgets Bf3 sont sans animation.",
+            "2026-12-21",
+        );
         let st = Facts::from_events(&j.read_all().unwrap());
         let w = build(&st, "2026-12-22", 450, Some("ANIMA — identité"));
         assert!(w.text.contains("## THEME — SUJETS ACTIFS"));
@@ -356,7 +453,12 @@ mod tests {
     #[test]
     fn wake_never_serves_supplanted() {
         let j = tmp_journal("suppl");
-        let old = add(&j, "demo", "Le déploiement est le 15 janvier.", "2026-12-01");
+        let old = add(
+            &j,
+            "demo",
+            "Le déploiement est le 15 janvier.",
+            "2026-12-01",
+        );
         let mut n = NewFact::default();
         n.sujet = "demo".into();
         n.texte = "Le déploiement est reporté au 22 janvier.".into();
@@ -439,7 +541,12 @@ mod tests {
     #[test]
     fn wake_dit_dou_vient_le_sujet() {
         let j = tmp_journal("janus");
-        let a = add(&j, "anima", "Le fait fondateur : la cible est la mémoire vivante.", "2026-12-20");
+        let a = add(
+            &j,
+            "anima",
+            "Le fait fondateur : la cible est la mémoire vivante.",
+            "2026-12-20",
+        );
         add(&j, "anima", "Le fait récent.", "2026-12-22");
         let st = Facts::from_events(&j.read_all().unwrap());
         let w = build(&st, "2026-12-22", 450, None);
@@ -452,17 +559,45 @@ mod tests {
     #[test]
     fn wake_sert_toujours_le_contrat_meme_budget_serre() {
         let j = tmp_journal("contrat");
-        let id = add(&j, "alpha", "Le contrat : jamais de sortie avant 2030", "2026-01-01");
+        let id = add(
+            &j,
+            "alpha",
+            "Le contrat : jamais de sortie avant 2030",
+            "2026-01-01",
+        );
         for i in 0..30 {
-            add(&j, &format!("suj{i:02}"), "Fait de remplissage pour saturer le budget du paquet", "2026-01-01");
+            add(
+                &j,
+                &format!("suj{i:02}"),
+                "Fait de remplissage pour saturer le budget du paquet",
+                "2026-01-01",
+            );
         }
-        j.add("fait_contrat", "A-2", Some(&id), None, None, serde_json::json!({"contractuel": true})).unwrap();
+        j.add(
+            "fait_contrat",
+            "A-2",
+            Some(&id),
+            None,
+            None,
+            serde_json::json!({"contractuel": true}),
+        )
+        .unwrap();
         let st = Facts::from_events(&j.read_all().unwrap());
-        assert!(st.get(&id).unwrap().contractuel, "le fait doit être marqué contractuel");
+        assert!(
+            st.get(&id).unwrap().contractuel,
+            "le fait doit être marqué contractuel"
+        );
         for budget in [120usize, 200, 400, 700] {
             let w = build(&st, "2026-12-25", budget, None);
-            assert!(w.text.contains(&id), "budget {budget}: le contrat doit être servi — {}", w.text);
-            assert!(w.text.contains("jamais de sortie avant 2030"), "budget {budget}: texte intégral attendu");
+            assert!(
+                w.text.contains(&id),
+                "budget {budget}: le contrat doit être servi — {}",
+                w.text
+            );
+            assert!(
+                w.text.contains("jamais de sortie avant 2030"),
+                "budget {budget}: texte intégral attendu"
+            );
             assert!(w.refs.contains(&id));
         }
     }

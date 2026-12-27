@@ -63,7 +63,11 @@ pub fn contradiction(st: &Facts, sujet: &str, texte: &str, date: &str) -> Option
     if tc.is_empty() {
         return None;
     }
-    for f in st.facts.iter().filter(|f| f.sujet == sujet && f.statut == Statut::Vive) {
+    for f in st
+        .facts
+        .iter()
+        .filter(|f| f.sujet == sujet && f.statut == Statut::Vive)
+    {
         if f.valide_du.as_str() < date {
             continue; // older fact: it is not the one contradicting
         }
@@ -85,17 +89,33 @@ pub fn contradiction(st: &Facts, sujet: &str, texte: &str, date: &str) -> Option
 /// The arbiter: decides whether a candidate fact may enter the journal.
 pub fn arbitrer(nf: &NewFact, st: &Facts, today: &str) -> Verdict {
     if nf.sujet.trim().is_empty() || nf.texte.trim().is_empty() {
-        return Verdict::Refuse { regle: "champs_vides", raison: "sujet et texte obligatoires".into() };
+        return Verdict::Refuse {
+            regle: "champs_vides",
+            raison: "sujet et texte obligatoires".into(),
+        };
     }
-    let vd = if nf.valide_du.trim().is_empty() { today } else { nf.valide_du.trim() };
+    let vd = if nf.valide_du.trim().is_empty() {
+        today
+    } else {
+        nf.valide_du.trim()
+    };
     if !date_ok(vd) {
-        return Verdict::Refuse { regle: "date_invalide", raison: format!("date invalide : {vd}") };
+        return Verdict::Refuse {
+            regle: "date_invalide",
+            raison: format!("date invalide : {vd}"),
+        };
     }
     if vd > today {
-        return Verdict::Refuse { regle: "date_future", raison: format!("date dans le futur : {vd}") };
+        return Verdict::Refuse {
+            regle: "date_future",
+            raison: format!("date dans le futur : {vd}"),
+        };
     }
     if let Some(d) = date_invalide_dans(&nf.texte) {
-        return Verdict::Refuse { regle: "date_texte", raison: format!("date impossible dans le texte : {d}") };
+        return Verdict::Refuse {
+            regle: "date_texte",
+            raison: format!("date impossible dans le texte : {d}"),
+        };
     }
     if !nf.remplace.is_empty() {
         match st.get(&nf.remplace) {
@@ -132,7 +152,8 @@ pub fn arbitrer(nf: &NewFact, st: &Facts, today: &str) -> Verdict {
             raison: format!("contredit un fait plus récent : {id}"),
         };
     }
-    let support = !nf.source.trim().is_empty() || !nf.origines.is_empty() || !nf.vu || nf.acteur == "A-1";
+    let support =
+        !nf.source.trim().is_empty() || !nf.origines.is_empty() || !nf.vu || nf.acteur == "A-1";
     if !support {
         return Verdict::Refuse {
             regle: "sans_support",
@@ -182,10 +203,16 @@ pub fn refs_mortes(st: &Facts) -> Vec<String> {
     let mut out = Vec::new();
     for f in &st.facts {
         if !f.remplace.is_empty() && st.get(&f.remplace).is_none() {
-            out.push(format!("{} : référence morte — remplace {} inconnu", f.id, f.remplace));
+            out.push(format!(
+                "{} : référence morte — remplace {} inconnu",
+                f.id, f.remplace
+            ));
         }
         if !f.remplace_par.is_empty() && st.get(&f.remplace_par).is_none() {
-            out.push(format!("{} : référence morte — remplace_par {} inconnu", f.id, f.remplace_par));
+            out.push(format!(
+                "{} : référence morte — remplace_par {} inconnu",
+                f.id, f.remplace_par
+            ));
         }
     }
     out
@@ -228,7 +255,10 @@ mod tests {
             "anima-arb-{}-{}-{}",
             std::process::id(),
             tag,
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
         ));
         std::fs::create_dir_all(&dir).unwrap();
         Journal::in_home(&dir)
@@ -257,7 +287,10 @@ mod tests {
         let mut n = nf("demo", "Le certificat est financé par la région.");
         n.source = String::new();
         let r = soumettre(&j, &n).unwrap();
-        assert!(matches!(&r, Issue::Refuse(m) if m.contains("sans_support")), "{r:?}");
+        assert!(
+            matches!(&r, Issue::Refuse(m) if m.contains("sans_support")),
+            "{r:?}"
+        );
         let evs = j.read_all().unwrap();
         assert_eq!(evs.len(), 1);
         assert_eq!(evs[0].kind, "echec");
@@ -280,7 +313,10 @@ mod tests {
     fn refuses_impossible_date_in_text() {
         let j = tmp_journal("datetxt");
         let r = soumettre(&j, &nf("demo", "Le candidat est né le 31/02/1990.")).unwrap();
-        assert!(matches!(&r, Issue::Refuse(m) if m.contains("date_texte")), "{r:?}");
+        assert!(
+            matches!(&r, Issue::Refuse(m) if m.contains("date_texte")),
+            "{r:?}"
+        );
     }
 
     #[test]
@@ -288,10 +324,14 @@ mod tests {
         let j = tmp_journal("datef");
         let mut n = nf("demo", "Un fait daté trop loin.");
         n.valide_du = "2099-01-01".into();
-        assert!(matches!(soumettre(&j, &n).unwrap(), Issue::Refuse(m) if m.contains("date_future")));
+        assert!(
+            matches!(soumettre(&j, &n).unwrap(), Issue::Refuse(m) if m.contains("date_future"))
+        );
         let mut n2 = nf("demo", "Un fait mal daté.");
         n2.valide_du = "2026-13-99".into();
-        assert!(matches!(soumettre(&j, &n2).unwrap(), Issue::Refuse(m) if m.contains("date_invalide")));
+        assert!(
+            matches!(soumettre(&j, &n2).unwrap(), Issue::Refuse(m) if m.contains("date_invalide"))
+        );
     }
 
     #[test]
@@ -299,7 +339,10 @@ mod tests {
         let j = tmp_journal("contra");
         soumettre(&j, &nf("bf3", "Le cockpit Bf3 tourne sur le port 3001.")).unwrap();
         let r = soumettre(&j, &nf("bf3", "Le cockpit Bf3 tourne sur le port 3000.")).unwrap();
-        assert!(matches!(&r, Issue::Refuse(m) if m.contains("contradiction_recente")), "{r:?}");
+        assert!(
+            matches!(&r, Issue::Refuse(m) if m.contains("contradiction_recente")),
+            "{r:?}"
+        );
         // refusals/writes: 1 write + 1 refusal
         let c = compteur(&j.read_all().unwrap());
         assert_eq!((c.ecrits, c.refuses, c.ecarts), (1, 1, 0));
@@ -310,8 +353,15 @@ mod tests {
         let j = tmp_journal("cible");
         let mut n = nf("demo", "Un fait.");
         n.remplace = "F-00000000".into();
-        assert!(matches!(soumettre(&j, &n).unwrap(), Issue::Refuse(m) if m.contains("cible_inconnue")));
-        let id = match soumettre(&j, &nf("demo", "Le déploiement est fixé au 15 janvier 2027.")).unwrap() {
+        assert!(
+            matches!(soumettre(&j, &n).unwrap(), Issue::Refuse(m) if m.contains("cible_inconnue"))
+        );
+        let id = match soumettre(
+            &j,
+            &nf("demo", "Le déploiement est fixé au 15 janvier 2027."),
+        )
+        .unwrap()
+        {
             Issue::Cree(i) => i,
             _ => panic!(),
         };
@@ -321,14 +371,24 @@ mod tests {
         // re-supersedes the old one (already superseded) → cible_close
         let mut n3 = nf("demo", "Le déploiement est reporté au 25 janvier 2027.");
         n3.remplace = id;
-        assert!(matches!(soumettre(&j, &n3).unwrap(), Issue::Refuse(m) if m.contains("cible_close")));
+        assert!(
+            matches!(soumettre(&j, &n3).unwrap(), Issue::Refuse(m) if m.contains("cible_close"))
+        );
     }
 
     #[test]
     fn dedup_returns_deja_present_not_a_refusal() {
         let j = tmp_journal("dedup");
-        soumettre(&j, &nf("demo", "Le déploiement est fixé au 15 janvier 2027.")).unwrap();
-        let r = soumettre(&j, &nf("demo", "  le déploiement est fixé au 15 janvier 2027. ")).unwrap();
+        soumettre(
+            &j,
+            &nf("demo", "Le déploiement est fixé au 15 janvier 2027."),
+        )
+        .unwrap();
+        let r = soumettre(
+            &j,
+            &nf("demo", "  le déploiement est fixé au 15 janvier 2027. "),
+        )
+        .unwrap();
         assert!(matches!(r, Issue::DejaPresent(_)), "{r:?}");
         let evs = j.read_all().unwrap();
         assert_eq!(evs.len(), 1); // no echec event
@@ -342,7 +402,15 @@ mod tests {
             _ => panic!(),
         };
         // forged event: supersedes to an unknown target
-        j.add("fait_supplante", "A-2", Some(&id), Some("demo"), None, json!({"par": "F-ZZZZZZZZ", "le": "2026-12-22"})).unwrap();
+        j.add(
+            "fait_supplante",
+            "A-2",
+            Some(&id),
+            Some("demo"),
+            None,
+            json!({"par": "F-ZZZZZZZZ", "le": "2026-12-22"}),
+        )
+        .unwrap();
         let st = Facts::from_events(&j.read_all().unwrap());
         let m = refs_mortes(&st);
         assert!(m.iter().any(|x| x.contains("référence morte")), "{m:?}");

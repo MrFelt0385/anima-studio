@@ -168,7 +168,15 @@ pub fn ecrire_session(
         if o.date.is_empty() || o.quoi.is_empty() {
             continue;
         }
-        crate::registre::ajouter(j, &o.date, &o.sujet, &o.quoi, &o.statut, &o.citation, &source)?;
+        crate::registre::ajouter(
+            j,
+            &o.date,
+            &o.sujet,
+            &o.quoi,
+            &o.statut,
+            &o.citation,
+            &source,
+        )?;
         n += 1;
     }
     Ok(n)
