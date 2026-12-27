@@ -43,6 +43,7 @@ fn usage() {
     println!("  anima ref <REF> · why <REF|question> — pourquoi ANIMA croit ça (preuve, date, chaîne)");
     println!("  anima mcp [--vault <vault>] [--allow-write] — serveur MCP (Model Context Protocol) sur stdio");
     println!("  anima mcp install [--client claude-code|cursor|claude-desktop|windsurf|codex] [--vault V] [--path F] [--print] — écrit la config MCP");
+    println!("  anima gmes — adaptateur GMES v1.0 (JSONL sur stdin/stdout, pistes 1A / 1B / 2) — aucun modèle");
     println!("  anima oublie <REF> | --sujet <sujet> | --tout [--oui] — purge explicite (rechaîne le journal, écrit l'événement efface)");
     println!("  anima veille [--vault <vault>] — détecte les éditions humaines des notes du vault → événements sujet_maj");
     println!("  anima export --format journal --out <fichier> — journal complet + tête de chaîne (vérifiable hors ligne)");
@@ -2896,12 +2897,38 @@ fn conv_session_cmd(args: &[String]) {
     }
 }
 
+/// Adaptateur GMES v1.0 — JSONL sur stdin, JSONL sur stdout, une ligne par message.
+///   anima gmes   (le noyau passe le track dans le message `ingest`)
+fn gmes_cmd() {
+    use std::io::{BufRead, Write};
+    let stdin = std::io::stdin();
+    let mut out = std::io::stdout();
+    let mut a = anima_core::gmes::Adaptateur::new();
+    for line in stdin.lock().lines() {
+        let line = match line {
+            Ok(l) => l,
+            Err(_) => break,
+        };
+        if line.trim().is_empty() {
+            continue;
+        }
+        match a.traiter(&line) {
+            None => break,
+            Some(rep) => {
+                let _ = writeln!(out, "{rep}");
+                let _ = out.flush();
+            }
+        }
+    }
+}
+
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("--version") | Some("-V") => println!("anima {}", anima_core::VERSION),
         Some("--help") | Some("-h") | None => usage(),
         Some("wake") => wake_cmd(&args[1..]),
+        Some("gmes") => gmes_cmd(),
         Some("janus") => janus_cmd(&args[1..]),
         Some("dossier") => dossier_cmd(&args[1..]),
         Some("jours") => jours_cmd(&args[1..]),

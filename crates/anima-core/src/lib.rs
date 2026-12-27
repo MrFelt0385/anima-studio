@@ -11,6 +11,7 @@ pub mod arbitre;
 pub mod calendrier;
 pub mod capture;
 pub mod chaleur;
+pub mod gmes;
 pub mod entites;
 pub mod facts;
 pub mod home;

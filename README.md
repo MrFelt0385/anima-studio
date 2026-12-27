@@ -85,6 +85,9 @@ anima docteur --vault ~/path/to/vault   # diagnosis and prescriptions
 From source: `cargo build --release`, then `target/release/anima --help`.
 Through the MCP server: `anima mcp` (config for Claude Code, Cursor and Claude Desktop is on
 the [wiki](https://github.com/MrFelt0385/anima-studio/wiki/MCP-server)).
+To a standard benchmark: `anima gmes` is a [GMES v1.0](https://github.com/gmes-org/gmes)
+adapter (JSONL on stdin/stdout, two causal stages) for tracks 1A, 1B and 2 — no model,
+no network; see [`docs/GMES_ADAPTER.md`](docs/GMES_ADAPTER.md).
 
 From code — two thin SDKs ([`sdk/`](sdk/)), the same calls in Python and TypeScript:
 
