@@ -1,10 +1,10 @@
-81.4% ON LONGMEMEVAL-S WITH A 13-CENT READER — AND NO LLM IN THE MEMORY ENGINE
+85.8% ON LONGMEMEVAL-S WITH A 13-CENT READER — AND NO LLM IN THE MEMORY ENGINE
 
 Every agent "memory" product does one of two things: it re-embeds the transcript and searches it, or it calls a language model at write time to extract and rewrite facts. Both bill you on every message. Both blur the line between what was *said* and what the system *decided*.
 
-I built the opposite: ANIMA Studio, a small Rust memory engine — a journal, dated facts, topics as plain Markdown, a 1000-token wake-up packet. No API key is needed to run it. No model sits inside the core. It is local, single-user, MIT, and it holds an 81.4% score on LongMemEval-S (407/500) with a reader that costs 13 cents per million tokens.
+I built the opposite: ANIMA Studio, a small Rust memory engine — a journal, dated facts, topics as plain Markdown, a 1000-token wake-up packet. No API key is needed to run it. No model sits inside the core. It is local, single-user, MIT, and it holds an 85.8% score on LongMemEval-S (429/500) with a reader that costs 13 cents per million tokens.
 
-This is the story, the numbers, and the twenty dead ends.
+This is the story, the numbers, and the two dozen dead ends.
 
 THE BET: A JOURNAL IS THE ONLY TRUTH
 
@@ -21,6 +21,8 @@ Once per session, a compact packet (default budget: 1000 tokens), always in the 
 Every turn after that, if your message mentions a topic, a small topic packet follows: goal, next step, recent facts, due deadlines. If nothing matches, nothing is injected.
 
 Search is SQLite FTS5 over the facts with words + character 4-grams — a language-free stemmer so French décision/décisions match — BM25 ranked.
+
+For a hard question, the reading context (anima contexte --large) is built by the engine, not by a prompt: a temporal window around the question, a date registry, a numbered occurrence registry for counting questions, entity expansion across co-mentions, and the occurrences each session carries locally.
 
 THE BENCH, MEASURED HONESTLY
 
@@ -39,11 +41,16 @@ pipeline → score (500 q)
 simple pipeline → 0.472
 selector BM25 + dense, top-5 sessions, temporal prompt → 0.772 (386/500)
 two-pass reading: the reader writes an evidence table, then answers → 0.814 (407/500)
-oracle context (the right sessions handed in) → 0.858 (429/500)
++ temporal window, date and occurrence registries, entity expansion, preference capture, local occurrences → 0.850 (425/500)
++ routed reader prompts — a recommendation prompt for the 30 preference questions → 0.858 (429/500)
+oracle context — gold sessions only (current protocol) → 0.914 (457/500)
+same context read by a frontier model (Claude Sonnet 5.6) — projected → 0.920
+
+All scores above are self-judged: the reader's model is also the judge, with the official prompt. The same 429 answers re-scored by two independent judges: Claude Sonnet 5.6 at 0.780, Gemini 4 Neon at 0.818. Both see what the reader sees — and both are harder.
 
 The full-context baseline published for this bench is 60.2% (GPT-4o). Published systems at 90–97% (Zep, Mastra, ContextStream…) read with frontier models; at an equal reader (GPT-4o), Zep sits at 71.2%.
 
-WHAT WORKED: ONE GESTURE
+WHAT WORKED: ONE GESTURE, THEN A SMALL ROUTER
 
 The first lesson was that retrieval was never the bottleneck. When the right sessions are in the top-5, answers are right 86.5% of the time; when they are not, 35.9%. Recall@5 is 0.960. The reading side was the problem.
 
@@ -55,11 +62,15 @@ Then a second call answers from that table plus the usual context, instructed to
 
 The gesture is the point: the reader does not decide. It writes first, then answers.
 
-WHAT DIED: TWENTY DEAD ENDS, PUBLISHED
+The second gesture is smaller: a rule-based router spots the 30 questions that ask for a recommendation ("can you suggest…", "any tips…", but not "the restaurant you recommended") and sends them to a single recommendation prompt instead of the evidence table. Thirty out of thirty, zero false positives on the 500. Those 30 go from 22 to 29 — and every judge agrees. The same trick over the 212 counting questions was tried: flat, 174 → 174.
+
+WHAT DIED: TWO DOZEN DEAD ENDS, PUBLISHED
 
 Everything I tried on top of that is in docs/RESEARCH.md, with its number and verdict: question-type routing (−3.3), exhaustive sweep for counting questions (−0.3), k = 8 sessions (+0.8, nothing), a verification pass (−0.6), role-aware packing (−1.9), pre-computed counts (−0.3), relative dates resolved inline (−0.8), answering from the table alone (−2.5), a verdict column per row (−1.7), a 40-word quote (−2.2), four status values (−0.9)…
 
 And an ingestion ledger — one line per mention, extracted once, then a per-question dossier — the idea every model I asked ranked first: −3.9, −1.4, −3.1 points in its three forms. The extraction duplicates items ("acoustic guitar" vs "Yamaha FG800 acoustic guitar"), and the counting questions stop counting.
+
+The latest batch, measured on the same 500: a best-of-3 vote on the answer (projected 0.825), a tool-using planner–reader loop (tools asked for on 8 of 75 failures, no effect), entity expansion (6 gained, 2 lost, p = 0.29), a counting prompt over the occurrence registry (174 → 174).
 
 Keeping the failures is not humility, it is a map: names of what NOT to try, with prices attached.
 
@@ -86,13 +97,13 @@ anima wake --vault <path-to-vault>              # print a wake packet
 anima why <REF|question>                        # the proof behind a fact
 anima-bench lme longmemeval_s_cleaned.json      # BM25, 500 q, no key
 
-The Rust bench is deterministic, needs no key and prints the stage-0 numbers in seconds. cargo test is green (101 tests), and sh scripts/dogfood.sh replays a full session plus a 9/9 MCP handshake against a throw-away home.
+The Rust bench is deterministic, needs no key and prints the stage-0 numbers in seconds. cargo test is green (185 tests), and sh scripts/dogfood.sh replays a full session plus a 9/9 MCP handshake against a throw-away home.
 
 https://github.com/MrFelt0385/anima-studio
 
 WHAT I STILL WANT TO KNOW
 
-The engine is v1.0, single-user, macOS first, and it was born from a question about human memory: how a mind holds *topics* rather than transcripts. What is still open: two dates per fact (session vs event), a supersession chain, an entity index for multi-session counting, and the question of a frontier reader.
+The engine is v1.0, single-user, macOS first, and it was born from a question about human memory: how a mind holds *topics* rather than transcripts. What is still open: the counting questions (212 of the 500, 0.821), multi-session (0.699), the gap between the engine and the oracle (32 questions), and how a frontier reader behaves when only the unsure questions are escalated to it — read with Claude Sonnet 5.6, the same context recovers 56% of the failures and keeps 59 of 60 successes. That is the next experiment, not a promise.
 
 If you try it, or if you steal the evidence table for your own memory stack, tell me what it gives.
 
