@@ -132,7 +132,7 @@ scripts/             install.sh, dogfood.sh, mcp_smoke.py, verif_post_update.py
 bench/               bench runners and per-question logs (bench/logs)
 docs/                VISION, RESEARCH, SANTE_MEMOIRE, ALGEBRE_TEMPS, LME_PRIORITES,
                      PLAN_TESTS, AUDIT_GRILLE, RETENTION, CONTEXT_PACKS, EXPERIENTIAL_MEMORY,
-                     SEMANTIC_AUTOLINKER, PREFERENCES, FORMAT_JOURNAL, SURVEY_AGENT_MEMORY,
+                     SEMANTIC_AUTOLINKER, KNOWLEDGE_COMPILER, PREFERENCES, FORMAT_JOURNAL, SURVEY_AGENT_MEMORY,
                      MIRABASE_TAKEAWAYS, JUGE_TIERS, EVOLUTIONS, DOGFOOD, PLAN_V1, UX_REVIEW,
                      PARITE_PLUGIN, TEMPS_REFERENCES, RELATIONS_ETAT_PARTAGE, ARTICLE_X, assets
 ```
