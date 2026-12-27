@@ -280,6 +280,13 @@ impl Facts {
                         None => out.problems.push(format!("{} : remplaçant {} inconnu", ev.ref_, par)),
                     }
                 }
+                "fait_promu" => {
+                    let id = ev.objet.clone().unwrap_or_default();
+                    match idx.get(&id).copied() {
+                        Some(i) => out.facts[i].espace = String::new(),
+                        None => out.problems.push(format!("{} : promu {} inconnu", ev.ref_, id)),
+                    }
+                }
                 "fait_ecarte" => {
                     let id = ev.objet.clone().unwrap_or_default();
                     let le = p.get("le").and_then(Value::as_str).unwrap_or("").to_string();
@@ -634,6 +641,21 @@ pub fn dormir(j: &Journal, id: &str, acteur: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Promotes a fact from a private space to the shared one (validation authority only).
+pub fn promouvoir(j: &Journal, id: &str, acteur: &str) -> Result<(), String> {
+    verifier_autorite(j, acteur, "promouvoir")?;
+    let evs = j.read_all().map_err(|e| e.to_string())?;
+    let state = Facts::from_events(&evs);
+    let f = state.get(id).ok_or_else(|| format!("fait introuvable : {id}"))?;
+    if f.espace.is_empty() || f.espace == "partage" {
+        return Err(format!("{id} est déjà dans l'espace partagé"));
+    }
+    let sujet = f.sujet.clone();
+    j.add("fait_promu", acteur, Some(id), Some(&sujet), None, json!({"le": today()}))
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 /// Adds a proof (raises the proof level; dated by the event).
 pub fn ajouter_preuve(j: &Journal, id: &str, preuve: Preuve, ref_source: &str, acteur: &str) -> Result<(), String> {
     verifier_autorite(j, acteur, "ecriture")?;
@@ -933,6 +955,19 @@ mod tests {
         let f = st.get(&id).unwrap();
         assert_eq!(f.acteur, "A-3");
         assert_eq!(f.pour_le_compte_de, "A-2");
+    }
+
+    #[test]
+    fn la_promotion_exige_la_validation() {
+        let j = tmp_journal("promu");
+        let mut n = nf("demo", "Note privée à promouvoir.");
+        n.espace = "perso:A-2".into();
+        let (id, _) = create(&j, &n).unwrap();
+        assert!(promouvoir(&j, &id, "A-2").is_err(), "A-2 ne peut pas promouvoir");
+        promouvoir(&j, &id, "A-1").unwrap();
+        let st = Facts::from_events(&j.read_all().unwrap());
+        assert_eq!(st.get(&id).unwrap().espace, "");
+        assert!(promouvoir(&j, &id, "A-1").is_err(), "déjà partagé");
     }
 
     #[test]

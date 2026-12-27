@@ -19,7 +19,8 @@ pub fn rebuild(home: &Path, facts: &Facts) -> Result<usize, String> {
     conn.execute_batch(
         "CREATE TABLE faits (
             id TEXT PRIMARY KEY, sujet TEXT NOT NULL, texte TEXT NOT NULL,
-            statut TEXT, preuve TEXT, type TEXT, valide_du TEXT, valide_jusqu_a TEXT, origines TEXT);
+            statut TEXT, preuve TEXT, type TEXT, valide_du TEXT, valide_jusqu_a TEXT, origines TEXT,
+            espace TEXT);
          CREATE VIRTUAL TABLE faits_fts USING fts5(
             id UNINDEXED, sujet, texte, tokenize='unicode61 remove_diacritics 2');",
     )
@@ -27,11 +28,11 @@ pub fn rebuild(home: &Path, facts: &Facts) -> Result<usize, String> {
     let mut n = 0usize;
     for f in &facts.facts {
         conn.execute(
-            "INSERT INTO faits (id, sujet, texte, statut, preuve, type, valide_du, valide_jusqu_a, origines)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            "INSERT INTO faits (id, sujet, texte, statut, preuve, type, valide_du, valide_jusqu_a, origines, espace)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             params![
                 f.id, f.sujet, f.texte, f.statut.as_str(), f.preuve.as_str(), f.r#type.as_str(),
-                f.valide_du, f.valide_jusqu_a, f.origines.join(",")
+                f.valide_du, f.valide_jusqu_a, f.origines.join(","), f.espace
             ],
         )
         .map_err(|e| e.to_string())?;
@@ -88,7 +89,9 @@ pub fn requete_fts(q: &str) -> String {
 }
 
 /// Full-text search: (id, sujet, preuve, texte) sorted by BM25 relevance.
-pub fn search(home: &Path, q: &str, limit: usize) -> Result<Vec<(String, String, String, String)>, String> {
+/// Only living facts visible to `lecteur` are returned: the shared space, its own private
+/// space (`perso:<lecteur>`), or all of them when the reader is a `humain` actor.
+pub fn search(home: &Path, q: &str, limit: usize, lecteur: &str) -> Result<Vec<(String, String, String, String)>, String> {
     let path = index_path(home);
     if !path.exists() {
         return Err("index absent — lancer `anima index rebuild`".into());
@@ -103,12 +106,17 @@ pub fn search(home: &Path, q: &str, limit: usize) -> Result<Vec<(String, String,
             "SELECT f.id, f.sujet, f.preuve, f.texte
              FROM faits_fts JOIN faits f ON f.id = faits_fts.id
              WHERE faits_fts MATCH ?1 AND f.statut = 'vive'
+               AND (f.espace = '' OR f.espace = 'partage' OR f.espace = ?3 OR ?4 = 1)
              ORDER BY bm25(faits_fts)
              LIMIT ?2",
         )
         .map_err(|e| e.to_string())?;
+    let humain = crate::acteurs::charger(home)
+        .get(lecteur)
+        .map(|a| a.role == "humain")
+        .unwrap_or(false);
     let rows = stmt
-        .query_map(params![expr, limit as i64], |r| {
+        .query_map(params![expr, limit as i64, format!("perso:{lecteur}"), humain as i64], |r| {
             Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?))
         })
         .map_err(|e| e.to_string())?;
@@ -150,13 +158,13 @@ mod tests {
         create(&j, &b).unwrap();
         let st = Facts::from_events(&j.read_all().unwrap());
         assert_eq!(rebuild(&home, &st).unwrap(), 2);
-        let r = search(&home, "deploiement", 5).unwrap();
+        let r = search(&home, "deploiement", 5, "A-2").unwrap();
         assert_eq!(r.len(), 1);
         assert!(r[0].3.contains("15 janvier"));
-        let r2 = search(&home, "bastia certificat", 5).unwrap();
+        let r2 = search(&home, "bastia certificat", 5, "A-2").unwrap();
         assert_eq!(r2.len(), 1);
         assert!(r2[0].3.contains("Bastia"));
-        assert!(search(&home, "zzzzzz", 5).unwrap().is_empty());
+        assert!(search(&home, "zzzzzz", 5, "A-2").unwrap().is_empty());
         // 4-grams: an inflected form finds the fact ("décisions" → "décision")
         let mut c = NewFact::default();
         c.sujet = "demo".into();
@@ -164,8 +172,29 @@ mod tests {
         create(&j, &c).unwrap();
         let st = Facts::from_events(&j.read_all().unwrap());
         rebuild(&home, &st).unwrap();
-        let r3 = search(&home, "decisions", 5).unwrap();
+        let r3 = search(&home, "decisions", 5, "A-2").unwrap();
         assert!(!r3.is_empty() && r3[0].3.contains("décision"), "{:?}", r3);
+    }
+
+    #[test]
+    fn search_honours_the_spaces() {
+        let home = tmp_home("espace");
+        let j = Journal::in_home(&home);
+        let mut a = NewFact::default();
+        a.sujet = "demo".into();
+        a.texte = "Le code du coffre est 4821.".into();
+        a.espace = "perso:A-2".into();
+        create(&j, &a).unwrap();
+        let mut b = NewFact::default();
+        b.sujet = "demo".into();
+        b.texte = "Le code du portail est 1234.".into();
+        create(&j, &b).unwrap();
+        let st = Facts::from_events(&j.read_all().unwrap());
+        rebuild(&home, &st).unwrap();
+        assert_eq!(search(&home, "coffre", 5, "A-2").unwrap().len(), 1);
+        assert!(search(&home, "coffre", 5, "A-3").unwrap().is_empty(), "A-3 ne voit pas perso:A-2");
+        assert_eq!(search(&home, "coffre", 5, "A-1").unwrap().len(), 1, "l'humain voit tout");
+        assert_eq!(search(&home, "portail", 5, "A-3").unwrap().len(), 1);
     }
 
     /// The read-time guard: a fact superseded by another is never returned by search —
@@ -185,7 +214,7 @@ mod tests {
         let (new, _) = create(&j, &b).unwrap();
         let st = Facts::from_events(&j.read_all().unwrap());
         rebuild(&home, &st).unwrap();
-        let r = search(&home, "remboursement", 10).unwrap();
+        let r = search(&home, "remboursement", 10, "A-2").unwrap();
         assert!(r.iter().all(|(id, ..)| id != &old), "revoked fact served: {:?}", r);
         assert!(r.iter().any(|(id, ..)| id == &new), "replacement missing: {:?}", r);
     }

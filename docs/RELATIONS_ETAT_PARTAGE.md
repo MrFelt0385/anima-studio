@@ -182,9 +182,17 @@ its actor to the same variable. Tested end to end: a note written `--espace pers
 appears for A-2, not for A-3; A-3 without a mandate is refused (`autorité`), with
 `--pour A-2` it passes.
 
-**Next.** The same view on the search index and the dated context, then the promotion
-event (`perso → partage`, `validation` authority), the `retracte` event, and the
-`conteste` state.
+**Done 27 Dec — the view on the search and the context, and promotion.** `index::search`
+takes the reader and filters on its spaces in the same SQL (a `humain` actor sees all);
+`lecture::contexte_pour` / `contexte_large_pour` build the dated context from `lignes_pour`;
+both are what the CLI uses, on `ANIMA_ACTEUR`. `facts::promouvoir` turns a private fact
+shared via a `fait_promu` event — `validation` authority only, so A-2 is refused and A-1
+passes; `ecarter`, `dormir`, `ajouter_preuve` now take the reader's actor as well.
+Tested end to end: a private note is found by A-2 and by nobody else (`search`, `contexte`,
+`wake`); once A-1 promotes it (A-2 refused), A-3 finds it.
+
+**Next.** The `retracte` event (reverse one write, restore what it displaced), the
+`conteste` state when two live facts clash, and the entity index (#10) for typed relations.
 
 ---
 

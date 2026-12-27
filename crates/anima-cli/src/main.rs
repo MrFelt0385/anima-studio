@@ -289,7 +289,7 @@ fn fait_cmd(args: &[String]) {
         Some("ecarte") => {
             let id = args.get(1).cloned().unwrap_or_default();
             let motif = flag(args, "--motif").unwrap_or_default();
-            match facts::ecarter(&j, &id, &motif, "A-2") {
+            match facts::ecarter(&j, &id, &motif, &lecteur()) {
                 Ok(()) => println!("{id} écarté"),
                 Err(e) => {
                     eprintln!("anima fait ecarte : {e}");
@@ -297,9 +297,19 @@ fn fait_cmd(args: &[String]) {
                 }
             }
         }
+        Some("promouvoir") => {
+            let id = args.get(1).cloned().unwrap_or_default();
+            match facts::promouvoir(&j, &id, &lecteur()) {
+                Ok(()) => println!("{id} promu dans l'espace partagé"),
+                Err(e) => {
+                    eprintln!("anima fait promouvoir : {e}");
+                    std::process::exit(1);
+                }
+            }
+        }
         Some("dormir") => {
             let id = args.get(1).cloned().unwrap_or_default();
-            match facts::dormir(&j, &id, "A-2") {
+            match facts::dormir(&j, &id, &lecteur()) {
                 Ok(()) => println!("{id} endormi"),
                 Err(e) => {
                     eprintln!("anima fait dormir : {e}");
@@ -315,7 +325,7 @@ fn fait_cmd(args: &[String]) {
                 std::process::exit(2);
             });
             let r = flag(args, "--ref").unwrap_or_default();
-            match facts::ajouter_preuve(&j, &id, pr, &r, "A-2") {
+            match facts::ajouter_preuve(&j, &id, pr, &r, &lecteur()) {
                 Ok(()) => println!("{id} : preuve → {}", pr.libelle()),
                 Err(e) => {
                     eprintln!("anima fait preuve : {e}");
@@ -360,7 +370,7 @@ fn index_cmd(args: &[String]) {
         }
         Some("search") => {
             let q = args[1..].join(" ");
-            match index::search(&h, &q, 10) {
+            match index::search(&h, &q, 10, &lecteur()) {
                 Ok(rows) => {
                     for (id, sujet, preuve, texte) in rows {
                         println!("- {id} [{preuve}] {sujet} — {}", texte.chars().take(140).collect::<String>());
@@ -1130,7 +1140,7 @@ fn pull_cmd(args: &[String]) {
 fn search_cmd(args: &[String]) {
     let h = home::anima_home();
     let q = args.join(" ");
-    match index::search(&h, &q, 10) {
+    match index::search(&h, &q, 10, &lecteur()) {
         Ok(rows) => {
             for (id, sujet, preuve, texte) in rows {
                 println!("- {id} [{preuve}] {sujet} — {}", texte.chars().take(140).collect::<String>());
@@ -1310,7 +1320,7 @@ fn dossier_texte(st: &Facts, filtre: Option<&str>) -> String {
 }
 
 fn search_texte(h: &std::path::Path, q: &str, k: usize) -> Result<String, String> {
-    match index::search(h, q, k) {
+    match index::search(h, q, k, &lecteur()) {
         Ok(rows) => {
             let mut out = String::new();
             for (id, sujet, preuve, texte) in rows {
@@ -1351,7 +1361,7 @@ fn why_texte(h: &std::path::Path, target: &str) -> Result<String, String> {
     let evs = j.read_all().map_err(|e| e.to_string())?;
     let mut id = target.trim().to_string();
     if !anima_core::refs::is_valid_ref(&id) {
-        let hit = match index::search(h, &id, 1) {
+        let hit = match index::search(h, &id, 1, &lecteur()) {
             Ok(rows) => rows.first().map(|r| r.0.clone()),
             Err(_) => None,
         };
@@ -1498,10 +1508,10 @@ fn mcp_call(h: &std::path::Path, vault: Option<&str>, allow_write: bool, name: &
             if a.get("large").and_then(|v| v.as_bool()).unwrap_or(false) {
                 let ks = a.get("sessions").and_then(|v| v.as_u64()).unwrap_or(12) as usize;
                 let kl = a.get("k").and_then(|v| v.as_u64()).unwrap_or(80) as usize;
-                return (anima_core::lecture::contexte_large(&evs, &q, &anima_core::facts::today(), ks, kl), false);
+                return (anima_core::lecture::contexte_large_pour(&evs, &q, &anima_core::facts::today(), ks, kl, &anima_core::acteurs::charger(h), &lecteur()), false);
             }
             let k = a.get("k").and_then(|v| v.as_u64()).unwrap_or(60) as usize;
-            (anima_core::lecture::contexte(&evs, &q, &anima_core::facts::today(), k), false)
+            (anima_core::lecture::contexte_pour(&evs, &q, &anima_core::facts::today(), k, &anima_core::acteurs::charger(h), &lecteur()), false)
         }
         "anima_ingestion" => (anima_core::ingestion::guide().to_string(), false),
         "anima_fact" if allow_write => {
@@ -2168,10 +2178,10 @@ fn contexte_cmd(args: &[String]) {
     if has_flag(args, "--large") {
         let ks: usize = flag(&args[1..], "--sessions").and_then(|s| s.parse().ok()).unwrap_or(20);
         let kl: usize = flag(&args[1..], "--k").and_then(|s| s.parse().ok()).unwrap_or(80);
-        println!("{}", anima_core::lecture::contexte_large(&evs, &question, &today, ks, kl));
+        println!("{}", anima_core::lecture::contexte_large_pour(&evs, &question, &today, ks, kl, &anima_core::acteurs::charger(&h), &lecteur()));
         return;
     }
-    println!("{}", anima_core::lecture::contexte(&evs, &question, &today, k));
+    println!("{}", anima_core::lecture::contexte_pour(&evs, &question, &today, k, &anima_core::acteurs::charger(&h), &lecteur()));
 }
 
 fn conv_session_cmd(args: &[String]) {

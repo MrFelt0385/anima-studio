@@ -31,6 +31,17 @@ fn mots(s: &str) -> Vec<String> {
 /// Toutes les lignes datées du magasin : faits vivants + occurrences.
 pub fn lignes(evs: &[Event]) -> Vec<Ligne> {
     let f = Facts::from_events(evs);
+    lignes_de(&f, evs)
+}
+
+/// The same lines, restricted to the facts `lecteur` may see (shared + its private
+/// space; a `humain` actor sees everything).
+pub fn lignes_pour(evs: &[Event], reg: &crate::acteurs::Registre, lecteur: &str) -> Vec<Ligne> {
+    let f = Facts::from_events(evs).pour(reg, lecteur);
+    lignes_de(&f, evs)
+}
+
+fn lignes_de(f: &Facts, evs: &[Event]) -> Vec<Ligne> {
     let mut out: Vec<Ligne> = f
         .vivants()
         .into_iter()
@@ -298,6 +309,23 @@ fn selection(toutes: &[Ligne], question: &str, cadre: &Cadre, k: usize) -> (Vec<
 /// Le contexte complet prêt à lire : lignes datées (anciennes → récentes) + protocole.
 pub fn contexte(evs: &[Event], question: &str, today: &str, k: usize) -> String {
     let toutes = lignes(evs);
+    contexte_de(&toutes, question, today, k)
+}
+
+/// Le contexte, limité aux faits visibles par `lecteur`.
+pub fn contexte_pour(
+    evs: &[Event],
+    question: &str,
+    today: &str,
+    k: usize,
+    reg: &crate::acteurs::Registre,
+    lecteur: &str,
+) -> String {
+    let toutes = lignes_pour(evs, reg, lecteur);
+    contexte_de(&toutes, question, today, k)
+}
+
+fn contexte_de(toutes: &[Ligne], question: &str, today: &str, k: usize) -> String {
     let cadre = cadre(question, today);
     let (mut picks, corpus, note) = selection(&toutes, question, &cadre, k);
     match &cadre {
@@ -401,12 +429,37 @@ pub fn contexte_large(
     k_sessions: usize,
     k_lignes: usize,
 ) -> String {
+    let toutes = lignes(evs);
+    contexte_large_de(evs, &toutes, question, today, k_sessions, k_lignes)
+}
+
+/// Le contexte large, limité aux faits visibles par `lecteur`.
+pub fn contexte_large_pour(
+    evs: &[Event],
+    question: &str,
+    today: &str,
+    k_sessions: usize,
+    k_lignes: usize,
+    reg: &crate::acteurs::Registre,
+    lecteur: &str,
+) -> String {
+    let toutes = lignes_pour(evs, reg, lecteur);
+    contexte_large_de(evs, &toutes, question, today, k_sessions, k_lignes)
+}
+
+fn contexte_large_de(
+    evs: &[Event],
+    toutes: &[Ligne],
+    question: &str,
+    today: &str,
+    k_sessions: usize,
+    k_lignes: usize,
+) -> String {
     use crate::conversations;
     let mut cadre = cadre(question, today);
     let mut note_ref = String::new();
     if let Cadre::Reference { delta, base } = cadre.clone() {
-        let toutes = lignes(evs);
-        let p = bm25(&toutes, &base, toutes.len().max(1));
+        let p = bm25(toutes, &base, toutes.len().max(1));
         if let Some(&i0) = p.first() {
             let j = jour_absolu(&toutes[i0].date) + delta;
             note_ref = format!(
@@ -425,7 +478,7 @@ pub fn contexte_large(
         .filter(|s| garde(&s.date, &cadre))
         .collect();
     if sess.is_empty() {
-        return contexte(evs, question, today, k_lignes);
+        return contexte_de(toutes, question, today, k_lignes);
     }
     // une ligne par segment de tour (paragraphe ou phrase), pas un tour entier
     let mut segs: Vec<Ligne> = Vec::new();
