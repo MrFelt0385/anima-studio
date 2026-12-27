@@ -104,23 +104,27 @@ Left, in order of expected impact:
   failures on multi-session questions. *Problem:* embeddings add a model to ship or
   download, an index to rebuild, and a cold-start cost; the core must stay usable without
   them, and the gain is unmeasured.
-- **Entity index + supersession chains** — track mentions of people, projects, objects and
+- **Entity index + supersession chains — done 27 Dec (`entites.rs`)** — track mentions of people, projects, objects and
   follow "actually it's X, not Y" without an LLM. *Why:* multi-session counting is the
   weakest type (69.2%). *Problem:* entity resolution is NLP-lite — the line between a
   cheap regex and a hidden "smart" layer is thin.
-- **Consolidation cycle ("dream") — à finir.** Session status `consolidated` and the heat
-  consolidation exist; the offline pass that proposes merges, supersessions or anchor
-  summaries does not. *Problem:* it needs a model; proposals must be reviewable, and the
-  journal stays the truth.
+- **Consolidation cycle ("dream") — done 27 Dec (`anima reve`).** The offline pass is
+  `reve::plan` — the doctor's findings plus the *near*-duplicates the doctor does not
+  see (same subject, ≥ 60 % of the content words in common, the most recent kept), each
+  proposed as a `Fusionner` ordonnance. It proposes and writes nothing without
+  `anima reve --appliquer <id>` (the journal stays the truth). *Still for later:* anchor
+  summaries (they need a model), and a scheduled night pass.
 - **Temporal algebra in the engine — done (26 Dec).** Date translator (windows, civil
   periods, Reichenbach reference time, relative weekdays, weekday sets, approximate
   durations, calendar months), wired into the reader as a bias, calendar index. Design and
   measures: `docs/ALGEBRE_TEMPS.md`.
 - **Shared journal / multi-agent with permissions** — namespaces, read-only vs write
   access. *Problem:* contradicts the single-user, local-first design at the start.
-- **Interoperable export/import — à finir.** `anima export` (md / json) and the `anima
-  import` adapters exist; an open, versioned journal format for migrating to or from other
-  systems does not.
+- **Interoperable export/import — done 27 Dec.** `docs/FORMAT_JOURNAL.md` documents the
+  `anima-journal` v1 exchange format (envelope, event fields, hash rule, chain), and
+  `anima import journal <file>` checks the chain before writing into an empty home.
+  `anima export` (md / json) and the `anima import` adapters (ChatGPT, Claude, Claude
+  Code) are unchanged.
 - **Bench harness for the user's own vault — à finir.** `anima-bench` (stage 0, Rust) and
   the Python bench are published; running LongMemEval on one's own data is still manual.
 - **Multilingual stemming — done 27 Dec.** `lecture::radical` strips a light suffix set

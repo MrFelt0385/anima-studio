@@ -32,6 +32,7 @@ pub enum Soin {
     ALaMain { geste: String },
 }
 
+#[derive(Clone, Debug)]
 pub struct Ordonnance {
     pub id: String,
     pub genre: String,

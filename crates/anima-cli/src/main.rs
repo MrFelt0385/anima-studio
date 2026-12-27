@@ -46,6 +46,7 @@ fn usage() {
     println!("  anima export --format journal --out <fichier> — journal complet + tête de chaîne (vérifiable hors ligne)");
     println!("  anima verify <fichier> — vérifie une chaîne exportée : seq, prev, hash, refs uniques");
     println!("  anima sante [--vault <vault>] [--jours 30] [--json] — santé mémoire : orphelins, contestés, échéances, inactifs");
+    println!("  anima reve [--json] [--appliquer O1] — la passe de consolidation : quasi-doublons proposés en fusion (n'écrit que sur --appliquer)");
     println!("  anima registre add <AAAA-MM-JJ> <sujet> <quoi> [--statut fait|plan] [--citation \"…\"] [--source s:…] — registre des occurrences");
     println!("  anima registre [--sujet S] [--du AAAA-MM-JJ] [--au AAAA-MM-JJ] [--statut fait|plan] [--json] — liste datée");
     println!("  anima registre import <fichier.jsonl> — import en lot d'occurrences");
@@ -1482,7 +1483,7 @@ fn preferences_cmd() {
         return;
     }
     for p in &ps {
-        println!("- [{}] ({}) {}", p.date, p.marque, p.texte);
+        println!("- [{}] ({} · {}) {}", p.date, p.nature, p.marque, p.texte);
     }
     println!("{} préférence(s)", ps.len());
 }
@@ -2147,6 +2148,58 @@ fn verify_cmd(args: &[String]) {
     }
 }
 
+/// `anima reve [--vault <vault>] [--json] [--appliquer O1]` — la passe de consolidation
+/// hors ligne : le diagnostic du docteur + les quasi-doublons (recouvrement ≥ 60 % des
+/// mots porteurs) proposés en fusion, le plus récent gardé. N'écrit rien sans `--appliquer`.
+fn reve_cmd(args: &[String]) {
+    let h = home::anima_home();
+    let j = Journal::in_home(&h);
+    let (_, st) = etat(&h);
+    let vault = flag(args, "--vault")
+        .or_else(|| std::env::var("ANIMA_VAULT").ok())
+        .unwrap_or_default();
+    let sujets = if vault.is_empty() {
+        Vec::new()
+    } else {
+        anima_core::sujets::charger_sujets(&std::path::Path::new(&vault).join("2-Chantiers"))
+    };
+    let today = anima_core::sante::aujourd_hui();
+    let os = anima_core::reve::plan(&st, &sujets, &today);
+    if let Some(id) = flag(args, "--appliquer") {
+        match os.iter().find(|o| o.id.eq_ignore_ascii_case(&id)) {
+            Some(o) => match anima_core::docteur::appliquer(&j, o, &today) {
+                Ok(msg) => println!("{msg}"),
+                Err(e) => {
+                    eprintln!("{e}");
+                    std::process::exit(1);
+                }
+            },
+            None => {
+                eprintln!("anima reve : ordonnance {id} inconnue");
+                std::process::exit(2);
+            }
+        }
+        return;
+    }
+    if has_flag(args, "--json") {
+        let js: Vec<_> = os.iter().map(|o| o.to_json()).collect();
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({ "propositions": js }))
+                .unwrap_or_default()
+        );
+        return;
+    }
+    println!("le rêve — {} proposition(s) de consolidation", os.len());
+    if os.is_empty() {
+        println!("  rien à consolider : la mémoire dort tranquille");
+    }
+    for o in &os {
+        println!("{}", o.ligne());
+    }
+    println!("Aucune écriture faite. `anima reve --appliquer <id>` applique une proposition (elle devient un événement du journal).");
+}
+
 /// `anima docteur [--vault <vault>] [--jours 30] [--json] [--appliquer O1]` — diagnostic de
 /// la mémoire et ordonnances. Sans `--appliquer`, rien ne s'écrit.
 fn docteur_cmd(args: &[String]) {
@@ -2707,6 +2760,7 @@ fn main() {
         Some("verify") => verify_cmd(&args[1..]),
         Some("sante") => sante_cmd(&args[1..]),
         Some("docteur") => docteur_cmd(&args[1..]),
+        Some("reve") => reve_cmd(&args[1..]),
         Some("registre") => registre_cmd(&args[1..]),
         Some("contexte") => contexte_cmd(&args[1..]),
         Some("session") => conv_session_cmd(&args[1..]),

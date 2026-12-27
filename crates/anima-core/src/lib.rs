@@ -26,6 +26,7 @@ pub mod refs;
 pub mod registre;
 pub mod liens;
 pub mod preferences;
+pub mod reve;
 pub mod lecture;
 pub mod conversations;
 pub mod ingestion;
