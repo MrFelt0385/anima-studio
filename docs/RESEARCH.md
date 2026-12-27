@@ -347,3 +347,16 @@ planner that could call up to 2 tools per round for 2 rounds (`chercher` / `comp
 re-running the same prompt at T=0 flips the judge on ~17 % of the questions sitting on
 the boundary). No measurable effect; the planner rarely sees that something is missing.
 Cost 0.53 $.
+
+
+## T8 — A/B entity expansion in the large context (#27), 27 Dec
+
+The 133 multi-session questions, same home, same reader, same judge; A = `--large`
+(entity co-mention expansion), B = `--large --sans-liens` (new flag path:
+`contexte_large_pour_avec(..., expansion)`).
+
+**A 96/133 = 0.722 · B 92/133 = 0.692** → +4 net (6 gained, 2 lost), McNemar exact
+p = 0.29 — not demonstrated. Context size differs by only ~90 chars on average: entity
+expansion adds a handful of lines. Typed-link expansion (`liens::from_events`) has no
+matter on this bench (no typed facts in the haystack) — #27 stays open for that half.
+Cost 1.20 $.
