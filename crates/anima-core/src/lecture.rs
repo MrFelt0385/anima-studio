@@ -814,4 +814,21 @@ mod tests {
         assert!(c.contains("2026-03-20"), "la note donne la date la plus récente : {c}");
         assert!(c.contains("### SESSION 2026-03-20"), "{c}");
     }
+
+    /// The read-time guard: a fact superseded by another never shows up in the dated
+    /// context, and its replacement does.
+    #[test]
+    fn le_contexte_ne_sert_jamais_un_fait_supplante() {
+        let d = tmp("supplante");
+        let j = Journal::in_home(&d);
+        j.add("fait_cree", "A-2", Some("F-ROW1"), Some("demo"), None, json!({"texte":"Le remboursement est de 30 jours.","valide_du":"2026-03-01"})).unwrap();
+        j.add("fait_cree", "A-2", Some("F-ROW2"), Some("demo"), None, json!({"texte":"Le remboursement est de 14 jours.","valide_du":"2026-03-05"})).unwrap();
+        j.add("fait_supplante", "A-2", Some("F-ROW1"), Some("demo"), None, json!({"par":"F-ROW2","le":"2026-03-05"})).unwrap();
+        let evs = j.read_all().unwrap();
+        let ls = lignes(&evs);
+        assert!(ls.iter().all(|l| l.repere != "F-ROW1"), "fait supplante servi par lignes()");
+        let c = contexte(&evs, "Quel est le delai de remboursement ?", "2026-03-30", 10);
+        assert!(c.contains("F-ROW2"), "{c}");
+        assert!(!c.contains("F-ROW1"), "le fait supplante revient dans le contexte : {c}");
+    }
 }

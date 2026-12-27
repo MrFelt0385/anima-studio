@@ -42,13 +42,16 @@ implemented yet: this is the map, the gap, and a design proposal per theme.
 `remplace` / `remplace_par` (the chain), `valide_du` / `valide_jusqu_a` (world time),
 `contestations`, `preuve` (Etabli, Demontre, Rapporte, Conteste), `origines`, `reserves`,
 `source`, `acteur`, `pour_le_compte_de`, the hash-chained journal, `anima why`,
-`anima fait vrai-au <date>`. `wake.rs` and `mini.rs` filter `Statut::Vive`. The search
-path `lecture::contexte` reads the raw journal lines and does **not** filter on status —
-to be checked against the two failure modes above.
+`anima fait vrai-au <date>`. `wake.rs`, `mini.rs`, `lecture::lignes()` (the dated context),
+`docteur::dossier` and the projection already filter `Statut::Vive`. **Done 27 Dec:**
+`index::search` (the BM25 search behind `anima search` and the MCP `anima_search` tool)
+was returning superseded facts — it now filters `statut = 'vive'`, with a regression test
+(`search_never_returns_a_supplanted_fact`) that fails without the filter; and
+`le_contexte_ne_sert_jamais_un_fait_supplante` locks the context.
 
 **What to add.**
 
-1. **One read-time guard.** A single function (`faits_servables`) applied by every read
+1. **One read-time guard** *(started 27 Dec: search fixed; the rest stays to be unified)*. A single function (`faits_servables`) applied by every read
    path — wake, mini, dossier, MCP, contexte — that refuses any fact whose status is not
    `Vive` and can never rank a replaced fact above its replacement. This is the exact
    guard of 2609.08258.

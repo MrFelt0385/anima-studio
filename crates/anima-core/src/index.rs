@@ -102,7 +102,7 @@ pub fn search(home: &Path, q: &str, limit: usize) -> Result<Vec<(String, String,
         .prepare(
             "SELECT f.id, f.sujet, f.preuve, f.texte
              FROM faits_fts JOIN faits f ON f.id = faits_fts.id
-             WHERE faits_fts MATCH ?1
+             WHERE faits_fts MATCH ?1 AND f.statut = 'vive'
              ORDER BY bm25(faits_fts)
              LIMIT ?2",
         )
@@ -166,5 +166,27 @@ mod tests {
         rebuild(&home, &st).unwrap();
         let r3 = search(&home, "decisions", 5).unwrap();
         assert!(!r3.is_empty() && r3[0].3.contains("décision"), "{:?}", r3);
+    }
+
+    /// The read-time guard: a fact superseded by another is never returned by search —
+    /// the failure the revocation study (arXiv 2609.08258) found in every system it measured.
+    #[test]
+    fn search_never_returns_a_supplanted_fact() {
+        let home = tmp_home("revoked");
+        let j = Journal::in_home(&home);
+        let mut a = NewFact::default();
+        a.sujet = "demo".into();
+        a.texte = "La politique de remboursement est de 30 jours.".into();
+        let (old, _) = create(&j, &a).unwrap();
+        let mut b = NewFact::default();
+        b.sujet = "demo".into();
+        b.texte = "La politique de remboursement est de 14 jours.".into();
+        b.remplace = old.clone();
+        let (new, _) = create(&j, &b).unwrap();
+        let st = Facts::from_events(&j.read_all().unwrap());
+        rebuild(&home, &st).unwrap();
+        let r = search(&home, "remboursement", 10).unwrap();
+        assert!(r.iter().all(|(id, ..)| id != &old), "revoked fact served: {:?}", r);
+        assert!(r.iter().any(|(id, ..)| id == &new), "replacement missing: {:?}", r);
     }
 }
