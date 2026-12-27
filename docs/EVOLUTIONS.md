@@ -9,7 +9,18 @@ would solve and what makes it hard. None of them is implemented unless noted.
 have no occurrence yet (an occurrence's `source` is `s:<session id>`). This makes the
 initial import resumable and prevents a second pass over a session already ingested.
 
-**Still open:** the queue is a list, not a runner. Nothing launches the extraction.
+**Done 27 Dec.** `anima ingestion --executer [--url U] [--modele M] [--limite N]` is the
+runner: it walks the pending queue one session at a time, posts `GUIDE` + the dated
+session to an OpenAI-compatible endpoint (http://, JSON `messages` — a local
+`mlx_lm.server`, llama.cpp, or a local proxy in front of a remote API), reads the JSON
+lines back (`ingestion::occurrences_de`, tolerant to markdown and prose), and writes all
+the occurrences of that session **at its end** under source `s:<id>`. A cut leaves the
+session pending: the next run resumes it. `--url`, `--modele`, `--cle` (or
+`ANIMA_LLM_URL`, `ANIMA_LLM_MODEL`, `ANIMA_LLM_KEY`); the endpoint's `usage` is printed
+per session; when a key is given a remote-cost line is printed. The app button is front
+work.
+
+**Still open:** the idle runner (#5) and incremental ingestion (#6).
 
 ## 2. Ingest in the dead time (idle runner)
 

@@ -49,6 +49,7 @@ fn usage() {
     println!("  anima registre add <AAAA-MM-JJ> <sujet> <quoi> [--statut fait|plan] [--citation \"…\"] [--source s:…] — registre des occurrences");
     println!("  anima registre [--sujet S] [--du AAAA-MM-JJ] [--au AAAA-MM-JJ] [--statut fait|plan] [--json] — liste datée");
     println!("  anima registre import <fichier.jsonl> — import en lot d'occurrences");
+    println!("  anima ingestion [--a-faire [--json]] · --executer [--url U] [--modele M] [--limite N] — la file d'ingestion et son runner (modele OpenAI-compatible, http)");
     println!("  anima contexte \"<question>\" [--k N] — contexte daté + TOTAL + protocole deux passes");
     println!("  anima fait contrat <REF> [--off] — contrat de preuve : ce fait est toujours servi dans le wake");
     println!("  anima import <faits.json> [--source s:…] — réimporte des faits (format de `anima export --format json`)");
@@ -2285,6 +2286,10 @@ fn registre_cmd(args: &[String]) {
 }
 
 fn ingestion_cmd(args: &[String]) {
+    if has_flag(args, "--executer") {
+        ingestion_executer(args);
+        return;
+    }
     if !has_flag(args, "--a-faire") {
         println!("{}", anima_core::ingestion::guide());
         return;
@@ -2301,6 +2306,185 @@ fn ingestion_cmd(args: &[String]) {
     for s in &pending {
         println!("- {} | {} | {} | {} tours", s.id, s.date, s.titre, s.tours.len());
     }
+}
+
+/// `anima ingestion --executer [--url U] [--modele M] [--limite N] [--max-tokens N]`
+/// Vide la file : une session en attente → un appel au modèle → ses occurrences écrites
+/// au registre (source s:<id>), à la fin de la session. Une coupure laisse la session
+/// en attente : le run suivant la reprend.
+fn ingestion_executer(args: &[String]) {
+    let h = home::anima_home();
+    let j = Journal::in_home(&h);
+    let evs = j.read_all().unwrap_or_default();
+    let pending = anima_core::conversations::a_ingerer(&evs);
+    if pending.is_empty() {
+        println!("rien à ingérer — aucune session en attente");
+        return;
+    }
+    let url = flag(args, "--url")
+        .or_else(|| std::env::var("ANIMA_LLM_URL").ok())
+        .unwrap_or_else(|| "http://127.0.0.1:8080/v1/chat/completions".to_string());
+    let modele = flag(args, "--modele")
+        .or_else(|| std::env::var("ANIMA_LLM_MODEL").ok())
+        .unwrap_or_else(|| "local".to_string());
+    let cle = flag(args, "--cle").or_else(|| std::env::var("ANIMA_LLM_KEY").ok());
+    let max_tokens: usize = flag(args, "--max-tokens")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(2500);
+    let limite: usize = flag(args, "--limite")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(pending.len())
+        .min(pending.len());
+    if cle.is_some() {
+        println!("appel distant avec clé — le coût est celui du fournisseur (usage affiché par session)");
+    }
+    println!(
+        "{} session(s) en attente · {} à traiter · {} ({})",
+        pending.len(),
+        limite,
+        modele,
+        url
+    );
+    let (mut faites, mut total) = (0usize, 0usize);
+    for s in pending.iter().take(limite) {
+        let corps = serde_json::json!({
+            "model": modele,
+            "temperature": 0,
+            "max_tokens": max_tokens,
+            "messages": [
+                {"role": "system", "content": anima_core::ingestion::GUIDE},
+                {"role": "user", "content": anima_core::ingestion::requete_session(s)},
+            ]
+        });
+        let rep = match http_post_json(&url, &corps.to_string(), cle.as_deref()) {
+            Ok(r) => r,
+            Err(e) => {
+                eprintln!("session {} : arrêt — {e}", s.id);
+                break;
+            }
+        };
+        let v: serde_json::Value = match serde_json::from_str(&rep) {
+            Ok(v) => v,
+            Err(_) => {
+                eprintln!(
+                    "session {} : réponse illisible — {}",
+                    s.id,
+                    rep.chars().take(200).collect::<String>()
+                );
+                break;
+            }
+        };
+        if let Some(err) = v.get("error") {
+            eprintln!("session {} : erreur du modèle — {err}", s.id);
+            break;
+        }
+        let contenu = v["choices"][0]["message"]["content"].as_str().unwrap_or("");
+        let occ = anima_core::ingestion::occurrences_de(contenu);
+        match anima_core::ingestion::ecrire_session(&j, s, &occ) {
+            Ok(n) => {
+                faites += 1;
+                total += n;
+                let u = &v["usage"];
+                let usage = match (u["prompt_tokens"].as_u64(), u["completion_tokens"].as_u64()) {
+                    (Some(a), Some(b)) => format!(" · {a} in / {b} out"),
+                    _ => String::new(),
+                };
+                println!(
+                    "session {} ({}, {} tour(s)) → {} occurrence(s){}",
+                    s.id,
+                    s.date,
+                    s.tours.len(),
+                    n,
+                    usage
+                );
+            }
+            Err(e) => {
+                eprintln!("session {} : écriture refusée — {e}", s.id);
+                break;
+            }
+        }
+    }
+    let reste = anima_core::conversations::a_ingerer(&j.read_all().unwrap_or_default()).len();
+    println!("{faites} session(s) ingérée(s), {total} occurrence(s) — reste {reste} en attente");
+}
+
+/// Décode un corps HTTP « Transfer-Encoding: chunked ».
+fn dechunk(brut: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut reste = brut;
+    loop {
+        let pos = match reste.windows(2).position(|w| w == b"\r\n") {
+            Some(p) => p,
+            None => break,
+        };
+        let ligne = std::str::from_utf8(&reste[..pos]).unwrap_or("");
+        let taille = match usize::from_str_radix(ligne.trim().split(';').next().unwrap_or("").trim(), 16) {
+            Ok(t) => t,
+            Err(_) => break,
+        };
+        let apres = &reste[pos + 2..];
+        if taille == 0 || taille > apres.len() {
+            break;
+        }
+        out.extend_from_slice(&apres[..taille]);
+        let suite = &apres[taille..];
+        reste = suite.strip_prefix(&b"\r\n"[..]).unwrap_or(suite);
+    }
+    out
+}
+
+/// Un POST JSON minimal sur http:// (le cœur n'a pas de réseau ; http:// seulement —
+/// pour un modèle distant en https, passer par un proxy local).
+fn http_post_json(url: &str, body: &str, cle: Option<&str>) -> Result<String, String> {
+    use std::io::{Read, Write};
+    let rest = url.strip_prefix("http://").ok_or_else(|| {
+        format!("URL « {url} » : seul http:// est appelé (pour https, passer par un proxy local)")
+    })?;
+    let (hostport, chemin) = match rest.find('/') {
+        Some(i) => (&rest[..i], &rest[i..]),
+        None => (rest, "/"),
+    };
+    let hp = if hostport.contains(':') {
+        hostport.to_string()
+    } else {
+        format!("{hostport}:80")
+    };
+    let host = hostport.split(':').next().unwrap_or(hostport);
+    let mut flux =
+        std::net::TcpStream::connect(&hp).map_err(|e| format!("connexion {hp} : {e}"))?;
+    let _ = flux.set_read_timeout(Some(std::time::Duration::from_secs(1800)));
+    let _ = flux.set_write_timeout(Some(std::time::Duration::from_secs(60)));
+    let mut req = format!(
+        "POST {chemin} HTTP/1.1\r\nHost: {host}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n",
+        body.len()
+    );
+    if let Some(k) = cle {
+        req.push_str(&format!("Authorization: Bearer {k}"));
+    }
+    req.push_str("\r\n");
+    flux.write_all(req.as_bytes()).map_err(|e| e.to_string())?;
+    flux.write_all(body.as_bytes()).map_err(|e| e.to_string())?;
+    let mut brut = Vec::new();
+    flux.read_to_end(&mut brut).map_err(|e| e.to_string())?;
+    let debut = brut
+        .windows(4)
+        .position(|w| w == b"\r\n\r\n")
+        .ok_or_else(|| "réponse HTTP sans en-têtes".to_string())?;
+    let entetes = String::from_utf8_lossy(&brut[..debut]).to_string();
+    let corps_brut = &brut[debut + 4..];
+    let corps = if entetes.to_lowercase().contains("transfer-encoding: chunked") {
+        String::from_utf8_lossy(&dechunk(corps_brut)).to_string()
+    } else {
+        String::from_utf8_lossy(corps_brut).to_string()
+    };
+    let code = entetes.split_whitespace().nth(1).unwrap_or("");
+    if !code.starts_with('2') {
+        return Err(format!(
+            "HTTP {code} : {}",
+            corps.chars().take(300).collect::<String>()
+        ));
+    }
+    Ok(corps)
 }
 
 fn contexte_cmd(args: &[String]) {
