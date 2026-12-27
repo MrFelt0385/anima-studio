@@ -23,7 +23,7 @@ fn usage() {
     println!("  anima fait vrai-au <date> [sujet]");
     println!("  anima fait appris-le <date>");
     println!("  anima index rebuild | search <mots…>");
-    println!("  anima lint | compteur | acteurs [init | modele A-2 <modele>]");
+    println!("  anima lint | compteur | acteurs [init | modele A-2 <modele> | espaces A-3 perso:A-3]");
     println!("  anima wake | brief [--budget N] [--vault <vault>] · resume <sujet>");
     println!("  anima janus [sujet] [--json] — lecture arrière : d'où vient un sujet (pivot + trace)");
     println!("  anima dossier [sujet] [--json] — le dossier de preuves : faits vivants, chaîne ancien → nouveau, contestations");
@@ -688,6 +688,29 @@ fn acteurs_cmd(args: &[String]) {
                 std::process::exit(1);
             }
         },
+        Some("espaces") => {
+            let r = args.get(1).cloned().unwrap_or_default();
+            let liste: Vec<String> = args
+                .get(2)
+                .map(|s| {
+                    s.split(',')
+                        .map(|x| x.trim().to_string())
+                        .filter(|x| !x.is_empty() && x != "—" && x != "-")
+                        .collect()
+                })
+                .unwrap_or_default();
+            match anima_core::acteurs::regler_espaces(&h, &r, &liste) {
+                Ok(a) => println!(
+                    "{} espaces : {}",
+                    a.ref_,
+                    if a.espaces.is_empty() { "— (règle historique)".to_string() } else { a.espaces.join(", ") }
+                ),
+                Err(e) => {
+                    eprintln!("anima acteurs espaces : {e}");
+                    std::process::exit(1);
+                }
+            }
+        }
         Some("modele") => {
             let r = args.get(1).cloned().unwrap_or_default();
             let m = args.get(2).cloned().unwrap_or_default();
@@ -711,6 +734,9 @@ fn acteurs_cmd(args: &[String]) {
                     if a.autorite.is_empty() { "—".to_string() } else { a.autorite.join(", ") },
                     if a.modele.is_empty() { String::new() } else { format!(" — modèle: {} ({})", a.modele, a.modele_depuis) }
                 );
+                if !a.espaces.is_empty() {
+                    println!("     espaces : {}", a.espaces.join(", "));
+                }
             }
         }
     }

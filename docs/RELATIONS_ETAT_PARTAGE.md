@@ -226,6 +226,18 @@ Only the `validation` authority (A-1) may retract; a double retraction is refuse
 stays alive and `anima sante` lists it among the contested. CLI: `anima fait retracte
 <R-…> --motif "…"`, `anima fait conteste <F-…> --texte "…"`.
 
+**Done 27 Dec — the per-space write policy.** An actor may declare the spaces it is allowed
+to write into: `espaces` on `Acteur` (empty = the historical rule, the `ecriture` authority
+alone; `*` = every space). `Registre::peut_ecrire_dans(acteur, espace)` checks it — a
+`humain` is never restricted — and `facts::create` calls it after the authority check, with
+the space empty meaning `partage`. CLI: `anima acteurs espaces A-2 perso:A-2` to restrict,
+`anima acteurs espaces A-2` to lift it; `anima acteurs` prints the list. Tested: A-2
+restricted to `perso:A-2` is refused on the shared space (clear message), passes in its
+private space, and writes shared again once lifted. Unit test `espaces_par_acteur`.
+
+**Still out of scope** (no notion of a *run* in ANIMA yet): a run's private notes ageing out
+when the run ends.
+
 **Next.** Typed relations — the entity index (#10) and the small closed ontology in the
 journal.
 

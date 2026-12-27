@@ -565,6 +565,14 @@ pub fn create(j: &Journal, nf: &NewFact) -> Result<(String, bool), String> {
             return Err(format!("espace invalide : {} (attendu « partage » ou « perso:{} »)", nf.espace, nf.acteur));
         }
     }
+    // Politique par espace : un acteur qui a déclaré ses espaces ne peut écrire que là
+    // (l'espace vide vaut « partage »). Sans déclaration : la règle historique s'applique.
+    {
+        let home = j.path.parent().unwrap_or_else(|| std::path::Path::new("."));
+        let reg = crate::acteurs::charger(home);
+        let ecrivain = if nf.pour_le_compte_de.is_empty() { nf.acteur.as_str() } else { nf.pour_le_compte_de.as_str() };
+        reg.peut_ecrire_dans(ecrivain, &nf.espace)?;
+    }
     let sujet = nf.sujet.trim().to_string();
     let texte = nf.texte.trim().to_string();
     if sujet.is_empty() || texte.is_empty() {

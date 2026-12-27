@@ -26,6 +26,10 @@ pub struct Acteur {
     pub portee: Vec<String>,
     #[serde(default)]
     pub autorite: Vec<String>,
+    /// Espaces où l'acteur peut écrire (`partage`, `perso:<acteur>`, `*`). Vide = la règle
+    /// historique (l'autorité `ecriture` suffit, pas de restriction par espace).
+    #[serde(default)]
+    pub espaces: Vec<String>,
     #[serde(default = "vrai")]
     pub actif: bool,
 }
@@ -49,6 +53,7 @@ fn act(ref_: &str, nom: &str, role: &str, canal: &str, portee: &[&str], autorite
         modele_depuis: String::new(),
         portee: portee.iter().map(|s| s.to_string()).collect(),
         autorite: autorite.iter().map(|s| s.to_string()).collect(),
+        espaces: Vec::new(),
         actif: true,
     }
 }
@@ -100,6 +105,42 @@ impl Registre {
             Err(format!("{acteur} n'a pas l'autorité « {besoin} » ({action})"))
         }
     }
+}
+
+impl Registre {
+    /// Peut-on écrire dans cet espace ? Un `humain` peut toujours ; un acteur sans
+    /// `espaces` déclarés suit la règle historique (l'autorité `ecriture` décide) ; sinon
+    /// l'espace demandé (vide = `partage`) doit figurer dans sa liste, ou `*`.
+    pub fn peut_ecrire_dans(&self, acteur: &str, espace: &str) -> Result<(), String> {
+        let a = self.get(acteur).ok_or_else(|| format!("acteur inconnu : {acteur}"))?;
+        if a.role == "humain" || a.espaces.is_empty() {
+            return Ok(());
+        }
+        let e = if espace.is_empty() { "partage" } else { espace };
+        if a.espaces.iter().any(|x| x == e || x == "*") {
+            Ok(())
+        } else {
+            Err(format!(
+                "{acteur} n'a pas le droit d'écrire dans l'espace « {e} » (espaces autorisés : {})",
+                a.espaces.join(", ")
+            ))
+        }
+    }
+}
+
+/// Fixe la liste des espaces autorisés pour un acteur (remplace l'ancienne). Une liste
+/// vide retire la restriction. Renvoie l'acteur mis à jour.
+pub fn regler_espaces(home: &Path, ref_: &str, espaces: &[String]) -> Result<Acteur, String> {
+    let mut reg = charger(home);
+    let a = reg
+        .acteurs
+        .iter_mut()
+        .find(|a| a.ref_ == ref_)
+        .ok_or_else(|| format!("acteur inconnu : {ref_}"))?;
+    a.espaces = espaces.to_vec();
+    let out = a.clone();
+    ecrire(home, &reg).map_err(|e| e.to_string())?;
+    Ok(out)
 }
 
 /// Which authority an action requires (empty = no such action).
@@ -221,5 +262,27 @@ mod tests {
         assert!(r.peut("A-1", "cibles").is_ok());
         assert!(r.peut("A-2", "cibles").is_err());
         assert!(r.peut("A-ZZZZZZZZ", "ecriture").is_err());
+    }
+
+    #[test]
+    fn espaces_par_acteur() {
+        let reg = Registre::par_defaut();
+        // aucun acteur par défaut n'est restreint : la règle historique tient
+        assert!(reg.peut_ecrire_dans("A-2", "partage").is_ok());
+        assert!(reg.peut_ecrire_dans("A-1", "perso:A-3").is_ok());
+        let mut r2 = reg.clone();
+        r2.acteurs.iter_mut().find(|a| a.ref_ == "A-3").unwrap().espaces = vec!["perso:A-3".into()];
+        assert!(r2.peut_ecrire_dans("A-3", "perso:A-3").is_ok());
+        assert!(r2.peut_ecrire_dans("A-3", "partage").is_err());
+        assert!(r2.peut_ecrire_dans("A-3", "").is_err());
+        // un humain n'est jamais restreint
+        let mut r3 = r2.clone();
+        r3.acteurs.iter_mut().find(|a| a.ref_ == "A-1").unwrap().espaces = vec!["perso:A-1".into()];
+        assert!(r3.peut_ecrire_dans("A-1", "partage").is_ok());
+        // « * » ouvre tous les espaces
+        let mut r4 = reg.clone();
+        r4.acteurs.iter_mut().find(|a| a.ref_ == "A-5").unwrap().espaces = vec!["*".into()];
+        assert!(r4.peut_ecrire_dans("A-5", "partage").is_ok());
+        assert!(r4.peut_ecrire_dans("A-5", "perso:A-2").is_ok());
     }
 }
