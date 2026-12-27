@@ -42,6 +42,7 @@ fn usage() {
     println!("  anima projeter <dossier>   (Markdown : Faits/, Sujets/, MOC — n'écrit que dans ce dossier)");
     println!("  anima ref <REF> · why <REF|question> — pourquoi ANIMA croit ça (preuve, date, chaîne)");
     println!("  anima mcp [--vault <vault>] [--allow-write] — serveur MCP (Model Context Protocol) sur stdio");
+    println!("  anima mcp install [--client claude-code|cursor|claude-desktop|windsurf|codex] [--vault V] [--path F] [--print] — écrit la config MCP");
     println!("  anima oublie <REF> | --sujet <sujet> | --tout [--oui] — purge explicite (rechaîne le journal, écrit l'événement efface)");
     println!("  anima veille [--vault <vault>] — détecte les éditions humaines des notes du vault → événements sujet_maj");
     println!("  anima export --format journal --out <fichier> — journal complet + tête de chaîne (vérifiable hors ligne)");
@@ -1807,6 +1808,118 @@ fn mcp_call(h: &std::path::Path, vault: Option<&str>, allow_write: bool, name: &
 
 /// Minimal MCP server (Model Context Protocol) over stdio: newline-delimited JSON-RPC 2.0.
 /// Read-only by default; writes only with `--allow-write`.
+fn mcp_install(args: &[String]) {
+    let client = flag(args, "--client").unwrap_or_default();
+    let vault = flag(args, "--vault").or_else(|| env::var("ANIMA_VAULT").ok());
+    let print_only = has_flag(args, "--print");
+    let mut sargs = vec![json!("mcp")];
+    if let Some(v) = &vault {
+        sargs.push(json!("--vault"));
+        sargs.push(json!(v.clone()));
+    }
+    let entry = json!({"command": "anima", "args": sargs});
+    if client.is_empty() {
+        println!("{}", serde_json::to_string_pretty(&json!({"mcpServers": {"anima": entry}})).unwrap());
+        eprintln!("anima mcp install — paste this into an MCP client, or pick one: --client claude-code|cursor|claude-desktop|windsurf|codex");
+        return;
+    }
+    let home = env::var("HOME").unwrap_or_else(|_| ".".into());
+    if client == "codex" {
+        let path = std::path::PathBuf::from(
+            flag(args, "--path").unwrap_or_else(|| format!("{home}/.codex/config.toml")),
+        );
+        let a: Vec<String> = sargs
+            .iter()
+            .map(|x| format!("\"{}\"", x.as_str().unwrap_or("")))
+            .collect();
+        let block = format!("[mcp_servers.anima]\ncommand = \"anima\"\nargs = [{}]\n", a.join(", "));
+        if print_only {
+            println!("{block}");
+            return;
+        }
+        let cur = std::fs::read_to_string(&path).unwrap_or_default();
+        if cur.contains("[mcp_servers.anima]") {
+            println!("anima mcp install — déjà présent dans {}", path.display());
+            return;
+        }
+        if let Some(p) = path.parent() {
+            let _ = std::fs::create_dir_all(p);
+        }
+        let mut next = cur;
+        if !next.is_empty() {
+            if !next.ends_with('\n') {
+                next.push('\n');
+            }
+            next.push('\n');
+        }
+        next.push_str(&block);
+        match std::fs::write(&path, next) {
+            Ok(_) => println!("anima mcp install — ajouté à {}", path.display()),
+            Err(e) => {
+                eprintln!("anima mcp install : {e}");
+                std::process::exit(1);
+            }
+        }
+        return;
+    }
+    let path = match flag(args, "--path") {
+        Some(p) => std::path::PathBuf::from(p),
+        None => match client.as_str() {
+            "claude-code" => std::path::PathBuf::from(".mcp.json"),
+            "cursor" => std::path::PathBuf::from(format!("{home}/.cursor/mcp.json")),
+            "claude-desktop" => std::path::PathBuf::from(format!(
+                "{home}/Library/Application Support/Claude/claude_desktop_config.json"
+            )),
+            "windsurf" => std::path::PathBuf::from(format!("{home}/.codeium/windsurf/mcp_config.json")),
+            other => {
+                eprintln!("anima mcp install : client inconnu « {other} » (claude-code, cursor, claude-desktop, windsurf, codex)");
+                std::process::exit(2);
+            }
+        },
+    };
+    let mut doc: Value = if path.exists() {
+        match serde_json::from_str(&std::fs::read_to_string(&path).unwrap_or_default()) {
+            Ok(v) => v,
+            Err(e) => {
+                eprintln!("anima mcp install : {} n'est pas du JSON valide ({e}) — rien touché", path.display());
+                std::process::exit(1);
+            }
+        }
+    } else {
+        json!({})
+    };
+    if !doc.is_object() {
+        eprintln!("anima mcp install : {} n'a pas la forme d'un objet JSON — rien touché", path.display());
+        std::process::exit(1);
+    }
+    if doc.get("mcpServers").and_then(|x| x.as_object()).is_none() {
+        doc["mcpServers"] = json!({});
+    }
+    let had = doc["mcpServers"].get("anima").is_some();
+    doc["mcpServers"]["anima"] = entry;
+    let utf = serde_json::to_string_pretty(&doc).unwrap() + "\n";
+    if print_only {
+        print!("{utf}");
+        return;
+    }
+    if let Some(p) = path.parent() {
+        if !p.as_os_str().is_empty() {
+            let _ = std::fs::create_dir_all(p);
+        }
+    }
+    match std::fs::write(&path, utf) {
+        Ok(_) => println!(
+            "anima mcp install — {} {}",
+            if had { "mis à jour dans" } else { "ajouté à" },
+            path.display()
+        ),
+        Err(e) => {
+            eprintln!("anima mcp install : {e}");
+            std::process::exit(1);
+        }
+    }
+}
+
 fn mcp_serve(args: &[String]) {
     use std::io::{BufRead, Write};
     let h = home::anima_home();
@@ -2829,7 +2942,13 @@ fn main() {
         Some("projeter") => projeter_cmd(&args[1..]),
         Some("ref") => ref_cmd(&args[1..]),
         Some("why") => why_cmd(&args[1..]),
-        Some("mcp") => mcp_serve(&args[1..]),
+        Some("mcp") => {
+            if args.get(1).map(String::as_str) == Some("install") {
+                mcp_install(&args[2..]);
+            } else {
+                mcp_serve(&args[1..]);
+            }
+        }
         Some("import") => import_cmd(&args[1..]),
         Some("oublie") => oublie_cmd(&args[1..]),
         Some("veille") => veille_cmd(&args[1..]),
