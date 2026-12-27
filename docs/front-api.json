@@ -1,0 +1,1820 @@
+{
+ "tauri": [
+  {
+   "nom": "creer_fait",
+   "params": "sujet: String, texte: String, preuve: String, source: String",
+   "retour": "Value",
+   "ligne": 112,
+   "doc": "",
+   "appelee_par_le_front": true
+  },
+  {
+   "nom": "ecarter_fait",
+   "params": "id: String, motif: String",
+   "retour": "Value",
+   "ligne": 141,
+   "doc": "",
+   "appelee_par_le_front": true
+  },
+  {
+   "nom": "dormir_fait",
+   "params": "id: String",
+   "retour": "Value",
+   "ligne": 147,
+   "doc": "",
+   "appelee_par_le_front": true
+  },
+  {
+   "nom": "ajouter_preuve",
+   "params": "id: String, niveau: String, source: String",
+   "retour": "Value",
+   "ligne": 153,
+   "doc": "",
+   "appelee_par_le_front": true
+  },
+  {
+   "nom": "prefs",
+   "params": "",
+   "retour": "Value",
+   "ligne": 161,
+   "doc": "",
+   "appelee_par_le_front": false
+  },
+  {
+   "nom": "ecrire_prefs",
+   "params": "lang: String, wake_budget: Option<u64>",
+   "retour": "Value",
+   "ligne": 166,
+   "doc": "",
+   "appelee_par_le_front": true
+  },
+  {
+   "nom": "snapshot",
+   "params": "",
+   "retour": "Value",
+   "ligne": 185,
+   "doc": "",
+   "appelee_par_le_front": true
+  },
+  {
+   "nom": "journal_verify",
+   "params": "",
+   "retour": "Value",
+   "ligne": 190,
+   "doc": "",
+   "appelee_par_le_front": false
+  },
+  {
+   "nom": "contexte_large",
+   "params": "question: String",
+   "retour": "Value",
+   "ligne": 200,
+   "doc": "La lecture datée du journal : ce que le cœur donne à l'agent pour une question.",
+   "appelee_par_le_front": true
+  },
+  {
+   "nom": "ingestion_a_faire",
+   "params": "",
+   "retour": "Value",
+   "ligne": 212,
+   "doc": "File d'ingestion : les sessions qui n'ont encore aucune occurrence.",
+   "appelee_par_le_front": true
+  }
+ ],
+ "snapshot": {
+  "cles": {
+   "version": {
+    "type": "str",
+    "doc": "anima-core version string"
+   },
+   "today": {
+    "type": "str",
+    "doc": "today's date, AAAA-MM-JJ"
+   },
+   "home": {
+    "type": "str",
+    "doc": "ANIMA home path (~/.anima)"
+   },
+   "vault": {
+    "type": "str",
+    "doc": "topic vault path (ANIMA_VAULT, 2-Chantiers)"
+   },
+   "journal_ok": {
+    "type": "bool",
+    "doc": "true when the hash chain verifies"
+   },
+   "journal_msg": {
+    "type": "str",
+    "doc": "« N événement(s), chaîne valide » or the error"
+   },
+   "gen_ms": {
+    "type": "int",
+    "doc": "snapshot build time, ms"
+   },
+   "lint": {
+    "type": [],
+    "doc": "list of lint findings (facts::lint)"
+   },
+   "evenements": {
+    "type": [
+     {
+      "seq": "int",
+      "ts": "str",
+      "kind": "str",
+      "sujet": "str",
+      "objet": "str",
+      "acteur": "str",
+      "ref": "str",
+      "prev": "str",
+      "hash": "str",
+      "payload": "{…}"
+     }
+    ],
+    "doc": "Event[] — the raw hash-chained journal"
+   },
+   "faits": {
+    "type": [
+     {
+      "id": "str",
+      "sujet": "str",
+      "texte": "str",
+      "type": "str",
+      "preuve": "str",
+      "statut": "str",
+      "valide_du": "str",
+      "valide_jusqu_a": "str",
+      "source": "str",
+      "tags": [
+       "str"
+      ],
+      "origines": [],
+      "remplace": "str",
+      "remplace_par": "str",
+      "reserves": [],
+      "contestations": [],
+      "acteur": "str",
+      "pour_le_compte_de": "str",
+      "vu": "bool"
+     }
+    ],
+    "doc": "Facts[] — the journal replayed (statut, preuve, type, espace, tags, valide_du…)"
+   },
+   "sujets": {
+    "type": [
+     {
+      "topic": "str",
+      "title": "str",
+      "status": "str",
+      "cible": "str",
+      "intention": "str",
+      "prochain_pas": "str",
+      "echeance": "str",
+      "horizon": "str",
+      "chaud": "str",
+      "domaine": "str",
+      "fichier": "str",
+      "last_touch": "str",
+      "sous_cibles": []
+     }
+    ],
+    "doc": "Sujet[] — vault topics (topic, title, status, cible, prochain_pas, echeance…)"
+   },
+   "acteurs": {
+    "type": [
+     {
+      "ref": "str",
+      "nom": "str",
+      "role": "str",
+      "actif": "bool",
+      "autorite": [],
+      "canal": "str",
+      "modele": "str",
+      "modele_depuis": "str",
+      "portee": []
+     }
+    ],
+    "doc": "Acteur[] — registry (ref, nom, role, autorite, espaces, actif…)"
+   },
+   "wake": {
+    "type": {
+     "text": "str",
+     "refs": [
+      "str"
+     ]
+    },
+    "doc": "{text, tokens, refs} — the wake packet the agent receives"
+   },
+   "liens": {
+    "type": [
+     {
+      "source": "str",
+      "relation": "str",
+      "cible": "str",
+      "le": "str",
+      "par": "str",
+      "ref": "str"
+     }
+    ],
+    "doc": "Lien[] — typed relations between facts (relation, de, vers…)"
+   },
+   "entites": {
+    "type": [
+     {
+      "cle": "str",
+      "noms": [
+       "str"
+      ],
+      "faits": [
+       "str"
+      ],
+      "sujets": [
+       "str"
+      ]
+     }
+    ],
+    "doc": "Entite[] — entities derived from the living facts (cle, noms, faits, sujets)"
+   },
+   "sante": {
+    "type": {
+     "faits": "int",
+     "vives": "int",
+     "supplantees": "int",
+     "ecartees": "int",
+     "dormantes": "int",
+     "sujets": "int",
+     "orphelins": [],
+     "contestes": [],
+     "echeances_depassees": [],
+     "sujets_sans_activite": [],
+     "sujets_sans_fait": [],
+     "perimes": [],
+     "sans_source": [],
+     "doublons": [],
+     "chaines": "int",
+     "indice": "int",
+     "seuil_jours": "int",
+     "journal": "str"
+    },
+    "doc": "{indice, vives, supplantees, ecartees, dormantes, sujets, chaines, faits, orphelins…}"
+   },
+   "ordonnances": {
+    "type": [],
+    "doc": "Ordonnance[] — the doctor's prescriptions (id, genre, constat, soin, applicable)"
+   },
+   "calendrier": {
+    "type": [
+     {
+      "date": "str",
+      "j": "int",
+      "faits": "int",
+      "occurrences": "int",
+      "sujets": [
+       "str"
+      ]
+     }
+    ],
+    "doc": "[{date, j, faits, occurrences, sujets}] — touched days"
+   }
+  }
+ },
+ "evenements": [
+  "sujet_cree",
+  "sujet_maj",
+  "fait_cree",
+  "fait_supplante",
+  "fait_ecarte",
+  "fait_dormant",
+  "fait_reveille",
+  "decision",
+  "correction",
+  "echec",
+  "observation_session",
+  "validation",
+  "alias",
+  "archivage",
+  "preuve_apportee",
+  "efface",
+  "fait_contrat",
+  "occurrence_cree",
+  "session_cree",
+  "lien_cree",
+  "entite_alias",
+  "retracte",
+  "conteste",
+  "fait_promu"
+ ],
+ "core": {
+  "acteurs": [
+   {
+    "genre": "struct",
+    "nom": "Acteur",
+    "ligne": 14
+   },
+   {
+    "genre": "struct",
+    "nom": "Registre",
+    "ligne": 42
+   },
+   {
+    "genre": "fn",
+    "nom": "regler_espaces",
+    "sig": "regler_espaces(home: &Path, ref_: &str, espaces: &[String]) -> Result<Acteur, String>",
+    "ligne": 133
+   },
+   {
+    "genre": "fn",
+    "nom": "autorite_pour",
+    "sig": "autorite_pour(action: &str) -> &'static str",
+    "ligne": 147
+   },
+   {
+    "genre": "fn",
+    "nom": "chemin",
+    "sig": "chemin(home: &Path) -> PathBuf",
+    "ligne": 156
+   },
+   {
+    "genre": "fn",
+    "nom": "charger",
+    "sig": "charger(home: &Path) -> Registre",
+    "ligne": 161
+   },
+   {
+    "genre": "fn",
+    "nom": "ecrire",
+    "sig": "ecrire(home: &Path, reg: &Registre) -> std::io::Result<()>",
+    "ligne": 168
+   },
+   {
+    "genre": "fn",
+    "nom": "init",
+    "sig": "init(home: &Path) -> Result<Registre, String>",
+    "ligne": 175
+   },
+   {
+    "genre": "fn",
+    "nom": "changer_modele",
+    "sig": "changer_modele(home: &Path, r: &str, modele: &str, date: &str) -> Result<Acteur, String>",
+    "ligne": 185
+   },
+   {
+    "genre": "fn",
+    "nom": "nouvel_acteur_ephemere",
+    "sig": "nouvel_acteur_ephemere() -> String",
+    "ligne": 196
+   }
+  ],
+  "arbitre": [
+   {
+    "genre": "enum",
+    "nom": "Verdict",
+    "ligne": 12
+   },
+   {
+    "genre": "enum",
+    "nom": "Issue",
+    "ligne": 18
+   },
+   {
+    "genre": "fn",
+    "nom": "date_invalide_dans",
+    "sig": "date_invalide_dans(texte: &str) -> Option<String>",
+    "ligne": 40
+   },
+   {
+    "genre": "fn",
+    "nom": "contradiction",
+    "sig": "contradiction(st: &Facts, sujet: &str, texte: &str, date: &str) -> Option<String>",
+    "ligne": 61
+   },
+   {
+    "genre": "fn",
+    "nom": "arbitrer",
+    "sig": "arbitrer(nf: &NewFact, st: &Facts, today: &str) -> Verdict",
+    "ligne": 86
+   },
+   {
+    "genre": "fn",
+    "nom": "soumettre",
+    "sig": "soumettre(j: &Journal, nf: &NewFact) -> Result<Issue, String>",
+    "ligne": 146
+   },
+   {
+    "genre": "fn",
+    "nom": "refs_mortes",
+    "sig": "refs_mortes(st: &Facts) -> Vec<String>",
+    "ligne": 181
+   },
+   {
+    "genre": "struct",
+    "nom": "Compteur",
+    "ligne": 196
+   },
+   {
+    "genre": "fn",
+    "nom": "compteur",
+    "sig": "compteur(evs: &[Event]) -> Compteur",
+    "ligne": 203
+   }
+  ],
+  "calendrier": [
+   {
+    "genre": "struct",
+    "nom": "Jour",
+    "ligne": 18
+   },
+   {
+    "genre": "struct",
+    "nom": "Calendrier",
+    "ligne": 56
+   }
+  ],
+  "capture": [
+   {
+    "genre": "struct",
+    "nom": "Assertion",
+    "ligne": 11
+   },
+   {
+    "genre": "fn",
+    "nom": "stop_pub",
+    "sig": "stop_pub() -> &'static [&'static str]",
+    "ligne": 17
+   },
+   {
+    "genre": "fn",
+    "nom": "mots",
+    "sig": "mots(text: &str) -> Vec<String>",
+    "ligne": 40
+   },
+   {
+    "genre": "fn",
+    "nom": "route_capture",
+    "sig": "route_capture(sujets: &[Sujet], texte: &str, seuil: f64) -> (String, String)",
+    "ligne": 49
+   },
+   {
+    "genre": "fn",
+    "nom": "a_secret",
+    "sig": "a_secret(text: &str) -> bool",
+    "ligne": 109
+   },
+   {
+    "genre": "fn",
+    "nom": "extract_assertions",
+    "sig": "extract_assertions(text: &str, max_n: usize) -> Vec<Assertion>",
+    "ligne": 164
+   }
+  ],
+  "chaleur": [
+   {
+    "genre": "fn",
+    "nom": "age_days",
+    "sig": "age_days(date: &str, today: &str) -> Option<i64>",
+    "ligne": 16
+   },
+   {
+    "genre": "fn",
+    "nom": "age_label",
+    "sig": "age_label(a: f64) -> String",
+    "ligne": 20
+   },
+   {
+    "genre": "fn",
+    "nom": "tier_of",
+    "sig": "tier_of(last_touch: &str, today: &str) -> &'static str",
+    "ligne": 34
+   },
+   {
+    "genre": "fn",
+    "nom": "tier_icone",
+    "sig": "tier_icone(tier: &str) -> &'static str",
+    "ligne": 49
+   },
+   {
+    "genre": "fn",
+    "nom": "trace_strength",
+    "sig": "trace_strength(touches: u32, recalls: u32) -> f64",
+    "ligne": 59
+   },
+   {
+    "genre": "fn",
+    "nom": "heat_of",
+    "sig": "heat_of(last_touch: &str, touches: u32, recalls: u32, last_recall: &str, gaps: &[f64], today: &str) -> f64",
+    "ligne": 65
+   },
+   {
+    "genre": "fn",
+    "nom": "charge",
+    "sig": "charge(body: &str) -> f64",
+    "ligne": 84
+   },
+   {
+    "genre": "fn",
+    "nom": "chaleur_sujet",
+    "sig": "chaleur_sujet(s: &Sujet, today: &str) -> f64",
+    "ligne": 116
+   },
+   {
+    "genre": "fn",
+    "nom": "echeances_dues",
+    "sig": "echeances_dues(sujets: &[Sujet], today: &str, horizon_days: i64) -> Vec<(String, String, String, i64)>",
+    "ligne": 123
+   },
+   {
+    "genre": "fn",
+    "nom": "voyant",
+    "sig": "voyant(sujets: &[Sujet], topic: &str, today: &str) -> (String, String)",
+    "ligne": 139
+   }
+  ],
+  "conversations": [
+   {
+    "genre": "struct",
+    "nom": "Tour",
+    "ligne": 12
+   },
+   {
+    "genre": "struct",
+    "nom": "Session",
+    "ligne": 20
+   },
+   {
+    "genre": "fn",
+    "nom": "ajouter",
+    "sig": "ajouter(",
+    "ligne": 32
+   },
+   {
+    "genre": "fn",
+    "nom": "from_events",
+    "sig": "from_events(evs: &[Event]) -> Vec<Session>",
+    "ligne": 54
+   },
+   {
+    "genre": "fn",
+    "nom": "texte",
+    "sig": "texte(s: &Session) -> String",
+    "ligne": 75
+   },
+   {
+    "genre": "fn",
+    "nom": "a_ingerer",
+    "sig": "a_ingerer(evs: &[Event]) -> Vec<Session>",
+    "ligne": 85
+   },
+   {
+    "genre": "fn",
+    "nom": "phrase_source",
+    "sig": "phrase_source(evs: &[Event], session_id: &str, texte: &str) -> Option<String>",
+    "ligne": 99
+   }
+  ],
+  "docteur": [
+   {
+    "genre": "enum",
+    "nom": "Soin",
+    "ligne": 25
+   },
+   {
+    "genre": "struct",
+    "nom": "Ordonnance",
+    "ligne": 36
+   },
+   {
+    "genre": "fn",
+    "nom": "diagnostiquer",
+    "sig": "diagnostiquer(s: &Sante, facts: &Facts, sujets: &[Sujet], today: &str) -> Vec<Ordonnance>",
+    "ligne": 80
+   },
+   {
+    "genre": "fn",
+    "nom": "appliquer",
+    "sig": "appliquer(j: &Journal, o: &Ordonnance, today: &str) -> Result<String, String>",
+    "ligne": 127
+   },
+   {
+    "genre": "fn",
+    "nom": "dossier",
+    "sig": "dossier(facts: &Facts, sujets: &[Sujet], today: &str) -> String",
+    "ligne": 147
+   },
+   {
+    "genre": "fn",
+    "nom": "lire_propositions",
+    "sig": "lire_propositions(txt: &str) -> Result<Vec<Ordonnance>, String>",
+    "ligne": 170
+   }
+  ],
+  "entites": [
+   {
+    "genre": "fn",
+    "nom": "cle",
+    "sig": "cle(s: &str) -> String",
+    "ligne": 43
+   },
+   {
+    "genre": "fn",
+    "nom": "candidats",
+    "sig": "candidats(texte: &str) -> Vec<String>",
+    "ligne": 86
+   },
+   {
+    "genre": "struct",
+    "nom": "Entite",
+    "ligne": 115
+   },
+   {
+    "genre": "fn",
+    "nom": "alias",
+    "sig": "alias(evs: &[Event]) -> HashMap<String, String>",
+    "ligne": 131
+   },
+   {
+    "genre": "fn",
+    "nom": "from_events",
+    "sig": "from_events(evs: &[Event]) -> Vec<Entite>",
+    "ligne": 152
+   },
+   {
+    "genre": "fn",
+    "nom": "co_mentions",
+    "sig": "co_mentions(evs: &[Event], id: &str, max: usize) -> Vec<(String, String)>",
+    "ligne": 210
+   },
+   {
+    "genre": "fn",
+    "nom": "creer_alias",
+    "sig": "creer_alias(j: &Journal, alias_nom: &str, vers: &str, acteur: &str) -> Result<(), String>",
+    "ligne": 236
+   }
+  ],
+  "facts": [
+   {
+    "genre": "enum",
+    "nom": "Preuve",
+    "ligne": 17
+   },
+   {
+    "genre": "enum",
+    "nom": "Statut",
+    "ligne": 59
+   },
+   {
+    "genre": "enum",
+    "nom": "TypeFait",
+    "ligne": 83
+   },
+   {
+    "genre": "struct",
+    "nom": "Contestation",
+    "ligne": 128
+   },
+   {
+    "genre": "struct",
+    "nom": "Fact",
+    "ligne": 138
+   },
+   {
+    "genre": "fn",
+    "nom": "date_ok",
+    "sig": "date_ok(s: &str) -> bool",
+    "ligne": 181
+   },
+   {
+    "genre": "fn",
+    "nom": "today",
+    "sig": "today() -> String",
+    "ligne": 185
+   },
+   {
+    "genre": "fn",
+    "nom": "norm",
+    "sig": "norm(s: &str) -> String",
+    "ligne": 190
+   },
+   {
+    "genre": "struct",
+    "nom": "Facts",
+    "ligne": 196
+   },
+   {
+    "genre": "fn",
+    "nom": "fiche_sujet",
+    "sig": "fiche_sujet(st: &Facts, sujet: &str) -> Option<String>",
+    "ligne": 429
+   },
+   {
+    "genre": "fn",
+    "nom": "similaires",
+    "sig": "similaires(st: &Facts, sujet: &str, texte: &str) -> Vec<String>",
+    "ligne": 466
+   },
+   {
+    "genre": "struct",
+    "nom": "NewFact",
+    "ligne": 504
+   },
+   {
+    "genre": "fn",
+    "nom": "verifier_autorite",
+    "sig": "verifier_autorite(j: &Journal, acteur: &str, action: &str) -> Result<(), String>",
+    "ligne": 544
+   },
+   {
+    "genre": "fn",
+    "nom": "create",
+    "sig": "create(j: &Journal, nf: &NewFact) -> Result<(String, bool), String>",
+    "ligne": 551
+   },
+   {
+    "genre": "fn",
+    "nom": "ecarter",
+    "sig": "ecarter(j: &Journal, id: &str, motif: &str, acteur: &str) -> Result<(), String>",
+    "ligne": 655
+   },
+   {
+    "genre": "fn",
+    "nom": "dormir",
+    "sig": "dormir(j: &Journal, id: &str, acteur: &str) -> Result<(), String>",
+    "ligne": 670
+   },
+   {
+    "genre": "fn",
+    "nom": "reveiller",
+    "sig": "reveiller(j: &Journal, id: &str, acteur: &str) -> Result<(), String>",
+    "ligne": 682
+   },
+   {
+    "genre": "fn",
+    "nom": "contester",
+    "sig": "contester(j: &Journal, id: &str, texte: &str, acteur: &str) -> Result<(), String>",
+    "ligne": 697
+   },
+   {
+    "genre": "fn",
+    "nom": "retracte",
+    "sig": "retracte(j: &Journal, ref_event: &str, motif: &str, acteur: &str) -> Result<(), String>",
+    "ligne": 710
+   },
+   {
+    "genre": "fn",
+    "nom": "promouvoir",
+    "sig": "promouvoir(j: &Journal, id: &str, acteur: &str) -> Result<(), String>",
+    "ligne": 726
+   },
+   {
+    "genre": "fn",
+    "nom": "ajouter_preuve",
+    "sig": "ajouter_preuve(j: &Journal, id: &str, preuve: Preuve, ref_source: &str, acteur: &str) -> Result<(), String>",
+    "ligne": 741
+   },
+   {
+    "genre": "fn",
+    "nom": "lint",
+    "sig": "lint(facts: &Facts) -> Vec<String>",
+    "ligne": 760
+   }
+  ],
+  "gmes": [
+   {
+    "genre": "struct",
+    "nom": "Turn",
+    "ligne": 14
+   },
+   {
+    "genre": "struct",
+    "nom": "Adaptateur",
+    "ligne": 29
+   }
+  ],
+  "home": [
+   {
+    "genre": "fn",
+    "nom": "anima_home",
+    "sig": "anima_home() -> PathBuf",
+    "ligne": 5
+   },
+   {
+    "genre": "fn",
+    "nom": "ensure_home",
+    "sig": "ensure_home(home: &std::path::Path) -> std::io::Result<()>",
+    "ligne": 16
+   }
+  ],
+  "import": [
+   {
+    "genre": "struct",
+    "nom": "Msg",
+    "ligne": 10
+   },
+   {
+    "genre": "struct",
+    "nom": "Conv",
+    "ligne": 17
+   },
+   {
+    "genre": "fn",
+    "nom": "chatgpt",
+    "sig": "chatgpt(v: &Value) -> Result<Vec<Conv>, String>",
+    "ligne": 60
+   },
+   {
+    "genre": "fn",
+    "nom": "claude",
+    "sig": "claude(v: &Value) -> Result<Vec<Conv>, String>",
+    "ligne": 125
+   },
+   {
+    "genre": "fn",
+    "nom": "claude_code",
+    "sig": "claude_code(jsonl: &str, id: &str, titre: &str) -> Conv",
+    "ligne": 159
+   },
+   {
+    "genre": "fn",
+    "nom": "gemini",
+    "sig": "gemini(v: &Value) -> Result<Vec<Conv>, String>",
+    "ligne": 197
+   },
+   {
+    "genre": "fn",
+    "nom": "notion",
+    "sig": "notion(markdown: &str, id: &str, titre: &str) -> Conv",
+    "ligne": 218
+   },
+   {
+    "genre": "fn",
+    "nom": "notion_title",
+    "sig": "notion_title(stem: &str) -> String",
+    "ligne": 228
+   }
+  ],
+  "index": [
+   {
+    "genre": "fn",
+    "nom": "index_path",
+    "sig": "index_path(home: &Path) -> PathBuf",
+    "ligne": 8
+   },
+   {
+    "genre": "fn",
+    "nom": "rebuild",
+    "sig": "rebuild(home: &Path, facts: &Facts, liens: &[crate::liens::Lien]) -> Result<usize, String>",
+    "ligne": 13
+   },
+   {
+    "genre": "fn",
+    "nom": "voisins",
+    "sig": "voisins(home: &Path, id: &str, profondeur: usize) -> Result<Vec<(String, String, String)>, String>",
+    "ligne": 61
+   },
+   {
+    "genre": "fn",
+    "nom": "texte_indexable",
+    "sig": "texte_indexable(texte: &str) -> String",
+    "ligne": 104
+   },
+   {
+    "genre": "fn",
+    "nom": "requete_fts",
+    "sig": "requete_fts(q: &str) -> String",
+    "ligne": 118
+   },
+   {
+    "genre": "fn",
+    "nom": "search",
+    "sig": "search(home: &Path, q: &str, limit: usize, lecteur: &str) -> Result<Vec<(String, String, String, String)>, String>",
+    "ligne": 138
+   }
+  ],
+  "ingestion": [
+   {
+    "genre": "const",
+    "nom": "GUIDE",
+    "ligne": 8
+   },
+   {
+    "genre": "fn",
+    "nom": "guide",
+    "sig": "guide() -> &'static str",
+    "ligne": 34
+   },
+   {
+    "genre": "struct",
+    "nom": "OccurrenceIngeree",
+    "ligne": 44
+   },
+   {
+    "genre": "fn",
+    "nom": "requete_session",
+    "sig": "requete_session(s: &Session) -> String",
+    "ligne": 53
+   },
+   {
+    "genre": "fn",
+    "nom": "occurrences_de",
+    "sig": "occurrences_de(reponse: &str) -> Vec<OccurrenceIngeree>",
+    "ligne": 85
+   },
+   {
+    "genre": "fn",
+    "nom": "ecrire_session",
+    "sig": "ecrire_session(",
+    "ligne": 160
+   }
+  ],
+  "janus": [
+   {
+    "genre": "struct",
+    "nom": "Janus",
+    "ligne": 10
+   },
+   {
+    "genre": "fn",
+    "nom": "pivot",
+    "sig": "pivot<'a>(st: &'a Facts, sujet: &str) -> Option<&'a Fact>",
+    "ligne": 19
+   },
+   {
+    "genre": "fn",
+    "nom": "trace",
+    "sig": "trace<'a>(st: &'a Facts, sujet: &str) -> Vec<&'a Fact>",
+    "ligne": 27
+   },
+   {
+    "genre": "fn",
+    "nom": "par_sujet",
+    "sig": "par_sujet(st: &Facts, filtre: Option<&str>) -> Vec<Janus>",
+    "ligne": 34
+   }
+  ],
+  "journal": [
+   {
+    "genre": "const",
+    "nom": "KINDS",
+    "ligne": 18
+   },
+   {
+    "genre": "fn",
+    "nom": "is_known_kind",
+    "sig": "is_known_kind(k: &str) -> bool",
+    "ligne": 25
+   },
+   {
+    "genre": "struct",
+    "nom": "Event",
+    "ligne": 30
+   },
+   {
+    "genre": "fn",
+    "nom": "compute_hash",
+    "sig": "compute_hash(ev: &Event) -> String",
+    "ligne": 49
+   },
+   {
+    "genre": "struct",
+    "nom": "Journal",
+    "ligne": 77
+   },
+   {
+    "genre": "fn",
+    "nom": "maintenant",
+    "sig": "maintenant() -> String",
+    "ligne": 179
+   },
+   {
+    "genre": "fn",
+    "nom": "verifier_evenements",
+    "sig": "verifier_evenements(evs: &[Event]) -> Result<usize, String>",
+    "ligne": 184
+   },
+   {
+    "genre": "fn",
+    "nom": "fiche",
+    "sig": "fiche(evs: &[Event], target: &str) -> Option<String>",
+    "ligne": 208
+   }
+  ],
+  "lecture": [
+   {
+    "genre": "struct",
+    "nom": "Ligne",
+    "ligne": 16
+   },
+   {
+    "genre": "fn",
+    "nom": "lignes_preferences",
+    "sig": "lignes_preferences(evs: &[Event]) -> Vec<Ligne>",
+    "ligne": 70
+   },
+   {
+    "genre": "fn",
+    "nom": "lignes",
+    "sig": "lignes(evs: &[Event]) -> Vec<Ligne>",
+    "ligne": 86
+   },
+   {
+    "genre": "fn",
+    "nom": "lignes_avec",
+    "sig": "lignes_avec(evs: &[Event], dormants: bool) -> Vec<Ligne>",
+    "ligne": 93
+   },
+   {
+    "genre": "fn",
+    "nom": "lignes_pour",
+    "sig": "lignes_pour(evs: &[Event], reg: &crate::acteurs::Registre, lecteur: &str) -> Vec<Ligne>",
+    "ligne": 103
+   },
+   {
+    "genre": "fn",
+    "nom": "lignes_pour_avec",
+    "sig": "lignes_pour_avec(",
+    "ligne": 108
+   },
+   {
+    "genre": "fn",
+    "nom": "bm25",
+    "sig": "bm25(lignes: &[Ligne], question: &str, k: usize) -> Vec<usize>",
+    "ligne": 161
+   },
+   {
+    "genre": "fn",
+    "nom": "contexte",
+    "sig": "contexte(evs: &[Event], question: &str, today: &str, k: usize) -> String",
+    "ligne": 421
+   },
+   {
+    "genre": "fn",
+    "nom": "contexte_pour",
+    "sig": "contexte_pour(",
+    "ligne": 428
+   },
+   {
+    "genre": "fn",
+    "nom": "contexte_pour_avec",
+    "sig": "contexte_pour_avec(",
+    "ligne": 440
+   },
+   {
+    "genre": "fn",
+    "nom": "contexte_pour_dormants",
+    "sig": "contexte_pour_dormants(",
+    "ligne": 455
+   },
+   {
+    "genre": "fn",
+    "nom": "tronquer_bytes",
+    "sig": "tronquer_bytes(texte: &str, max_bytes: usize) -> String",
+    "ligne": 597
+   },
+   {
+    "genre": "const",
+    "nom": "PROTOCOLE",
+    "ligne": 642
+   },
+   {
+    "genre": "fn",
+    "nom": "contexte_large",
+    "sig": "contexte_large(",
+    "ligne": 954
+   },
+   {
+    "genre": "fn",
+    "nom": "contexte_large_pour",
+    "sig": "contexte_large_pour(",
+    "ligne": 967
+   },
+   {
+    "genre": "fn",
+    "nom": "contexte_large_pour_avec",
+    "sig": "contexte_large_pour_avec(",
+    "ligne": 980
+   }
+  ],
+  "lib": [
+   {
+    "genre": "const",
+    "nom": "VERSION",
+    "ligne": 7
+   },
+   {
+    "genre": "enum",
+    "nom": "RefKind",
+    "ligne": 46
+   }
+  ],
+  "liens": [
+   {
+    "genre": "const",
+    "nom": "RELATIONS",
+    "ligne": 14
+   },
+   {
+    "genre": "struct",
+    "nom": "Lien",
+    "ligne": 26
+   },
+   {
+    "genre": "fn",
+    "nom": "relation_valide",
+    "sig": "relation_valide(r: &str) -> bool",
+    "ligne": 36
+   },
+   {
+    "genre": "fn",
+    "nom": "from_events",
+    "sig": "from_events(evs: &[Event]) -> Vec<Lien>",
+    "ligne": 41
+   },
+   {
+    "genre": "fn",
+    "nom": "creer",
+    "sig": "creer(j: &Journal, source: &str, relation: &str, cible: &str, acteur: &str) -> Result<String, String>",
+    "ligne": 64
+   },
+   {
+    "genre": "fn",
+    "nom": "voisins",
+    "sig": "voisins(liens: &[Lien], id: &str) -> Vec<Lien>",
+    "ligne": 104
+   }
+  ],
+  "mini": [
+   {
+    "genre": "fn",
+    "nom": "match_topics",
+    "sig": "match_topics(sujets: &[Sujet], texte: &str, max_n: usize) -> Vec<(f64, String)>",
+    "ligne": 35
+   },
+   {
+    "genre": "fn",
+    "nom": "match_topics_gated",
+    "sig": "match_topics_gated(sujets: &[Sujet], texte: &str, max_n: usize, seuil: f64) -> Vec<(f64, String)>",
+    "ligne": 66
+   },
+   {
+    "genre": "fn",
+    "nom": "micro_rappel",
+    "sig": "micro_rappel(sujets: &[Sujet], today: &str, max_n: usize) -> String",
+    "ligne": 71
+   },
+   {
+    "genre": "fn",
+    "nom": "lignes_journal",
+    "sig": "lignes_journal(body: &str) -> Vec<String>",
+    "ligne": 92
+   },
+   {
+    "genre": "fn",
+    "nom": "mini_paquet",
+    "sig": "mini_paquet(sujets: &[Sujet], st: &Facts, topic: &str, query: &str, budget_tokens: usize) -> Option<String>",
+    "ligne": 131
+   }
+  ],
+  "oubli": [
+   {
+    "genre": "enum",
+    "nom": "Cible",
+    "ligne": 18
+   },
+   {
+    "genre": "struct",
+    "nom": "Apercu",
+    "ligne": 60
+   },
+   {
+    "genre": "fn",
+    "nom": "apercu",
+    "sig": "apercu(j: &Journal, c: &Cible) -> Result<Apercu, String>",
+    "ligne": 67
+   },
+   {
+    "genre": "struct",
+    "nom": "Rapport",
+    "ligne": 83
+   },
+   {
+    "genre": "fn",
+    "nom": "oublier",
+    "sig": "oublier(j: &Journal, c: &Cible, acteur: &str) -> Result<Rapport, String>",
+    "ligne": 90
+   }
+  ],
+  "parite": [
+   {
+    "genre": "fn",
+    "nom": "coupe_phrase",
+    "sig": "coupe_phrase(s: &str, max: usize) -> String",
+    "ligne": 16
+   },
+   {
+    "genre": "fn",
+    "nom": "decision_lines",
+    "sig": "decision_lines(text: &str, max_n: usize) -> Vec<String>",
+    "ligne": 49
+   },
+   {
+    "genre": "struct",
+    "nom": "Emotion",
+    "ligne": 96
+   },
+   {
+    "genre": "fn",
+    "nom": "emotion_label",
+    "sig": "emotion_label(text: &str) -> Emotion",
+    "ligne": 130
+   },
+   {
+    "genre": "struct",
+    "nom": "Conste",
+    "ligne": 167
+   },
+   {
+    "genre": "fn",
+    "nom": "constellation",
+    "sig": "constellation(dir: &Path, texte: &str) -> Vec<Conste>",
+    "ligne": 191
+   },
+   {
+    "genre": "fn",
+    "nom": "response_uses_topic",
+    "sig": "response_uses_topic(dir: &Path, slug: &str, reponse: &str) -> bool",
+    "ligne": 242
+   },
+   {
+    "genre": "fn",
+    "nom": "content_words",
+    "sig": "content_words(text: &str) -> HashSet<String>",
+    "ligne": 301
+   },
+   {
+    "genre": "fn",
+    "nom": "sup_mode",
+    "sig": "sup_mode(texte: &str) -> bool",
+    "ligne": 313
+   },
+   {
+    "genre": "fn",
+    "nom": "supersede_target",
+    "sig": "supersede_target(live: &[(String, String)], new_text: &str) -> Option<String>",
+    "ligne": 323
+   },
+   {
+    "genre": "fn",
+    "nom": "obs_cut",
+    "sig": "obs_cut(s: &str, maxc: usize) -> String",
+    "ligne": 351
+   },
+   {
+    "genre": "fn",
+    "nom": "session_note_block",
+    "sig": "session_note_block(note_text: &str, budget_tokens: usize) -> String",
+    "ligne": 375
+   }
+  ],
+  "preferences": [
+   {
+    "genre": "struct",
+    "nom": "Preference",
+    "ligne": 19
+   },
+   {
+    "genre": "fn",
+    "nom": "extraire",
+    "sig": "extraire(phrase: &str) -> Option<(&'static str, &'static str)>",
+    "ligne": 161
+   },
+   {
+    "genre": "fn",
+    "nom": "from_events",
+    "sig": "from_events(evs: &[Event]) -> Vec<Preference>",
+    "ligne": 167
+   }
+  ],
+  "projection": [
+   {
+    "genre": "fn",
+    "nom": "slug",
+    "sig": "slug(texte: &str, max_mots: usize) -> String",
+    "ligne": 12
+   },
+   {
+    "genre": "fn",
+    "nom": "md_fait",
+    "sig": "md_fait(f: &crate::facts::Fact) -> String",
+    "ligne": 56
+   },
+   {
+    "genre": "fn",
+    "nom": "md_sujet",
+    "sig": "md_sujet(st: &Facts, sujet: &str) -> String",
+    "ligne": 85
+   },
+   {
+    "genre": "fn",
+    "nom": "md_moc",
+    "sig": "md_moc(st: &Facts) -> String",
+    "ligne": 94
+   },
+   {
+    "genre": "fn",
+    "nom": "projeter",
+    "sig": "projeter(st: &Facts, racine: &Path) -> Result<usize, String>",
+    "ligne": 112
+   },
+   {
+    "genre": "fn",
+    "nom": "sha_fichier",
+    "sig": "sha_fichier(p: &Path) -> String",
+    "ligne": 137
+   },
+   {
+    "genre": "fn",
+    "nom": "sha_dossier",
+    "sig": "sha_dossier(dir: &Path) -> String",
+    "ligne": 145
+   }
+  ],
+  "refs": [
+   {
+    "genre": "const",
+    "nom": "ALPHABET",
+    "ligne": 9
+   },
+   {
+    "genre": "fn",
+    "nom": "gen_ref",
+    "sig": "gen_ref(kind: RefKind) -> String",
+    "ligne": 20
+   },
+   {
+    "genre": "fn",
+    "nom": "is_valid_ref",
+    "sig": "is_valid_ref(r: &str) -> bool",
+    "ligne": 33
+   }
+  ],
+  "registre": [
+   {
+    "genre": "struct",
+    "nom": "Occurrence",
+    "ligne": 17
+   },
+   {
+    "genre": "struct",
+    "nom": "Filtre",
+    "ligne": 32
+   },
+   {
+    "genre": "struct",
+    "nom": "Registre",
+    "ligne": 66
+   },
+   {
+    "genre": "fn",
+    "nom": "ajouter",
+    "sig": "ajouter(",
+    "ligne": 117
+   }
+  ],
+  "reve": [
+   {
+    "genre": "const",
+    "nom": "SEUIL_QUASI",
+    "ligne": 45
+   },
+   {
+    "genre": "fn",
+    "nom": "plan",
+    "sig": "plan(facts: &Facts, sujets: &[Sujet], today: &str) -> Vec<Ordonnance>",
+    "ligne": 48
+   }
+  ],
+  "sante": [
+   {
+    "genre": "fn",
+    "nom": "aujourd_hui",
+    "sig": "aujourd_hui() -> String",
+    "ligne": 17
+   },
+   {
+    "genre": "struct",
+    "nom": "Sante",
+    "ligne": 49
+   },
+   {
+    "genre": "fn",
+    "nom": "rapport",
+    "sig": "rapport(facts: &Facts, sujets: &[Sujet], today: &str, seuil_jours: u32) -> Sante",
+    "ligne": 89
+   }
+  ],
+  "session": [
+   {
+    "genre": "struct",
+    "nom": "SessionState",
+    "ligne": 13
+   },
+   {
+    "genre": "struct",
+    "nom": "NoteSession",
+    "ligne": 31
+   },
+   {
+    "genre": "fn",
+    "nom": "observation_session",
+    "sig": "observation_session(",
+    "ligne": 48
+   },
+   {
+    "genre": "struct",
+    "nom": "EtatsSession",
+    "ligne": 200
+   },
+   {
+    "genre": "struct",
+    "nom": "SessionMemo",
+    "ligne": 206
+   },
+   {
+    "genre": "fn",
+    "nom": "charger_etats",
+    "sig": "charger_etats(home: &Path) -> EtatsSession",
+    "ligne": 217
+   },
+   {
+    "genre": "fn",
+    "nom": "ecrire_etats",
+    "sig": "ecrire_etats(home: &Path, etats: &EtatsSession) -> Result<(), String>",
+    "ligne": 224
+   },
+   {
+    "genre": "fn",
+    "nom": "set_last_topic",
+    "sig": "set_last_topic(home: &Path, session_id: &str, slug: &str) -> Result<(), String>",
+    "ligne": 233
+   },
+   {
+    "genre": "fn",
+    "nom": "get_last_topic",
+    "sig": "get_last_topic(home: &Path, session_id: &str) -> String",
+    "ligne": 240
+   }
+  ],
+  "sessions": [
+   {
+    "genre": "struct",
+    "nom": "Session",
+    "ligne": 8
+   },
+   {
+    "genre": "fn",
+    "nom": "charger_sessions",
+    "sig": "charger_sessions(dir: &Path) -> Vec<Session>",
+    "ligne": 20
+   }
+  ],
+  "source": [
+   {
+    "genre": "fn",
+    "nom": "trouver_state_db",
+    "sig": "trouver_state_db(explicit: &str) -> Option<PathBuf>",
+    "ligne": 12
+   },
+   {
+    "genre": "fn",
+    "nom": "cmd_source",
+    "sig": "cmd_source(db: &Path, sujets_dir: &Path, arg: &str, needle: &str) -> Result<String, String>",
+    "ligne": 47
+   },
+   {
+    "genre": "fn",
+    "nom": "verifier",
+    "sig": "verifier(sujets_dir: &Path, question: &str, sujet: &str, date: &str) -> Result<String, String>",
+    "ligne": 127
+   }
+  ],
+  "sujets": [
+   {
+    "genre": "struct",
+    "nom": "Sujet",
+    "ligne": 9
+   },
+   {
+    "genre": "fn",
+    "nom": "lire_frontmatter",
+    "sig": "lire_frontmatter(txt: &str) -> Vec<(String, String)>",
+    "ligne": 33
+   },
+   {
+    "genre": "fn",
+    "nom": "charger_sujets",
+    "sig": "charger_sujets(dir: &Path) -> Vec<Sujet>",
+    "ligne": 59
+   },
+   {
+    "genre": "fn",
+    "nom": "extract_absences",
+    "sig": "extract_absences(body: &str) -> Vec<String>",
+    "ligne": 111
+   },
+   {
+    "genre": "fn",
+    "nom": "absence",
+    "sig": "absence(dir: &Path, q: &str, question: &str, date: &str) -> Result<String, String>",
+    "ligne": 144
+   },
+   {
+    "genre": "fn",
+    "nom": "yaml_value",
+    "sig": "yaml_value(v: &str) -> String",
+    "ligne": 165
+   },
+   {
+    "genre": "struct",
+    "nom": "Note",
+    "ligne": 178
+   },
+   {
+    "genre": "fn",
+    "nom": "lire_note",
+    "sig": "lire_note(f: &Path) -> Result<Note, String>",
+    "ligne": 183
+   },
+   {
+    "genre": "fn",
+    "nom": "ecrire_note",
+    "sig": "ecrire_note(f: &Path, n: &Note) -> Result<(), String>",
+    "ligne": 216
+   },
+   {
+    "genre": "fn",
+    "nom": "trouver_fichier",
+    "sig": "trouver_fichier(dir: &Path, q: &str) -> Option<std::path::PathBuf>",
+    "ligne": 241
+   },
+   {
+    "genre": "fn",
+    "nom": "touch",
+    "sig": "touch(dir: &Path, q: &str, note: &str, rref: &str, deduit: bool, date: &str) -> Result<String, String>",
+    "ligne": 282
+   },
+   {
+    "genre": "fn",
+    "nom": "next",
+    "sig": "next(dir: &Path, q: &str, action: &str, date: &str) -> Result<String, String>",
+    "ligne": 300
+   },
+   {
+    "genre": "fn",
+    "nom": "echeance",
+    "sig": "echeance(dir: &Path, q: &str, date: &str) -> Result<String, String>",
+    "ligne": 333
+   },
+   {
+    "genre": "fn",
+    "nom": "get",
+    "sig": "get<'a>(sujets: &'a [Sujet], topic: &str) -> Option<&'a Sujet>",
+    "ligne": 351
+   }
+  ],
+  "temps": [
+   {
+    "genre": "enum",
+    "nom": "Quand",
+    "ligne": 19
+   },
+   {
+    "genre": "fn",
+    "nom": "jour_iso",
+    "sig": "jour_iso(date: &str) -> Option<i64>",
+    "ligne": 51
+   },
+   {
+    "genre": "fn",
+    "nom": "date_iso",
+    "sig": "date_iso(j: i64) -> Option<String>",
+    "ligne": 58
+   },
+   {
+    "genre": "fn",
+    "nom": "comprendre",
+    "sig": "comprendre(question: &str, today: &str) -> Option<Quand>",
+    "ligne": 66
+   }
+  ],
+  "veille": [
+   {
+    "genre": "const",
+    "nom": "CHAMPS_SUIVIS",
+    "ligne": 23
+   },
+   {
+    "genre": "struct",
+    "nom": "Change",
+    "ligne": 29
+   },
+   {
+    "genre": "struct",
+    "nom": "Rapport",
+    "ligne": 38
+   },
+   {
+    "genre": "fn",
+    "nom": "etat_path",
+    "sig": "etat_path(home: &Path) -> std::path::PathBuf",
+    "ligne": 55
+   },
+   {
+    "genre": "fn",
+    "nom": "scanner",
+    "sig": "scanner(dir: &Path) -> Value",
+    "ligne": 75
+   },
+   {
+    "genre": "fn",
+    "nom": "diff",
+    "sig": "diff(ancien: &Value, nouveau: &Value) -> (Vec<Change>, Vec<String>, Vec<String>)",
+    "ligne": 106
+   },
+   {
+    "genre": "fn",
+    "nom": "veille",
+    "sig": "veille(j: &Journal, home: &Path, dir: &Path, acteur: &str) -> Result<Rapport, String>",
+    "ligne": 144
+   }
+  ],
+  "wake": [
+   {
+    "genre": "const",
+    "nom": "CHARS_PAR_TOKEN",
+    "ligne": 7
+   },
+   {
+    "genre": "fn",
+    "nom": "est_tokens",
+    "sig": "est_tokens(s: &str) -> usize",
+    "ligne": 9
+   },
+   {
+    "genre": "enum",
+    "nom": "Palier",
+    "ligne": 15
+   },
+   {
+    "genre": "fn",
+    "nom": "juge",
+    "sig": "juge(usage_reel: u8, complexite_fragilite: u8) -> Palier",
+    "ligne": 22
+   },
+   {
+    "genre": "fn",
+    "nom": "budget_de",
+    "sig": "budget_de(p: Palier) -> usize",
+    "ligne": 34
+   },
+   {
+    "genre": "struct",
+    "nom": "Wake",
+    "ligne": 43
+   },
+   {
+    "genre": "fn",
+    "nom": "jour_j",
+    "sig": "jour_j(today: &str, date: &str) -> String",
+    "ligne": 49
+   },
+   {
+    "genre": "fn",
+    "nom": "ecart_jours",
+    "sig": "ecart_jours(a: &str, b: &str) -> Option<i64>",
+    "ligne": 59
+   },
+   {
+    "genre": "fn",
+    "nom": "jour_n",
+    "sig": "jour_n(date: &str) -> String",
+    "ligne": 64
+   },
+   {
+    "genre": "fn",
+    "nom": "build",
+    "sig": "build(st: &Facts, today: &str, budget: usize, identite: Option<&str>) -> Wake",
+    "ligne": 84
+   },
+   {
+    "genre": "fn",
+    "nom": "build_sujets",
+    "sig": "build_sujets(st: &Facts, sujets_vault: &[crate::sujets::Sujet], today: &str, budget: usize, identite: Option<&str>) -> Wake",
+    "ligne": 89
+   }
+  ]
+ },
+ "cli": [
+  "anima journal add <kind> [--objet REF] [--sujet S] [--acteur A-…] [--payload JSON]",
+  "anima journal verify | tail [N]",
+  "anima fait new <sujet> <texte> [--preuve etabli|demontre|rapporte|conteste] [--type fait|recit|etat|evenement|preference|plan|assistant]",
+  "anima fait list [sujet] [--tous] [--acteur A-…] [--pour A-…]",
+  "anima fait show <F-…>",
+  "anima fait ecarte <F-…> [--motif texte]",
+  "anima fait dormir <F-…>",
+  "anima fait reveiller <F-…>",
+  "anima fait preuve <F-…> <niveau> [--ref R-…]",
+  "anima fait vrai-au <date> [sujet]",
+  "anima fait appris-le <date>",
+  "anima index rebuild | search <mots…>",
+  "anima lint | compteur | acteurs [init | modele A-2 <modele> | espaces A-3 perso:A-3]",
+  "anima wake | brief [--budget N] [--vault <vault>] · resume <sujet>",
+  "anima janus [sujet] [--json] — lecture arrière : d'où vient un sujet (pivot + trace)",
+  "anima dossier [sujet] [--json] — le dossier de preuves : faits vivants, chaîne ancien → nouveau, contestations",
+  "anima jours <AAAA-MM-JJ> [AAAA-MM-JJ] — écart en jours entre deux dates (ou depuis aujourd'hui)",
+  "anima calendrier [AAAA-MM]        (index des jours ; grille d'un mois)",
+  "anima sujet <touch|next|echeance|absence> <sujet> <texte|date> [--ref] [--deduit] [--vault <vault>]",
+  "anima hot | tiers | echeances [--horizon N] [--today] · voyant <sujet>  [--vault]",
+  "anima last <session_id> [sujet]   (dernier sujet touché, état par session)",
+  "anima pull <sujet> · search <mots> · stats · export [--format md|json] [--out fichier]",
+  "anima sujets <dossier 2-Chantiers> · sessions <dossier Sessions>",
+  "anima session note <etat.json> <dossier Sessions> [--vault <vault>]",
+  "anima projeter <dossier>   (Markdown : Faits/, Sujets/, MOC — n'écrit que dans ce dossier)",
+  "anima ref <REF> · why <REF|question> — pourquoi ANIMA croit ça (preuve, date, chaîne)",
+  "anima mcp [--vault <vault>] [--allow-write] — serveur MCP (Model Context Protocol) sur stdio",
+  "anima mcp install [--client claude-code|cursor|claude-desktop|windsurf|codex] [--vault V] [--path F] [--print] — écrit la config MCP",
+  "anima gmes — adaptateur GMES v1.0 (JSONL sur stdin/stdout, pistes 1A / 1B / 2) — aucun modèle",
+  "anima oublie <REF> | --sujet <sujet> | --tout [--oui] — purge explicite (rechaîne le journal, écrit l'événement efface)",
+  "anima veille [--vault <vault>] — détecte les éditions humaines des notes du vault → événements sujet_maj",
+  "anima export --format journal --out <fichier> — journal complet + tête de chaîne (vérifiable hors ligne)",
+  "anima verify <fichier> — vérifie une chaîne exportée : seq, prev, hash, refs uniques",
+  "anima sante [--vault <vault>] [--jours 30] [--json] — santé mémoire : orphelins, contestés, échéances, inactifs",
+  "anima reve [--json] [--appliquer O1] — la passe de consolidation : quasi-doublons proposés en fusion (n'écrit que sur --appliquer)",
+  "anima registre [--sujet S] [--du AAAA-MM-JJ] [--au AAAA-MM-JJ] [--statut fait|plan] [--json] — liste datée",
+  "anima registre import <fichier.jsonl> — import en lot d'occurrences",
+  "anima ingestion [--a-faire [--json]] · --executer [--url U] [--modele M] [--limite N] — la file d'ingestion et son runner (modele OpenAI-compatible, http)",
+  "anima fait contrat <REF> [--off] — contrat de preuve : ce fait est toujours servi dans le wake",
+  "anima import <faits.json> [--source s:…] — réimporte des faits (format de `anima export --format json`)",
+  "anima import journal <fichier.json> — relit un export `anima-journal` (v1) dans un ANIMA_HOME vide ; chaîne vérifiée avant écriture",
+  "anima import chatgpt|claude|gemini <conversations.json> [--sujet S] · claude-code|notion <fichier|dossier> — importe un historique",
+  "anima --version"
+ ],
+ "mcp": [
+  {
+   "nom": "anima_wake",
+   "description": "The ANIMA wake packet: the living memory by topic (goal, next step, facts, deadlines). Read it at the start of a session."
+  },
+  {
+   "nom": "anima_dossier",
+   "description": "The proof dossier of living facts per topic: dates, chain old -> new, contests."
+  },
+  {
+   "nom": "anima_search",
+   "description": "Lexical (BM25) search over the facts."
+  },
+  {
+   "nom": "anima_why",
+   "description": "Why ANIMA believes this: quote, date, source, proof level, supersession chain, journal events. Takes a ref (F-...) or a question."
+  },
+  {
+   "nom": "anima_contexte",
+   "description": "The dated reading context for a question: the relevant facts and occurrences sorted from oldest to newest, with day ages and ordinals, a TOTAL line, then the tw"
+  },
+  {
+   "nom": "anima_ingestion",
+   "description": "The ingestion instruction: how to turn a dated session into occurrences (JSON lines), to write with anima_occurrence."
+  },
+  {
+   "nom": "anima_occurrence",
+   "description": "Record one dated occurrence in the registry (write): date (YYYY-MM-DD), topic, what happened, status fait|plan, exact quote, source."
+  },
+  {
+   "nom": "anima_fact",
+   "description": "Add a fact to the journal (write). Refused if the same claim already exists."
+  }
+ ],
+ "sdk": {
+  "python": [
+   "class AnimaError",
+   "class Anima",
+   "  run",
+   "  wake",
+   "  context",
+   "  fact_new",
+   "  why",
+   "  sante",
+   "  search",
+   "  dossier",
+   "  sujets"
+  ],
+  "typescript": [
+   "class AnimaError",
+   "class Anima",
+   "  constructor",
+   "  run",
+   "  wake",
+   "  context",
+   "  factNew",
+   "  why",
+   "  sante",
+   "  search"
+  ]
+ }
+}
