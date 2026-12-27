@@ -23,6 +23,7 @@ pub mod parite;
 pub mod projection;
 pub mod refs;
 pub mod registre;
+pub mod liens;
 pub mod lecture;
 pub mod conversations;
 pub mod ingestion;

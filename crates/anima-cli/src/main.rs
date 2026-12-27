@@ -1341,6 +1341,47 @@ fn dossier_texte(st: &Facts, filtre: Option<&str>) -> String {
     out
 }
 
+/// `anima lien <source> <relation> <cible>` — a typed link between two living facts.
+/// `anima lien liste [--id F-…]` — the links.
+fn lien_cmd(args: &[String]) {
+    let h = home::anima_home();
+    let j = Journal::in_home(&h);
+    match args.first().map(String::as_str) {
+        Some("liste") | Some("list") => {
+            let evs = j.read_all().unwrap_or_default();
+            let liens = anima_core::liens::from_events(&evs);
+            let id = flag(args, "--id");
+            let mut n = 0;
+            for l in liens.iter().filter(|l| {
+                id.as_deref()
+                    .map(|x| l.source == x || l.cible == x)
+                    .unwrap_or(true)
+            }) {
+                println!("{} —{}→ {} ({}) [{}]", l.source, l.relation, l.cible, l.le, l.ref_);
+                n += 1;
+            }
+            if n == 0 {
+                println!("(aucun lien)");
+            }
+        }
+        _ if args.len() >= 3 => {
+            let (source, relation, cible) = (&args[0], &args[1], &args[2]);
+            match anima_core::liens::creer(&j, source, relation, cible, &lecteur()) {
+                Ok(r) => println!("lien {r} créé : {source} —{relation}→ {cible}"),
+                Err(e) => {
+                    eprintln!("anima lien : {e}");
+                    std::process::exit(1);
+                }
+            }
+        }
+        _ => {
+            eprintln!("usage : anima lien <source> <relation> <cible> | anima lien liste [--id F-…]");
+            eprintln!("relations : {}", anima_core::liens::RELATIONS.join(", "));
+            std::process::exit(2);
+        }
+    }
+}
+
 fn search_texte(h: &std::path::Path, q: &str, k: usize) -> Result<String, String> {
     match index::search(h, q, k, &lecteur()) {
         Ok(rows) => {
@@ -2298,6 +2339,7 @@ fn main() {
         Some("plugin") => plugin_cmd(&args[1..]),
         Some("sessions") => sessions_cmd(&args[1..]),
         Some("search") => search_cmd(&args[1..]),
+        Some("lien") => lien_cmd(&args[1..]),
         Some("stats") => stats_cmd(),
         Some("export") => export_cmd(&args[1..]),
         Some("projeter") => projeter_cmd(&args[1..]),
