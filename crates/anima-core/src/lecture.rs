@@ -381,10 +381,43 @@ fn etendre_par_liens(
     notes
 }
 
+/// After the BM25 selection, adds the facts that share an entity (a proper name) with a
+/// picked fact (co-mention), at most MAX_ENTITES.
+fn etendre_par_entites(toutes: &[Ligne], picks: &mut Vec<usize>) -> Vec<(usize, String)> {
+    const MAX_ENTITES: usize = 5;
+    let mut cles: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for &i in picks.iter() {
+        for c in crate::entites::candidats(&toutes[i].texte) {
+            cles.insert(crate::entites::cle(&c));
+        }
+    }
+    if cles.is_empty() {
+        return Vec::new();
+    }
+    let mut notes: Vec<(usize, String)> = Vec::new();
+    for (j, l) in toutes.iter().enumerate() {
+        if picks.contains(&j) {
+            continue;
+        }
+        if let Some(c) = crate::entites::candidats(&l.texte)
+            .into_iter()
+            .find(|c| cles.contains(&crate::entites::cle(c)))
+        {
+            picks.push(j);
+            notes.push((j, c));
+            if notes.len() >= MAX_ENTITES {
+                break;
+            }
+        }
+    }
+    notes
+}
+
 fn contexte_de(toutes: &[Ligne], question: &str, today: &str, k: usize, liens: &[crate::liens::Lien]) -> String {
     let cadre = cadre(question, today);
     let (mut picks, corpus, note) = selection(&toutes, question, &cadre, k);
     let via = etendre_par_liens(toutes, &mut picks, liens);
+    let via_e = etendre_par_entites(toutes, &mut picks);
     match &cadre {
         Cadre::Fenetre { du, au } => picks.sort_by(|a, b| {
             let rang = |i: usize| rang_fenetre(&toutes[i].date, *du, *au);
@@ -415,6 +448,12 @@ fn contexte_de(toutes: &[Ligne], question: &str, today: &str, k: usize, liens: &
             .iter()
             .find(|(x, _)| x == i)
             .map(|(_, r)| format!(" ↳ via {r}"))
+            .or_else(|| {
+                via_e
+                    .iter()
+                    .find(|(x, _)| x == i)
+                    .map(|(_, n)| format!(" ↳ via entite {n}"))
+            })
             .unwrap_or_default();
         out.push_str(&format!(
             "- [{}] (J-{}, j{}) [{}] {} — {} ({}){}\n",
@@ -950,6 +989,18 @@ mod tests {
         let c = contexte(&evs, "déploiement", "2026-03-30", 5);
         assert!(c.contains("F-LIB1"), "le voisin entre dans le contexte : {c}");
         assert!(c.contains("↳ via depend_de"), "{c}");
+    }
+
+    #[test]
+    fn l_expansion_par_entite_ajoute_le_fait_qui_partage_un_nom() {
+        let d = tmp("entites-contexte");
+        let j = Journal::in_home(&d);
+        j.add("fait_cree", "A-2", Some("F-ENTA"), Some("demo"), None, json!({"texte":"Le déploiement de Zagros est prévu mardi.","valide_du":"2026-03-01"})).unwrap();
+        j.add("fait_cree", "A-2", Some("F-ENTB"), Some("demo"), None, json!({"texte":"Zagros tourne sous Debian.","valide_du":"2026-03-02"})).unwrap();
+        let evs = j.read_all().unwrap();
+        let c = contexte(&evs, "déploiement", "2026-03-30", 3);
+        assert!(c.contains("F-ENTB"), "le fait qui partage l'entité entre dans le contexte : {c}");
+        assert!(c.contains("↳ via entite Zagros"), "{c}");
     }
 
     /// The read-time guard: a fact superseded by another never shows up in the dated

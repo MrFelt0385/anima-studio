@@ -116,6 +116,18 @@ duplicate — each shown as `↳ via <relation>`; `contexte_pour_avec(…, expan
 CLI flag `anima contexte --sans-liens` allow an A/B. Still open: the one-line links in the
 wake packet and the LongMemEval multi-hop measure (#27, after the 500-question run).
 
+**Done 27 Dec — the entity index (#10), deterministic and derived.** `entites::candidats`
+finds proper names in a fact's text (capitalised words that are not a common word
+opening a sentence; consecutive names grouped to « Camille Dufour »), and `entites::cle`
+normalises them (lowercase, accents stripped). Nothing is stored: `entites::from_events`
+rebuilds the index from the living facts on each read; `entite_alias` events declare that
+two names are one (« actually it's X, not Y ») and are honoured on replay. `co_mentions`
+returns the facts that share a name with a given fact. In the dated context
+(`contexte_de`), up to five co-mentioned facts are added next to the link expansion, each
+shown `↳ via entite <name>`. CLI: `anima entites [--sujet S]`, `anima entite <name>`,
+`anima entite alias <alias> <canonical>`. Not done: the entity tables in the SQLite index
+(not needed for the read path), and the measure of the co-mention expansion (#27).
+
 ---
 
 ## 3. Shared state multi-agent, with permissions — the scope ladder and who may write

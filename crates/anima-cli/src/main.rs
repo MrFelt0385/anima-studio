@@ -1383,6 +1383,66 @@ fn lien_cmd(args: &[String]) {
     }
 }
 
+/// `anima entites [--sujet S]` — the entity index (derived from the living facts).
+/// `anima entite <name>` — the facts that mention it.
+/// `anima entite alias <alias> <canonical>` — declare that two names are one.
+fn entites_cmd(args: &[String]) {
+    let h = home::anima_home();
+    let j = Journal::in_home(&h);
+    let evs = j.read_all().unwrap_or_default();
+    match args.first().map(String::as_str) {
+        Some("alias") if args.len() >= 3 => {
+            match anima_core::entites::creer_alias(&j, &args[1], &args[2], &lecteur()) {
+                Ok(()) => println!("alias « {} » → « {} » enregistré", args[1], args[2]),
+                Err(e) => {
+                    eprintln!("anima entite alias : {e}");
+                    std::process::exit(1);
+                }
+            }
+        }
+        Some(q) if !q.starts_with("--") => {
+            let k = anima_core::entites::cle(q);
+            let es = anima_core::entites::from_events(&evs);
+            match es.iter().find(|e| e.cle == k) {
+                None => println!("(aucune entité « {q} »)"),
+                Some(e) => {
+                    println!(
+                        "{} — {} fait(s) · sujets : {}",
+                        e.nom(),
+                        e.faits.len(),
+                        e.sujets.join(", ")
+                    );
+                    for f in &e.faits {
+                        println!("  {f}");
+                    }
+                }
+            }
+        }
+        _ => {
+            let sujet = flag(args, "--sujet");
+            let es = anima_core::entites::from_events(&evs);
+            let mut n = 0;
+            for e in es.iter().filter(|e| {
+                sujet
+                    .as_deref()
+                    .map(|s| e.sujets.iter().any(|x| x == s))
+                    .unwrap_or(true)
+            }) {
+                println!(
+                    "{} — {} fait(s) · {}",
+                    e.nom(),
+                    e.faits.len(),
+                    e.sujets.join(", ")
+                );
+                n += 1;
+            }
+            if n == 0 {
+                println!("(aucune entité)");
+            }
+        }
+    }
+}
+
 fn search_texte(h: &std::path::Path, q: &str, k: usize) -> Result<String, String> {
     match index::search(h, q, k, &lecteur()) {
         Ok(rows) => {
@@ -2343,6 +2403,7 @@ fn main() {
         Some("sessions") => sessions_cmd(&args[1..]),
         Some("search") => search_cmd(&args[1..]),
         Some("lien") => lien_cmd(&args[1..]),
+        Some("entites") | Some("entite") => entites_cmd(&args[1..]),
         Some("stats") => stats_cmd(),
         Some("export") => export_cmd(&args[1..]),
         Some("projeter") => projeter_cmd(&args[1..]),
