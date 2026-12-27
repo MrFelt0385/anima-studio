@@ -86,6 +86,20 @@ From source: `cargo build --release`, then `target/release/anima --help`.
 Through the MCP server: `anima mcp` (config for Claude Code, Cursor and Claude Desktop is on
 the [wiki](https://github.com/MrFelt0385/anima-studio/wiki/MCP-server)).
 
+From code — two thin SDKs ([`sdk/`](sdk/)), the same calls in Python and TypeScript:
+
+```python
+from anima_studio import Anima
+a = Anima(vault="~/vault/Hermes/Memory")
+print(a.wake())
+```
+
+```js
+const { Anima } = require("anima-studio");
+const a = new Anima({ vault: "~/vault/Hermes/Memory" });
+console.log(a.wake());
+```
+
 ## The scoreboard (and we show the losses)
 
 LongMemEval_S, 500 questions, full haystack (reader: DeepSeek v4.1 flash).
