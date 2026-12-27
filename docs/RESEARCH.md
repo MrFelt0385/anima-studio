@@ -360,3 +360,29 @@ p = 0.29 — not demonstrated. Context size differs by only ~90 chars on average
 expansion adds a handful of lines. Typed-link expansion (`liens::from_events`) has no
 matter on this bench (no typed facts in the haystack) — #27 stays open for that half.
 Cost 1.20 $.
+
+
+## Routing the targeted prompts (27 Dec) — the router is the hard half
+
+Two prompts that pay on the v82 context: SYS_REC on preference questions (29/30 vs 22/30)
+and SYS_COMPTE on counting (9/38 failures recovered). Can a router pick the right one?
+
+- **preference** — positive motif (recommend\w* | suggest\w* | advice | tips | any ideas |
+  what should I | what do you think | do you think | could there be | what would you)
+  minus a past-tense motif (you recommended/suggested | remind me | what was the name |
+  previous chat | last time) → **30/30, 0 false positive on the 500** (precision 1.0,
+  recall 1.0). E1-12's regex agreed only 58 %: it matched "would / like / favorite",
+  and the assistant-typed "the restaurant you recommended" looks like a preference too —
+  the past marks it.
+- **counting** — form-based (how many | how much | total number | number of) →
+  **212 questions**, spread across types (multi-session 111, temporal 55, KU 43, …): the
+  gold type is not the unit. The numbered occurrence registry is in the context
+  (checked 3/3).
+- **what routing costs** — SYS_COMPTE on 60 random v82 counting successes → 59/60
+  (1 loss) → ~3 losses projected on the 174. Net **+6** (+9 − 3) instead of +9.
+- **full routing projection** — 425 + 7 + 6 = **438/500 = 0.876** (0.882 before loss cost).
+
+Literature: Adaptive-RAG (a classifier in front of the pipeline), query routing for RAG
+(arXiv 2505.23052), Mem0 context engineering (LLM-based intent classification) — same
+principle, a cheap router measured by its precision. Here rules suffice for preference,
+and counting is a form of the question, not a type.
