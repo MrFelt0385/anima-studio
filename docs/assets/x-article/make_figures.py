@@ -15,11 +15,13 @@ SAND = "#ECE6DA"
 RUST = "#A14A32"
 
 SF = "/System/Library/Fonts/SFNS.ttf"
-NY = "/System/Library/Fonts/NewYork.ttf"
+NY = "/System/Library/Fonts/Supplemental/Baskerville.ttc"  # PIL renders the New York variable font badly (H, g, n)
 MENLO = "/System/Library/Fonts/Menlo.ttc"
 
 
 def F(size, weight="Regular", family=SF):
+    if family == NY:  # a .ttc collection: 0 regular, 1 bold
+        return ImageFont.truetype(family, size, index=1 if weight in ("Bold", "Semibold") else 0)
     f = ImageFont.truetype(family, size)
     try:
         f.set_variation_by_name(weight)
@@ -89,7 +91,7 @@ def fig_arch():
     W, H = 1200, 900
     im = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(im)
-    title(d, 64, 40, "How it works")
+    title(d, 64, 40, "The engine, end to end")
     sub(d, 64, 104, "one journal is the only truth  ·  no model inside the core")
 
     cx = W // 2

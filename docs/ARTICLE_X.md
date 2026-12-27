@@ -99,7 +99,7 @@ Keeping the failures is not humility, it is a map: names of what NOT to try, wit
 - **`anima why <ref|question>`** — the proof record: quote, date, source, proof level, the full supersession chain (old → new), contests, journal events. "Why do you believe this?" is a command, not a promise.
 - **`anima import`** — a ChatGPT export, a Claude export, Claude Code transcripts, a facts file. Human messages only, dated by their own timestamp; durable assertions extracted deterministically — no LLM, questions and secrets dropped — filed under a topic named after the conversation, with provenance `s:<format>:<conversation id>`. French and English patterns covered.
 
-## Try it in 4 commands
+## Try it in five commands
 
 ```
 curl -fsSL https://raw.githubusercontent.com/MrFelt0385/anima-studio/main/scripts/install.sh | sh
