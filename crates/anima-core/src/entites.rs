@@ -34,6 +34,9 @@ const DEBUT: &[&str] = &[
     "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "january",
     "february", "march", "april", "june", "july", "august", "september", "october", "november",
     "december",
+    // French elisions: « J'ai » is not an entity
+    "jai", "cest", "quil", "quelle", "quelles", "quels", "celui", "celle", "ceux", "celles",
+    "ailleurs",
 ];
 
 /// Normalised key: lowercase, accents dropped, alphanumerics only.
@@ -92,9 +95,11 @@ pub fn candidats(texte: &str) -> Vec<String> {
     for (w, debut) in tokens(texte) {
         let k = cle(&w);
         let cap = w.chars().next().map(|c| c.is_uppercase()).unwrap_or(false);
-        let acronyme = w.chars().count() >= 2 && w.chars().all(|c| c.is_uppercase() || !c.is_alphabetic());
+        // an entity name needs letters: « 24 », « 22122026 », « 1M » are numbers, not names
+        let lettres = w.chars().filter(|c| c.is_alphabetic()).count();
+        let acronyme = w.chars().count() >= 2 && lettres >= 2 && w.chars().all(|c| c.is_uppercase() || !c.is_alphabetic());
         let stop = debut && DEBUT.contains(&k.as_str());
-        let ok = !k.is_empty() && (acronyme || (cap && k.chars().count() >= 3)) && !stop;
+        let ok = !k.is_empty() && lettres >= 2 && (acronyme || (cap && k.chars().count() >= 3)) && !stop;
         if ok {
             groupe.push(w);
         } else {
@@ -279,6 +284,11 @@ mod tests {
         );
         assert_eq!(candidats("Camille Dufour a signé."), vec!["Camille Dufour"]);
         assert_eq!(candidats("Le serveur s'appelle Zagros."), vec!["Zagros"]);
+        // numbers, dates and hour ranges are not entities
+        assert_eq!(candidats("le 22 12 2026 et 24."), Vec::<String>::new());
+        assert_eq!(candidats("Rappel : 10 h, 1M et Q4.").iter().filter(|c| c.as_str() == "10" || c.as_str() == "1M" || c.as_str() == "Q4").count(), 0);
+        // « J'ai » is not an entity
+        assert_eq!(candidats("J'ai relancé Zagros."), vec!["Zagros"]);
     }
 
     #[test]
