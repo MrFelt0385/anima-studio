@@ -7,7 +7,7 @@
 <rect x="760" y="432" width="223" height="70" rx="35" fill="#E8ECFF"/>
 <text x="788" y="481" font-family="-apple-system, Helvetica Neue, Segoe UI, Arial, sans-serif" font-weight="600" font-size="40" fill="#3B66FF">Rust core</text>
 <rect x="1003.0" y="432" width="263" height="70" rx="35" fill="#E8ECFF"/>
-<text x="1031.0" y="481" font-family="-apple-system, Helvetica Neue, Segoe UI, Arial, sans-serif" font-weight="600" font-size="40" fill="#3B66FF">Local & free</text>
+<text x="1031.0" y="481" font-family="-apple-system, Helvetica Neue, Segoe UI, Arial, sans-serif" font-weight="600" font-size="40" fill="#3B66FF">Local &amp; free</text>
 <rect x="1286.0" y="432" width="423" height="70" rx="35" fill="#E8ECFF"/>
 <text x="1314.0" y="481" font-family="-apple-system, Helvetica Neue, Segoe UI, Arial, sans-serif" font-weight="600" font-size="40" fill="#3B66FF">No cloud, no account</text>
 <rect x="1729.0" y="432" width="380" height="70" rx="35" fill="#E8ECFF"/>

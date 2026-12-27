@@ -105,6 +105,10 @@ def render(W, H, out):
     return P, [d.textlength(t, font=fchip) for t in CHIPS]
 
 
+def esc(t):
+    return t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
 def svg(P, chip_w, out, W=2560, H=800):
     """Vector text over the embedded medallion (matches the PNG layout)."""
     buf = io.BytesIO()
@@ -113,20 +117,20 @@ def svg(P, chip_w, out, W=2560, H=800):
     cx, cy = P["mx"] + P["r"], H // 2
     tx = cx + P["r"] + P["gap"]
     e = []
-    e.append(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="{TITLE} — {SUB}">')
+    e.append(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="{esc(TITLE)} — {esc(SUB)}">')
     e.append(f'<rect width="{W}" height="{H}" fill="{BG}"/>')
     e.append(f'<image x="{cx-P["r"]}" y="{cy-P["r"]}" width="{2*P["r"]}" height="{2*P["r"]}" href="data:image/png;base64,{b64}"/>')
     e.append(f'<circle cx="{cx}" cy="{cy}" r="{P["r"]}" fill="none" stroke="{ACCENT}" stroke-width="{P["ring"]}"/>')
-    e.append(f'<text x="{tx}" y="{P["y_title"]}" font-family="Baskerville, Georgia, \'Times New Roman\', serif" font-weight="bold" font-size="{P["title"]}" fill="{INK}">{TITLE}</text>')
-    e.append(f'<text x="{tx}" y="{P["y_sub"]}" font-family="-apple-system, Helvetica Neue, Segoe UI, Arial, sans-serif" font-size="{P["sub"]}" fill="{MUTED}">{SUB}</text>')
+    e.append(f'<text x="{tx}" y="{P["y_title"]}" font-family="Baskerville, Georgia, \'Times New Roman\', serif" font-weight="bold" font-size="{P["title"]}" fill="{INK}">{esc(TITLE)}</text>')
+    e.append(f'<text x="{tx}" y="{P["y_sub"]}" font-family="-apple-system, Helvetica Neue, Segoe UI, Arial, sans-serif" font-size="{P["sub"]}" fill="{MUTED}">{esc(SUB)}</text>')
     x = tx
     for t, w in zip(P["chips"], chip_w):
         e.append(f'<rect x="{x}" y="{P["y_chips"]}" width="{w+2*P["chip_pad"]:.0f}" height="{P["chip_h"]}" rx="{P["chip_h"]/2:.0f}" fill="{CHIP_BG}"/>')
-        e.append(f'<text x="{x+P["chip_pad"]}" y="{P["y_chips"]+P["chip_h"]/2+P["chip"]*0.35:.0f}" font-family="-apple-system, Helvetica Neue, Segoe UI, Arial, sans-serif" font-weight="600" font-size="{P["chip"]}" fill="{ACCENT}">{t}</text>')
+        e.append(f'<text x="{x+P["chip_pad"]}" y="{P["y_chips"]+P["chip_h"]/2+P["chip"]*0.35:.0f}" font-family="-apple-system, Helvetica Neue, Segoe UI, Arial, sans-serif" font-weight="600" font-size="{P["chip"]}" fill="{ACCENT}">{esc(t)}</text>')
         x += w + 2 * P["chip_pad"] + P["chip_gap"]
     e.append(f'<line x1="{tx}" y1="{P["y_line"]}" x2="{W-P["mx"]}" y2="{P["y_line"]}" stroke="{LINE}" stroke-width="{P["lw"]}"/>')
-    e.append(f'<text x="{tx}" y="{P["y_stat"]}" font-family="-apple-system, Helvetica Neue, Segoe UI, Arial, sans-serif" font-size="{P["stat"]}" fill="{MUTED}">{STATS}</text>')
-    e.append(f'<text x="{W-P["mx"]}" y="{P["y_stat"]}" text-anchor="end" font-family="-apple-system, Helvetica Neue, Segoe UI, Arial, sans-serif" font-size="{P["stat"]}" fill="{ACCENT}">{URL}</text>')
+    e.append(f'<text x="{tx}" y="{P["y_stat"]}" font-family="-apple-system, Helvetica Neue, Segoe UI, Arial, sans-serif" font-size="{P["stat"]}" fill="{MUTED}">{esc(STATS)}</text>')
+    e.append(f'<text x="{W-P["mx"]}" y="{P["y_stat"]}" text-anchor="end" font-family="-apple-system, Helvetica Neue, Segoe UI, Arial, sans-serif" font-size="{P["stat"]}" fill="{ACCENT}">{esc(URL)}</text>')
     e.append('</svg>')
     open(out, "w").write("\n".join(e))
 
