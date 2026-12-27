@@ -77,6 +77,7 @@ contenteditable (fixed in `acbce06`).
 - **Graphe** (#38): a fact at the centre, its **typed links** (`SNAP.liens`, relation written on
   the edge, e.g. `remplace`), its **entities** (`SNAP.entites`, diamonds; the entity's facts
   are listed below on click) and its **sources** (`SNAP.faits[].source`, rounded rectangles).
+  The fiche's button « Écrire un fait » jumps to Faits with the Nouveau fait panel opened on that topic (write-only when Tauri is there; hidden in preview).
   Plain `<svg>`, no dependency: pan by drag, wheel zoom (0.4–4×), `Recentrer` resets. Click a
   fact node to recentre on it; the select/search pick the centre. The snapshot now carries
   `liens` (from `anima_core::liens::from_events`) and `entites` (`anima_core::entites::from_events`).

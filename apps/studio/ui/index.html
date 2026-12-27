@@ -1068,7 +1068,18 @@ function montrerFicheSujet(i) {
   if (s.prochain_pas) h += "<p><b>" + esc(t("prochain_pas")) + "</b> " + esc(s.prochain_pas) + "</p>";
   if (s.echeance) h += "<p><b>" + esc(t("echeance")) + "</b> " + esc(s.echeance) + " " + esc(jlabel(s.echeance)) + "</p>";
   if (fs.length) h += "<p class='st'>" + fs.slice(0, 3).map(x => esc((x.valide_du || "") + " — " + x.texte)).join("<br>") + "</p>";
+  h += "<div class='actions'><button class='btn prim' type='button' data-ecrire='" + esc(s.topic) + "'>＋ " + esc(L("Écrire un fait", "Write a fact")) + "</button></div>";
   f.innerHTML = h;
+}
+
+/* Ouvrir le panneau « Nouveau fait » déjà cadré sur un sujet (depuis la Carte). */
+function ouvrirNouveauFait(sujet) {
+  montrer("faits");
+  const p = $("#panneau-nouveau");
+  if (!p) return;
+  p.hidden = false;
+  if (sujet) $("#nf-sujet").value = sujet;
+  ($("#nf-texte") || $("#nf-sujet")).focus();
 }
 
 function boucleCarte(now) {
@@ -1488,7 +1499,13 @@ function rafraichir() {
     const p = $("#panneau-nouveau"); p.hidden = !p.hidden;
     if (!p.hidden) $("#nf-sujet").focus();
   });
+
   $("#nf-annuler").addEventListener("click", () => { $("#panneau-nouveau").hidden = true; });
+  const cf = $("#carte-fiche");
+  if (cf) cf.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-ecrire]"); if (!b) return;
+    ouvrirNouveauFait(b.dataset.ecrire);
+  });
   $("#nf-valider").addEventListener("click", async () => {
     const r = await action("creer_fait", {
       sujet: $("#nf-sujet").value, texte: $("#nf-texte").value,
