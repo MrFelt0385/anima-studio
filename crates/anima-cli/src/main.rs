@@ -54,7 +54,7 @@ fn usage() {
     println!("  anima registre [--sujet S] [--du AAAA-MM-JJ] [--au AAAA-MM-JJ] [--statut fait|plan] [--json] — liste datée");
     println!("  anima registre import <fichier.jsonl> — import en lot d'occurrences");
     println!("  anima ingestion [--a-faire [--json]] · --executer [--url U] [--modele M] [--limite N] — la file d'ingestion et son runner (modele OpenAI-compatible, http)");
-    println!("  anima contexte \"<question>\" [--k N] [--sans-liens] [--avec-dormants] — contexte daté + TOTAL + protocole deux passes");
+    println!("  anima contexte \"<question>\" [--k N] [--sans-liens] [--avec-dormants] [--max-bytes N] — contexte daté + TOTAL + protocole deux passes");
     println!("  anima fait contrat <REF> [--off] — contrat de preuve : ce fait est toujours servi dans le wake");
     println!("  anima import <faits.json> [--source s:…] — réimporte des faits (format de `anima export --format json`)");
     println!("  anima import journal <fichier.json> — relit un export `anima-journal` (v1) dans un ANIMA_HOME vide ; chaîne vérifiée avant écriture");
@@ -2823,24 +2823,23 @@ fn contexte_cmd(args: &[String]) {
     let k: usize = flag(&args[1..], "--k").and_then(|s| s.parse().ok()).unwrap_or(60);
     let today: String = flag(&args[1..], "--today").unwrap_or_else(anima_core::facts::today);
     let expansion = !has_flag(args, "--sans-liens");
-    if has_flag(args, "--large") {
+    let max_bytes: Option<usize> = flag(&args[1..], "--max-bytes").and_then(|s| s.parse().ok());
+    let mut texte = if has_flag(args, "--large") {
         let ks: usize = flag(&args[1..], "--sessions").and_then(|s| s.parse().ok()).unwrap_or(20);
         let kl: usize = flag(&args[1..], "--k").and_then(|s| s.parse().ok()).unwrap_or(80);
-        println!("{}", anima_core::lecture::contexte_large_pour_avec(&evs, &question, &today, ks, kl, &anima_core::acteurs::charger(&h), &lecteur(), expansion));
-        return;
-    }
-    let reg = anima_core::acteurs::charger(&h);
-    if has_flag(args, "--avec-dormants") {
-        println!(
-            "{}",
-            anima_core::lecture::contexte_pour_dormants(&evs, &question, &today, k, &reg, &lecteur(), true)
-        );
+        anima_core::lecture::contexte_large_pour_avec(&evs, &question, &today, ks, kl, &anima_core::acteurs::charger(&h), &lecteur(), expansion)
     } else {
-        println!(
-            "{}",
+        let reg = anima_core::acteurs::charger(&h);
+        if has_flag(args, "--avec-dormants") {
+            anima_core::lecture::contexte_pour_dormants(&evs, &question, &today, k, &reg, &lecteur(), true)
+        } else {
             anima_core::lecture::contexte_pour_avec(&evs, &question, &today, k, &reg, &lecteur(), expansion)
-        );
+        }
+    };
+    if let Some(mb) = max_bytes {
+        texte = anima_core::lecture::tronquer_bytes(&texte, mb);
     }
+    println!("{texte}");
 }
 
 fn conv_session_cmd(args: &[String]) {

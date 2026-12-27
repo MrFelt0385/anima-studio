@@ -591,6 +591,53 @@ fn contexte_de(toutes: &[Ligne], question: &str, today: &str, k: usize, liens: &
     out
 }
 
+/// Tronque un contexte pour tenir dans `max_bytes` octets UTF-8 (le plafond GMES 1B est
+/// 16 000 octets, en-têtes compris). Garde : l'en-tête, le plus de lignes de faits possible
+/// dans leur ordre, la ligne TOTAL recomptée et le protocole.
+pub fn tronquer_bytes(texte: &str, max_bytes: usize) -> String {
+    if texte.len() <= max_bytes {
+        return texte.to_string();
+    }
+    let lignes: Vec<&str> = texte.lines().collect();
+    let idx_total = lignes
+        .iter()
+        .position(|l| l.starts_with("TOTAL: "))
+        .unwrap_or(lignes.len());
+    let avant = &lignes[..idx_total];
+    let mut queue = lignes[(idx_total + 1).min(lignes.len())..].join("\n");
+    if !queue.is_empty() {
+        queue.push('\n');
+    }
+    let idx_faits = avant.iter().position(|l| l.starts_with("- ")).unwrap_or(avant.len());
+    let mut entete = avant[..idx_faits].join("\n");
+    if !entete.is_empty() {
+        entete.push('\n');
+    }
+    let mut out = entete.clone();
+    let mut n = 0usize;
+    // réserve pour la ligne TOTAL réécrite
+    let reserve = 48usize;
+    let budget = max_bytes.saturating_sub(out.len() + queue.len() + reserve);
+    for l in &avant[idx_faits..] {
+        if out.len() - entete.len() + l.len() + 1 > budget {
+            break;
+        }
+        out.push_str(l);
+        out.push('\n');
+        n += 1;
+    }
+    out.push_str(&format!("TOTAL: {n} (tronqué à {max_bytes} octets)\n"));
+    out.push_str(&queue);
+    if out.len() > max_bytes {
+        let mut k = max_bytes;
+        while k > 0 && !out.is_char_boundary(k) {
+            k -= 1;
+        }
+        out.truncate(k);
+    }
+    out
+}
+
 /// Le protocole de lecture — deux passes, dans le cœur.
 pub const PROTOCOLE: &str = "\nPROTOCOLE — DEUX PASSES\n1) Écris le TABLEAU DE PREUVES : une ligne par mention — date | citation | valeur | statut.\n2) Réponds du tableau : compte les lignes, la date la plus récente gagne, écart = j2 − j1.\n";
 
@@ -1611,5 +1658,20 @@ mod tests {
         // sans année, une date qui tombe après la session appartient à l'année d'avant
         assert_eq!(date_absolue("on December 30th", "2023-01-05").as_deref(), Some("2022-12-30"));
         assert_eq!(date_absolue("aucune date ici", "2023-03-28"), None);
+    }
+
+    #[test]
+    fn tronquer_bytes_respecte_le_plafond_et_recompte_total() {
+        let texte = "CONTEXTE — « q » · aujourd'hui 2026-12-27\nnote\n3 ligne(s) retenue(s) sur 9 — par date\n- [2026-01-01] (J-1, j20800) [F-1] a — b (fait)\n- [2026-01-02] (J-1, j20801) [F-2] c — d (fait)\n- [2026-01-03] (J-1, j20802) [F-3] e — f (fait)\nTOTAL: 3\nPROTOCOLE — DEUX PASSES\n1) table\n2) réponse\n";
+        assert_eq!(tronquer_bytes(texte, texte.len()), texte);
+        let t = tronquer_bytes(texte, 200);
+        assert!(t.len() <= 200, "len {}", t.len());
+        assert!(t.contains("TOTAL: "), "{t}");
+        assert!(t.contains("PROTOCOLE"), "{t}");
+        assert!(!t.contains("F-3"), "la dernière ligne saute : {t}");
+        assert_eq!(t.matches("TOTAL:").count(), 1, "un seul TOTAL : {t}");
+        // un plafond minuscule ne panique pas et ne coupe jamais un caractère
+        let t2 = tronquer_bytes(texte, 20);
+        assert!(t2.len() <= 20);
     }
 }

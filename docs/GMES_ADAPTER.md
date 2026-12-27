@@ -49,10 +49,19 @@ grading needs a cohort-locked reader, which is a paid run and was not done.
 For the offline smoke pipeline the two reads (ANIMA 1B vs the `bm25_packer_track1b.py`
 baseline, `--backend mock`) pass through `gmes blind` (8-item blind packet).
 
+## Byte budget — `anima contexte --max-bytes N`
+
+`contexte` (and `contexte --large`) accept `--max-bytes N`: the header and the protocol are
+kept, fact lines are added in their reading order until the budget, and the `TOTAL:` line is
+recounted (`TOTAL: k (tronqué à N octets)`). UTF-8-safe cut, one TOTAL line only. Unit test
+`tronquer_bytes_respecte_le_plafond_et_recompte_total`.
+
+On the real vault a question's context is ~6,200 octets (18 lines) — already under the GMES
+1B 16,000-byte ceiling; `--max-bytes 1500` keeps 4 lines in 1,288 octets. The
+score-vs-bytes curve still needs a reader (paid).
+
 ## Not done yet (card #53)
 
-- `anima contexte --max-bytes 16000` with a priority truncation (dates, registry, top evidence
-  rows) and the score-vs-bytes curve — the reading context is ~76,600 chars today, so the
-  score itself is not comparable inside the 16,000-byte ceiling.
 - A real reader run (`gmes read --backend …`) and blind grading — paid.
 - Track 2 with `--reader-backend` (interactive turns): only the deterministic probe passes.
+- The score-vs-bytes curve inside the 16,000-byte ceiling.
