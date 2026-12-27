@@ -406,3 +406,22 @@ judges on the same answers are not (T3: Claude 10/30, Gemini 21/30).
 Third-party judges on the same v91 answers: **Claude 390/500 = 0.780** (preference 10/30)
 · **Gemini 409/500 = 0.818** (preference 19/30) — both up vs v82 (385, 406), and both see
 the preference jump (2→10, 12→19).
+
+
+## T7 — strong reader on the engine's own context (27 Dec)
+
+Claude Sonnet 5.6 reads through the v82 context and the same two-pass protocol (evidence
+table then answer); the judge stays the cheap reader (official prompt).
+
+- **the 75 v82 failures: 42 recovered = 56 %.** By type: preference 8/8 · temporal 10/17
+  · knowledge-update 3/5 · multi-session 19/38 (50 %) · assistant 1/5 · user 1/2.
+- **60 random v82 successes: 59/60 kept (1 loss, 1.7 %)** → ~7 losses projected on 425.
+- **projection: 425 + 42 − 7 = 460/500 = 0.920** (oracle 0.914). The reader is the
+  bottleneck, not the context.
+- cost: ~0.145 $/question at this context size → 500 questions ≈ 72 $; escalation (the
+  strong reader only on the questions the cheap one is unsure about) is the only way to
+  make it affordable, and needs a confidence signal (not built yet).
+- first attempt lost 17.29 $: with `max_tokens=70` the model's reasoning filled the budget
+  and 81/120 answers came back empty (same trap as Gemini at 80); rerun with 400 tokens.
+  Lesson for the bench scripts: always a `if __name__ == "__main__":` guard — an import
+  reran the whole run once.
