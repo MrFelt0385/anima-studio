@@ -185,6 +185,17 @@ textarea.champ{resize:vertical;min-height:56px;font-family:inherit}
 #graphe-svg .arete-lbl{font-size:10px;fill:var(--encre-3);font-style:italic;text-anchor:middle}
 #graphe-svg [data-g]{cursor:pointer}
 #graphe-svg .n-fait:hover circle{stroke:var(--encre);stroke-width:2}
+/* ---------- santé ---------- */
+.sante-tete{display:flex;gap:30px;align-items:flex-end;flex-wrap:wrap;margin:6px 0 20px}
+.sante-indice{display:flex;align-items:baseline;gap:4px}
+.sante-indice b{font-family:var(--serif);font-size:48px;line-height:1}
+.sante-indice span{font-family:var(--serif);font-size:22px;color:var(--encre-3)}
+.sante-indice small{display:block;font-size:12px;color:var(--encre-3);margin-left:10px;max-width:220px}
+.sante-dims{display:flex;gap:22px;flex-wrap:wrap;font-size:12.5px;color:var(--encre-3)}
+.sante-dims div b{display:block;font-family:var(--serif);font-size:22px;color:var(--encre);line-height:1.1}
+.sante-bloc{margin:10px 0;padding:10px 14px;border:1px solid var(--filet);border-radius:var(--r-s);background:var(--carte);font-size:13.5px}
+.sante-bloc h3{margin:0 0 4px;font-size:15px;font-family:var(--serif)}
+.sante-bloc .st{font-size:12px;color:var(--encre-3)}
 @media (max-width:1100px){.app{grid-template-columns:1fr}.rail{position:static;height:auto;border-right:none;border-bottom:1px solid var(--filet);
   flex-direction:row;align-items:center;flex-wrap:wrap;padding:14px 18px;gap:14px}.nav{flex-direction:row;flex-wrap:wrap}
   .pied-rail{margin:0}.main{padding:24px 20px 50px}.reveil-grille,.faits-grille{grid-template-columns:1fr}}
@@ -210,6 +221,7 @@ textarea.champ{resize:vertical;min-height:56px;font-family:inherit}
       <button data-v="contexte"><i>08</i><span>Contexte</span></button>
       <button data-v="carte"><i>09</i><span data-i18n="nav_carte">Carte</span></button>
       <button data-v="graphe"><i>10</i><span data-i18n="nav_graphe">Graphe</span></button>
+      <button data-v="sante"><i>11</i><span data-i18n="nav_sante">Santé</span></button>
     </nav>
     <div class="pied-rail">
       <div class="jstat"><span class="point" id="pt-j"></span><span id="msg-j">journal…</span></div>
@@ -405,6 +417,18 @@ textarea.champ{resize:vertical;min-height:56px;font-family:inherit}
       <div class="graphe-scene"><svg id="graphe-svg" viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid meet"><g id="g-scene"></g></svg></div>
       <div class="carte-fiche" id="g-info" hidden></div>
     </section>
+    <!-- SANTÉ -->
+    <section class="vue" id="v-sante">
+      <h1 data-i18n="h_sante">Santé</h1>
+      <div class="sous"><span data-i18n="s_sante">L'indice, les dimensions de la mémoire, les ordonnances du docteur.</span></div>
+      <div class="sante-tete">
+        <div class="sante-indice"><b id="sante-indice">—</b><span>%</span><small data-i18n="sante_indice">faits vifs, sourcés, non contestés</small></div>
+        <div class="sante-dims" id="sante-dims"></div>
+      </div>
+      <div id="sante-listes"></div>
+      <h2 data-i18n="sante_ordo">Ordonnances du docteur</h2>
+      <div id="sante-ordo"></div>
+    </section>
   </main>
 </div>
 
@@ -427,6 +451,12 @@ const I18N = {
     ph_graphe:"Chercher un fait : texte, sujet, F-…", btn_centre:"Recentrer",
     g_aucun_lien:"aucun lien typé", g_faits:"fait(s)", g_entite:"entité", g_source:"source",
     g_clique:"cliquer un nœud pour l'explorer", g_liens:"liens", g_entites:"entités", g_sources:"sources",
+    nav_sante:"Santé", h_sante:"Santé", s_sante:"L'indice, les dimensions de la mémoire, les ordonnances du docteur.",
+    sante_indice:"faits vifs, sourcés, non contestés",
+    sante_vives:"vives", sante_supplantees:"suppl.", sante_ecartees:"écartées", sante_dormantes:"dormantes", sante_sujets:"sujets", sante_faits:"faits",
+    sante_ordo:"Ordonnances du docteur", sante_aucune_ordo:"aucune ordonnance — la mémoire est saine.", sante_rien:"rien à signaler.", sante_absente:"snapshot sans bloc santé.",
+    sante_orphelins:"Orphelins", sante_contestes:"Contestés", sante_perimes:"Périmés", sante_sans_source:"Sans source",
+    sante_doublons:"Doublons", sante_echeances:"Échéances dépassées", sante_sans_activite:"Sujets sans activité", sante_sans_fait:"Sujets sans fait",
     h_reveil:"Réveil", s_reveil:"Le paquet servi à l'agent au premier tour — tel quel.",
     budget:"Budget du paquet", budget_u:"tokens / 700",
     h_faits:"Faits", s_faits:"la vérité datée, avec sa preuve.",
@@ -494,6 +524,12 @@ const I18N = {
     ph_graphe:"Search a fact: text, topic, F-…", btn_centre:"Recentre",
     g_aucun_lien:"no typed link", g_faits:"fact(s)", g_entite:"entity", g_source:"source",
     g_clique:"click a node to explore it", g_liens:"links", g_entites:"entities", g_sources:"sources",
+    nav_sante:"Health", h_sante:"Health", s_sante:"The index, the memory's dimensions, the doctor's prescriptions.",
+    sante_indice:"live facts, sourced, not contested",
+    sante_vives:"live", sante_supplantees:"sups.", sante_ecartees:"rejected", sante_dormantes:"dormant", sante_sujets:"topics", sante_faits:"facts",
+    sante_ordo:"Doctor's prescriptions", sante_aucune_ordo:"no prescription — the memory is healthy.", sante_rien:"nothing to report.", sante_absente:"snapshot without a health block.",
+    sante_orphelins:"Orphans", sante_contestes:"Contested", sante_perimes:"Expired", sante_sans_source:"No source",
+    sante_doublons:"Duplicates", sante_echeances:"Overdue deadlines", sante_sans_activite:"Idle topics", sante_sans_fait:"Topics without facts",
     h_reveil:"Wake", s_reveil:"The packet served to the agent at the first turn — verbatim.",
     budget:"Packet budget", budget_u:"tokens / 700",
     h_faits:"Facts", s_faits:"dated truth, with its proof.",
@@ -1184,6 +1220,38 @@ function construireGraphe() {
   if (!GRAPHE.sel) infoGraphe();
 }
 
+/* ---------- la santé ---------- */
+function rendreSante() {
+  const s = SNAP.sante;
+  const ind = $("#sante-indice"), dims = $("#sante-dims"), listes = $("#sante-listes"), ordo = $("#sante-ordo");
+  if (!ind) return;
+  if (!s) { ind.textContent = "—"; dims.innerHTML = ""; listes.innerHTML = "<div class='vide'>" + esc(t("sante_absente")) + "</div>"; ordo.innerHTML = ""; return; }
+  ind.textContent = s.indice;
+  dims.innerHTML = [["vives", s.vives], ["supplantees", s.supplantees], ["ecartees", s.ecartees], ["dormantes", s.dormantes], ["sujets", s.sujets], ["chaînes", s.chaines], ["faits", s.faits]]
+    .map(([k2, v]) => "<div><b>" + esc(String(v ?? 0)) + "</b>" + esc(k2 === "chaînes" ? (LANG === "en" ? "chains" : "chaînes") : t("sante_" + k2)) + "</div>").join("");
+  const blocs = [
+    ["sante_orphelins", (s.orphelins || []).map(o => o.id + " → " + o.sujet)],
+    ["sante_contestes", s.contestes || []],
+    ["sante_perimes", s.perimes || []],
+    ["sante_sans_source", s.sans_source || []],
+    ["sante_doublons", (s.doublons || []).map(d => d.a + " ⇄ " + d.b)],
+    ["sante_echeances", (s.echeances_depassees || []).map(e => e.topic + " · " + e.date)],
+    ["sante_sans_activite", (s.sujets_sans_activite || []).map(e => e.topic + " · " + e.last_touch)],
+    ["sante_sans_fait", s.sujets_sans_fait || []],
+  ].filter(([, v]) => (v || []).length);
+  listes.innerHTML = blocs.length ? blocs.map(([cle, v]) =>
+    "<div class='sante-bloc'><h3>" + esc(t(cle)) + " · " + v.length + "</h3><div class='st'>" + v.slice(0, 20).map(esc).join(" · ") + (v.length > 20 ? " …" : "") + "</div></div>").join("")
+    : "<div class='vide'>" + esc(t("sante_rien")) + "</div>";
+  const os = SNAP.ordonnances || [];
+  ordo.innerHTML = os.length ? os.map(o => {
+    const q = o.soin || {};
+    const soin = q.type === "fusionner" ? "supplanter " + (q.ancien || "") + " par " + (q.garde || "")
+      : q.type === "ecarter" ? "écarter " + (q.fait || "") + " (" + (q.motif || "") + ")"
+      : "à la main : " + (q.geste || "");
+    return "<div class='sante-bloc'><b>" + esc(o.id) + "</b> <span class='st'>" + esc(o.genre || "") + (o.applicable ? "" : " · " + (LANG === "en" ? "by hand" : "à la main")) + "</span><div>" + esc(o.constat || "") + "</div><div class='st'>" + (LANG === "en" ? "care" : "soin") + " : " + esc(soin) + "</div></div>";
+  }).join("") : "<div class='vide'>" + esc(t("sante_aucune_ordo")) + "</div>";
+}
+
 /* ---------- navigation ---------- */
 function montrer(v) {
   document.querySelectorAll(".vue").forEach(x => x.classList.toggle("active", x.id === "v-" + v));
@@ -1208,7 +1276,7 @@ function rafraichir() {
   $("#pied-ver").textContent = "v" + (SNAP.version || "?") + " · " + (SNAP.faits || []).length + " faits" + (SNAP.gen_ms != null ? " · " + SNAP.gen_ms + " ms" : "");
   const dl = $("#sujets-liste");
   if (dl) dl.innerHTML = (SNAP.sujets || []).map(s => `<option value="${esc(s.topic)}">`).join("");
-  rendreReveil(); rendreFaits(); rendreSujets(); rendreChrono(); rendreActeurs(); rendreEcheances(); rendrePrefs(); rafraichirCarte(); construireGraphe();
+  rendreReveil(); rendreFaits(); rendreSujets(); rendreChrono(); rendreActeurs(); rendreEcheances(); rendrePrefs(); rafraichirCarte(); construireGraphe(); rendreSante();
 }
 
 (function init() {

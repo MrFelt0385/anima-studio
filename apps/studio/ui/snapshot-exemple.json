@@ -196,5 +196,26 @@
     "demo"
    ]
   }
- ]
+ ],
+ "sante": {
+  "faits": 2,
+  "vives": 1,
+  "supplantees": 1,
+  "ecartees": 0,
+  "dormantes": 0,
+  "sujets": 1,
+  "orphelins": [],
+  "contestes": [],
+  "echeances_depassees": [],
+  "sujets_sans_activite": [],
+  "sujets_sans_fait": [],
+  "perimes": [],
+  "sans_source": [],
+  "doublons": [],
+  "chaines": 1,
+  "indice": 100,
+  "seuil_jours": 30,
+  "journal": "4 événement(s), chaîne valide"
+ },
+ "ordonnances": []
 }

@@ -31,7 +31,7 @@ Without a `snapshot.json` the page says « ni Tauri ni snapshot » (no Tauri, no
 in a browser that is the expected message when the file is missing. To use your own
 data instead, run `anima-studio --dump > snapshot.json` (real data — it stays local).
 
-## 3. The 10 views (left rail)
+## 3. The 11 views (left rail)
 
 | # | view id | FR | EN |
 |---|---|---|---|
@@ -45,6 +45,7 @@ data instead, run `anima-studio --dump > snapshot.json` (real data — it stays 
 | 08 | `contexte` | Contexte | Context |
 | 09 | `carte` | Carte | Map |
 | 10 | `graphe` | Graphe | Graph |
+| 11 | `sante` | Santé | Health |
 
 `←` / `→` switch views — only when focus is **not** in an input, textarea, select or
 contenteditable (fixed in `acbce06`).
@@ -70,6 +71,7 @@ contenteditable (fixed in `acbce06`).
   `#chrono-vide`, `libType(code)`, `rendreChrono()`.
 - **Faits**: search box `#q-faits` and proof-status filter.
 - **Contexte**: ask the engine a dated context, ingestion queue (`--a-faire`).
+- **Santé** (#12): the health view reads `SNAP.sante` (`anima_core::sante::rapport(...).to_json(30, &journal_msg)`) and `SNAP.ordonnances` (`docteur::diagnostiquer(...).iter().map(to_json)`). Big indice, the dimensions (vives / suppl. / écartées / dormantes / sujets / chaînes / faits), one block per non-empty list (orphelins, contestés, périmés, sans source, doublons, échéances dépassées, sujets sans activité, sujets sans fait) and the doctor's prescriptions (soin: fusionner / ecarter / à la main). Read-only for now: `--appliquer` stays CLI.
 - **Graphe** (#38): a fact at the centre, its **typed links** (`SNAP.liens`, relation written on
   the edge, e.g. `remplace`), its **entities** (`SNAP.entites`, diamonds; the entity's facts
   are listed below on click) and its **sources** (`SNAP.faits[].source`, rounded rectangles).
@@ -90,7 +92,7 @@ contenteditable (fixed in `acbce06`).
 
 ## 5. What is done / what is open
 
-**Done**: 10 views (incl. the Carte sphere #55 and the Graph #38), FR/EN, preferences, write actions, Chronologie responsive + type filter
+**Done**: 11 views (incl. the Carte sphere #55, the Graph #38 and Santé #12), FR/EN, preferences, write actions, Chronologie responsive + type filter
 with empty states, Faits search + proof filter, Contexte (dated context + ingestion queue),
 arrow-key guard.
 
@@ -98,12 +100,7 @@ arrow-key guard.
 
 - filters on **Sujets**, **Acteurs**, **Échéances** (the Chronologie filter is the model);
 - **loading state** (the snapshot can take a few seconds) and **error state**;
-- **memory health in the app — TODO**: the CLI is done on `main` (`anima sante` dimensions +
-  indice, `anima docteur` ordonnances O1… and the LLM proposals `--propositions` L1…); the
-  Studio does not show it yet. A « Santé » tab: dimensions table (indice, faits par statut,
-  sujets, périmés, doublons, sans source, contestés, orphelins) + the doctor's ordonnances;
-  the snapshot must carry `sante` and `ordonnances`. Watch out: `.panneau` is hidden while
-  the body has the class `sans-ecriture` (read-only). Spec: `docs/SANTE_MEMOIRE.md` §7–§9;
+
 - **accessibility** pass: focus order, contrast, keyboard-only walk-through FR/EN;
 - **responsive / narrow windows** on the other views;
 - **interactive ledger timeline**: supersession graph (the Chrono view lists events, no graph);

@@ -17,3 +17,5 @@ principles (files are the truth, a journal, references) and looks like no templa
 Screens (read-only, through the core): **Wake**, **Facts** (card: proof, reserves,
 contestations, provenance), **Topics**, **Timeline**, **Actors**, **Deadlines**. One more since
 (#55): **Map** — the topics as a 3D sphere, age as depth.
+
+And **Health** (#12): the indice, the dimensions, the doctor's prescriptions.

@@ -61,6 +61,15 @@ fn snapshot_value() -> Value {
     let w = wake::build_sujets(&st, &sujets_v, &today, budget, identite.as_deref());
     let reg = acteurs::charger(&h);
     let verif = j.verify();
+    let journal_msg = match &verif {
+        Ok(n) => format!("{n} événement(s), chaîne valide"),
+        Err(e) => e.clone(),
+    };
+    let sante = anima_core::sante::rapport(&st, &sujets_v, &today, 30);
+    let ordonnances: Vec<Value> = anima_core::docteur::diagnostiquer(&sante, &st, &sujets_v, &today)
+        .iter()
+        .map(|o| o.to_json())
+        .collect();
     json!({
         "version": anima_core::VERSION,
         "today": today,
@@ -76,7 +85,9 @@ fn snapshot_value() -> Value {
         "lint": facts::lint(&st),
         "gen_ms": t0.elapsed().as_millis() as u64,
         "journal_ok": verif.is_ok(),
-        "journal_msg": match verif { Ok(n) => format!("{} événement(s), chaîne valide", n), Err(e) => e },
+        "journal_msg": journal_msg.clone(),
+        "sante": sante.to_json(30, &journal_msg),
+        "ordonnances": ordonnances,
         "prefs": prefs,
         "mcp": mcp_status(),
     })
