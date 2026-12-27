@@ -101,6 +101,16 @@ sources. No relation between two facts or two entities except replacement.
 - **Measure before adopting**: run LongMemEval multi-hop with and without two-hop
   expansion; if the gain is not there, the relation stays a reading aid.
 
+**Done 27 Dec — the typed links, journal-first.** `liens::RELATIONS` holds the closed
+ontology (`depend_de`, `fait_partie_de`, `bloque`, `decoule_de`, `concerne`, `contredit`,
+`remplace`); `liens::creer` writes a `lien_cree` event (the source fact is the objet, the
+relation and the target sit in the payload) after checking the relation is known, both
+ends exist and are alive, no duplicate, and the actor has the `ecriture` authority.
+`liens::from_events` replays them and drops what a `retracte` voided. CLI:
+`anima lien <F-…> <relation> <F-…>`, `anima lien liste [--id F-…]`.
+**Not yet:** the SQLite mirror, two-hop expansion in `contexte`, the one-line links in
+the wake packet, and the LongMemEval multi-hop measure.
+
 ---
 
 ## 3. Shared state multi-agent, with permissions — the scope ladder and who may write
