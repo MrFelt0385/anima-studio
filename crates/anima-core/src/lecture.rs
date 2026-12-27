@@ -309,10 +309,11 @@ fn selection(toutes: &[Ligne], question: &str, cadre: &Cadre, k: usize) -> (Vec<
 /// Le contexte complet prêt à lire : lignes datées (anciennes → récentes) + protocole.
 pub fn contexte(evs: &[Event], question: &str, today: &str, k: usize) -> String {
     let toutes = lignes(evs);
-    contexte_de(&toutes, question, today, k)
+    let liens = crate::liens::from_events(evs);
+    contexte_de(&toutes, question, today, k, &liens)
 }
 
-/// Le contexte, limité aux faits visibles par `lecteur`.
+/// Le contexte, limité aux faits visibles par `lecteur` (expansion par les liens activée).
 pub fn contexte_pour(
     evs: &[Event],
     question: &str,
@@ -321,13 +322,69 @@ pub fn contexte_pour(
     reg: &crate::acteurs::Registre,
     lecteur: &str,
 ) -> String {
-    let toutes = lignes_pour(evs, reg, lecteur);
-    contexte_de(&toutes, question, today, k)
+    contexte_pour_avec(evs, question, today, k, reg, lecteur, true)
 }
 
-fn contexte_de(toutes: &[Ligne], question: &str, today: &str, k: usize) -> String {
+/// Idem, avec ou sans l'expansion par les liens typés (pour la mesure A/B).
+pub fn contexte_pour_avec(
+    evs: &[Event],
+    question: &str,
+    today: &str,
+    k: usize,
+    reg: &crate::acteurs::Registre,
+    lecteur: &str,
+    expansion: bool,
+) -> String {
+    let toutes = lignes_pour(evs, reg, lecteur);
+    let liens = if expansion { crate::liens::from_events(evs) } else { Vec::new() };
+    contexte_de(&toutes, question, today, k, &liens)
+}
+
+/// After the BM25 selection, adds the facts one typed link away from a picked fact
+/// (at most MAX_LIENS, no duplicate), and returns their index with the relation.
+fn etendre_par_liens(
+    toutes: &[Ligne],
+    picks: &mut Vec<usize>,
+    liens: &[crate::liens::Lien],
+) -> Vec<(usize, String)> {
+    const MAX_LIENS: usize = 5;
+    let mut par_repere: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+    for (i, l) in toutes.iter().enumerate() {
+        par_repere.entry(l.repere.as_str()).or_insert(i);
+    }
+    let mut notes: Vec<(usize, String)> = Vec::new();
+    let mut i = 0usize;
+    while i < picks.len() && notes.len() < MAX_LIENS {
+        let repere = toutes[picks[i]].repere.clone();
+        for lien in liens {
+            let vers = if lien.source == repere {
+                Some(&lien.cible)
+            } else if lien.cible == repere {
+                Some(&lien.source)
+            } else {
+                None
+            };
+            if let Some(v) = vers {
+                if let Some(&j) = par_repere.get(v.as_str()) {
+                    if !picks.contains(&j) {
+                        picks.push(j);
+                        notes.push((j, lien.relation.clone()));
+                        if notes.len() >= MAX_LIENS {
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        i += 1;
+    }
+    notes
+}
+
+fn contexte_de(toutes: &[Ligne], question: &str, today: &str, k: usize, liens: &[crate::liens::Lien]) -> String {
     let cadre = cadre(question, today);
     let (mut picks, corpus, note) = selection(&toutes, question, &cadre, k);
+    let via = etendre_par_liens(toutes, &mut picks, liens);
     match &cadre {
         Cadre::Fenetre { du, au } => picks.sort_by(|a, b| {
             let rang = |i: usize| rang_fenetre(&toutes[i].date, *du, *au);
@@ -354,9 +411,14 @@ fn contexte_de(toutes: &[Ligne], question: &str, today: &str, k: usize) -> Strin
         let l = &toutes[*i];
         let age = age_days(&l.date, today).unwrap_or(0);
         let j = jour_absolu(&l.date);
+        let marque = via
+            .iter()
+            .find(|(x, _)| x == i)
+            .map(|(_, r)| format!(" ↳ via {r}"))
+            .unwrap_or_default();
         out.push_str(&format!(
-            "- [{}] (J-{}, j{}) [{}] {} — {} ({})\n",
-            l.date, age, j, l.repere, l.sujet, l.texte, l.genre
+            "- [{}] (J-{}, j{}) [{}] {} — {} ({}){}\n",
+            l.date, age, j, l.repere, l.sujet, l.texte, l.genre, marque
         ));
     }
     out.push_str(&format!("TOTAL: {}\n", picks.len()));
@@ -430,7 +492,8 @@ pub fn contexte_large(
     k_lignes: usize,
 ) -> String {
     let toutes = lignes(evs);
-    contexte_large_de(evs, &toutes, question, today, k_sessions, k_lignes)
+    let liens = crate::liens::from_events(evs);
+    contexte_large_de(evs, &toutes, question, today, k_sessions, k_lignes, &liens)
 }
 
 /// Le contexte large, limité aux faits visibles par `lecteur`.
@@ -444,7 +507,8 @@ pub fn contexte_large_pour(
     lecteur: &str,
 ) -> String {
     let toutes = lignes_pour(evs, reg, lecteur);
-    contexte_large_de(evs, &toutes, question, today, k_sessions, k_lignes)
+    let liens = crate::liens::from_events(evs);
+    contexte_large_de(evs, &toutes, question, today, k_sessions, k_lignes, &liens)
 }
 
 fn contexte_large_de(
@@ -454,6 +518,7 @@ fn contexte_large_de(
     today: &str,
     k_sessions: usize,
     k_lignes: usize,
+    liens: &[crate::liens::Lien],
 ) -> String {
     use crate::conversations;
     let mut cadre = cadre(question, today);
@@ -478,7 +543,7 @@ fn contexte_large_de(
         .filter(|s| garde(&s.date, &cadre))
         .collect();
     if sess.is_empty() {
-        return contexte_de(toutes, question, today, k_lignes);
+        return contexte_de(toutes, question, today, k_lignes, liens);
     }
     // une ligne par segment de tour (paragraphe ou phrase), pas un tour entier
     let mut segs: Vec<Ligne> = Vec::new();
@@ -866,6 +931,25 @@ mod tests {
         assert!(c.contains("LA DERNIERE FOIS"), "{c}");
         assert!(c.contains("2026-03-20"), "la note donne la date la plus récente : {c}");
         assert!(c.contains("### SESSION 2026-03-20"), "{c}");
+    }
+
+    #[test]
+    fn l_expansion_par_les_liens_ajoute_le_voisin() {
+        let d = tmp("liens-contexte");
+        let j = Journal::in_home(&d);
+        j.add("fait_cree", "A-2", Some("F-LIA1"), Some("demo"), None, json!({"texte":"Le déploiement est prévu mardi.","valide_du":"2026-03-01"})).unwrap();
+        j.add("fait_cree", "A-2", Some("F-LIB1"), Some("demo"), None, json!({"texte":"Le serveur de recette s'appelle Zagros.","valide_du":"2026-03-01"})).unwrap();
+        j.add("lien_cree", "A-2", Some("F-LIA1"), Some("demo"), None, json!({"relation":"depend_de","cible":"F-LIB1","le":"2026-03-02"})).unwrap();
+        let evs = j.read_all().unwrap();
+        let toutes = lignes(&evs);
+        let liens = crate::liens::from_events(&evs);
+        let mut picks = vec![toutes.iter().position(|l| l.repere == "F-LIA1").unwrap()];
+        let notes = etendre_par_liens(&toutes, &mut picks, &liens);
+        assert!(notes.iter().any(|(_, r)| r == "depend_de"), "{notes:?}");
+        assert!(picks.iter().any(|&i| toutes[i].repere == "F-LIB1"));
+        let c = contexte(&evs, "déploiement", "2026-03-30", 5);
+        assert!(c.contains("F-LIB1"), "le voisin entre dans le contexte : {c}");
+        assert!(c.contains("↳ via depend_de"), "{c}");
     }
 
     /// The read-time guard: a fact superseded by another never shows up in the dated

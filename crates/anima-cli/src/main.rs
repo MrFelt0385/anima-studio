@@ -381,9 +381,10 @@ fn index_cmd(args: &[String]) {
     let _ = home::ensure_home(&h);
     match args.first().map(String::as_str) {
         Some("rebuild") => {
-            let (_, st) = etat(&h);
-            match index::rebuild(&h, &st) {
-                Ok(n) => println!("index reconstruit — {n} fait(s)"),
+            let (j, st) = etat(&h);
+            let liens = anima_core::liens::from_events(&j.read_all().unwrap_or_default());
+            match index::rebuild(&h, &st, &liens) {
+                Ok(n) => println!("index reconstruit — {n} fait(s), {} lien(s)", liens.len()),
                 Err(e) => {
                     eprintln!("anima index rebuild : {e}");
                     std::process::exit(1);
@@ -1899,7 +1900,8 @@ fn oublie_cmd(args: &[String]) {
                 cible.libelle(), r.effaces, r.restants, r.ev_ref);
             let evs = j.read_all().unwrap_or_default();
             let st = Facts::from_events(&evs);
-            match index::rebuild(&h, &st) {
+            let liens = anima_core::liens::from_events(&evs);
+            match index::rebuild(&h, &st, &liens) {
                 Ok(n) => println!("index reconstruit ({n} faits indexés)"),
                 Err(e) => eprintln!("index non reconstruit : {e}"),
             }
@@ -2244,7 +2246,8 @@ fn contexte_cmd(args: &[String]) {
         println!("{}", anima_core::lecture::contexte_large_pour(&evs, &question, &today, ks, kl, &anima_core::acteurs::charger(&h), &lecteur()));
         return;
     }
-    println!("{}", anima_core::lecture::contexte_pour(&evs, &question, &today, k, &anima_core::acteurs::charger(&h), &lecteur()));
+    let expansion = !has_flag(args, "--sans-liens");
+    println!("{}", anima_core::lecture::contexte_pour_avec(&evs, &question, &today, k, &anima_core::acteurs::charger(&h), &lecteur(), expansion));
 }
 
 fn conv_session_cmd(args: &[String]) {

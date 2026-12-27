@@ -9,8 +9,8 @@ pub fn index_path(home: &Path) -> PathBuf {
     home.join("index.sqlite")
 }
 
-/// Rebuilds the index (deletes it then recreates it).
-pub fn rebuild(home: &Path, facts: &Facts) -> Result<usize, String> {
+/// Rebuilds the index (deletes it then recreates it) — facts and typed links.
+pub fn rebuild(home: &Path, facts: &Facts, liens: &[crate::liens::Lien]) -> Result<usize, String> {
     let path = index_path(home);
     for suffix in ["", "-wal", "-shm"] {
         let _ = std::fs::remove_file(format!("{}{}", path.display(), suffix));
@@ -22,7 +22,10 @@ pub fn rebuild(home: &Path, facts: &Facts) -> Result<usize, String> {
             statut TEXT, preuve TEXT, type TEXT, valide_du TEXT, valide_jusqu_a TEXT, origines TEXT,
             espace TEXT);
          CREATE VIRTUAL TABLE faits_fts USING fts5(
-            id UNINDEXED, sujet, texte, tokenize='unicode61 remove_diacritics 2');",
+            id UNINDEXED, sujet, texte, tokenize='unicode61 remove_diacritics 2');
+         CREATE TABLE liens (src TEXT NOT NULL, rel TEXT NOT NULL, dst TEXT NOT NULL);
+         CREATE INDEX idx_liens_src ON liens (src);
+         CREATE INDEX idx_liens_dst ON liens (dst);",
     )
     .map_err(|e| e.to_string())?;
     let mut n = 0usize;
@@ -43,7 +46,48 @@ pub fn rebuild(home: &Path, facts: &Facts) -> Result<usize, String> {
         .map_err(|e| e.to_string())?;
         n += 1;
     }
+    for l in liens {
+        conn.execute(
+            "INSERT INTO liens (src, rel, dst) VALUES (?1, ?2, ?3)",
+            params![l.source, l.relation, l.cible],
+        )
+        .map_err(|e| e.to_string())?;
+    }
     Ok(n)
+}
+
+/// The links touching `id`, walked `profondeur` hops (1 or 2) in either direction:
+/// (src, rel, dst) rows, no duplicates.
+pub fn voisins(home: &Path, id: &str, profondeur: usize) -> Result<Vec<(String, String, String)>, String> {
+    let conn = Connection::open(index_path(home)).map_err(|e| e.to_string())?;
+    let mut out: Vec<(String, String, String)> = Vec::new();
+    let mut vus: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut front: Vec<String> = vec![id.to_string()];
+    for _ in 0..profondeur.max(1) {
+        let mut next: Vec<String> = Vec::new();
+        for x in &front {
+            let mut stmt = conn
+                .prepare("SELECT src, rel, dst FROM liens WHERE src = ?1 OR dst = ?1")
+                .map_err(|e| e.to_string())?;
+            let rows = stmt
+                .query_map(params![x], |r| {
+                    Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?))
+                })
+                .map_err(|e| e.to_string())?;
+            for row in rows {
+                let (s, rel, d) = row.map_err(|e| e.to_string())?;
+                if vus.insert(format!("{s}|{rel}|{d}")) {
+                    let autre = if &s == x { d.clone() } else { s.clone() };
+                    if autre != id {
+                        next.push(autre);
+                    }
+                    out.push((s, rel, d));
+                }
+            }
+        }
+        front = next;
+    }
+    Ok(out)
 }
 
 /// 4-grams of characters of a word (a word of fewer than 4 letters has none).
@@ -157,7 +201,7 @@ mod tests {
         b.texte = "Le certificat matelot de pont se passe à Bastia.".into();
         create(&j, &b).unwrap();
         let st = Facts::from_events(&j.read_all().unwrap());
-        assert_eq!(rebuild(&home, &st).unwrap(), 2);
+        assert_eq!(rebuild(&home, &st, &[]).unwrap(), 2);
         let r = search(&home, "deploiement", 5, "A-2").unwrap();
         assert_eq!(r.len(), 1);
         assert!(r[0].3.contains("15 janvier"));
@@ -171,9 +215,38 @@ mod tests {
         c.texte = "La décision du conseil est prise.".into();
         create(&j, &c).unwrap();
         let st = Facts::from_events(&j.read_all().unwrap());
-        rebuild(&home, &st).unwrap();
+        rebuild(&home, &st, &[]).unwrap();
         let r3 = search(&home, "decisions", 5, "A-2").unwrap();
         assert!(!r3.is_empty() && r3[0].3.contains("décision"), "{:?}", r3);
+    }
+
+    #[test]
+    fn voisins_walks_two_hops() {
+        let home = tmp_home("liens");
+        let j = Journal::in_home(&home);
+        let mut a = NewFact::default();
+        a.sujet = "demo".into();
+        a.texte = "Le projet Alpha dépend du module Beta.".into();
+        let (fa, _) = create(&j, &a).unwrap();
+        let mut b = NewFact::default();
+        b.sujet = "demo".into();
+        b.texte = "Le module Beta est maintenu par Camille.".into();
+        let (fb, _) = create(&j, &b).unwrap();
+        let mut c = NewFact::default();
+        c.sujet = "demo".into();
+        c.texte = "Camille part en congé le 5 janvier.".into();
+        let (fc, _) = create(&j, &c).unwrap();
+        crate::liens::creer(&j, &fa, "depend_de", &fb, "A-2").unwrap();
+        crate::liens::creer(&j, &fb, "concerne", &fc, "A-2").unwrap();
+        let evs = j.read_all().unwrap();
+        let st = Facts::from_events(&evs);
+        let liens = crate::liens::from_events(&evs);
+        rebuild(&home, &st, &liens).unwrap();
+        let v1 = voisins(&home, &fa, 1).unwrap();
+        assert_eq!(v1.len(), 1);
+        let v2 = voisins(&home, &fa, 2).unwrap();
+        assert_eq!(v2.len(), 2);
+        assert!(v2.iter().any(|(_, rel, d)| rel == "concerne" && d == &fc));
     }
 
     #[test]
@@ -190,7 +263,7 @@ mod tests {
         b.texte = "Le code du portail est 1234.".into();
         create(&j, &b).unwrap();
         let st = Facts::from_events(&j.read_all().unwrap());
-        rebuild(&home, &st).unwrap();
+        rebuild(&home, &st, &[]).unwrap();
         assert_eq!(search(&home, "coffre", 5, "A-2").unwrap().len(), 1);
         assert!(search(&home, "coffre", 5, "A-3").unwrap().is_empty(), "A-3 ne voit pas perso:A-2");
         assert_eq!(search(&home, "coffre", 5, "A-1").unwrap().len(), 1, "l'humain voit tout");
@@ -213,7 +286,7 @@ mod tests {
         b.remplace = old.clone();
         let (new, _) = create(&j, &b).unwrap();
         let st = Facts::from_events(&j.read_all().unwrap());
-        rebuild(&home, &st).unwrap();
+        rebuild(&home, &st, &[]).unwrap();
         let r = search(&home, "remboursement", 10, "A-2").unwrap();
         assert!(r.iter().all(|(id, ..)| id != &old), "revoked fact served: {:?}", r);
         assert!(r.iter().any(|(id, ..)| id == &new), "replacement missing: {:?}", r);

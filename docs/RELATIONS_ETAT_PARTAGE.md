@@ -108,8 +108,13 @@ relation and the target sit in the payload) after checking the relation is known
 ends exist and are alive, no duplicate, and the actor has the `ecriture` authority.
 `liens::from_events` replays them and drops what a `retracte` voided. CLI:
 `anima lien <F-…> <relation> <F-…>`, `anima lien liste [--id F-…]`.
-**Not yet:** the SQLite mirror, two-hop expansion in `contexte`, the one-line links in
-the wake packet, and the LongMemEval multi-hop measure.
+**Done 27 Dec (later) — the SQLite mirror and the expansion.** The index carries a
+`liens (src, rel, dst)` table (rebuilt with the facts, from the replayed links) and
+`index::voisins(home, id, hops)` walks it one or two hops in either direction.
+`lecture::contexte_de` extends the BM25 picks with up to five linked neighbours — never a
+duplicate — each shown as `↳ via <relation>`; `contexte_pour_avec(…, expansion)` and the
+CLI flag `anima contexte --sans-liens` allow an A/B. Still open: the one-line links in the
+wake packet and the LongMemEval multi-hop measure (#27, after the 500-question run).
 
 ---
 
