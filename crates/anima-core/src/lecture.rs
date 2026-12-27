@@ -20,11 +20,44 @@ pub struct Ligne {
     pub genre: &'static str,
 }
 
+/// Radical léger FR + EN (pluriel, -s/-es, -ed/-ing, -ment) — sans dictionnaire.
+/// L'index FTS fait son propre travail (4-grams) ; BM25, lui, comparait des mots
+/// entiers : « watering » ne trouvait pas toujours « water » selon le sens.
+fn radical(w: &str) -> String {
+    let n = w.chars().count();
+    let coupe = |suf: &str, min: usize| -> Option<String> {
+        if w.ends_with(suf) && n >= min {
+            Some(w[..w.len() - suf.len()].to_string())
+        } else {
+            None
+        }
+    };
+    if let Some(x) = coupe("ments", 8) {
+        return x;
+    }
+    if let Some(x) = coupe("ment", 7) {
+        return x;
+    }
+    if let Some(x) = coupe("ing", 6) {
+        return x;
+    }
+    if let Some(x) = coupe("ed", 5) {
+        return x;
+    }
+    if let Some(x) = coupe("es", 6) {
+        return x;
+    }
+    if let Some(x) = coupe("s", 4) {
+        return x;
+    }
+    w.to_string()
+}
+
 fn mots(s: &str) -> Vec<String> {
     s.to_lowercase()
         .split(|c: char| !c.is_alphanumeric())
         .filter(|w| w.chars().count() >= 3)
-        .map(|w| w.to_string())
+        .map(|w| radical(w))
         .collect()
 }
 
@@ -1030,6 +1063,23 @@ mod tests {
         let c = contexte(&evs, "déploiement", "2026-03-30", 5);
         assert!(c.contains("F-LIB1"), "le voisin entre dans le contexte : {c}");
         assert!(c.contains("↳ via depend_de"), "{c}");
+    }
+
+    #[test]
+    fn le_radical_rapproche_les_formes_fléchies() {
+        assert_eq!(radical("watering"), "water");
+        assert_eq!(radical("plants"), "plant");
+        assert_eq!(radical("décisions"), "décision");
+        assert_eq!(radical("décision"), "décision");
+        assert_eq!(radical("moved"), "mov");
+        // et bout en bout : la question conjuguée trouve le fait
+        let d = tmp("radical");
+        let j = Journal::in_home(&d);
+        j.add("fait_cree", "A-2", Some("F-RAD1"), Some("jardin"), None, json!({"texte":"water the basil every week","valide_du":"2026-03-05"})).unwrap();
+        let evs = j.read_all().unwrap();
+        let t = lignes(&evs);
+        let p = bm25(&t, "when did I water the plants?", 3);
+        assert!(p.iter().any(|&i| t[i].repere == "F-RAD1"), "BM25 retrouve le fait par le radical");
     }
 
     #[test]

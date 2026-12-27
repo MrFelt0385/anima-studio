@@ -123,8 +123,10 @@ Left, in order of expected impact:
   systems does not.
 - **Bench harness for the user's own vault — à finir.** `anima-bench` (stage 0, Rust) and
   the Python bench are published; running LongMemEval on one's own data is still manual.
-- **Multilingual stemming — à finir.** The index already uses 4-grams (language-free); no
-  smarter multilingual stemming.
+- **Multilingual stemming — done 27 Dec.** `lecture::radical` strips a light suffix set
+  (FR + EN: plural -s/-es, -ed, -ing, -ment) from the query words before BM25 — the FTS
+  index keeps its own language-free 4-grams. No dictionary: `watering` and `water` meet,
+  `décisions` and `décision` meet. Measured with the 500-question run.
 
 ## Query expansion — measured, not adopted
 
