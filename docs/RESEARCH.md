@@ -334,3 +334,16 @@ majority answer; judged with the official prompt.
   (voting is always triggered); the reader is not stable on answers it got right.
   **Rejected as a lever** — a cast vote loses on the successes more than it gains on the
   failures. Cost 1.22 $.
+
+
+## T6 — tool-using planner–reader loop (27 Dec, stage 1)
+
+The 75 v82 failures: same context, same table, same answer prompt, same judge, plus a
+planner that could call up to 2 tools per round for 2 rounds (`chercher` / `compter` /
+`date`), then the table and the answer were recomposed with the tool results.
+
+**15/75 = 0.200** — but the planner asked for a tool on only **8/75** questions:
+**2/8 with tools** (25 %) vs **13/67 without tools** (19 %, purely re-judging noise —
+re-running the same prompt at T=0 flips the judge on ~17 % of the questions sitting on
+the boundary). No measurable effect; the planner rarely sees that something is missing.
+Cost 0.53 $.
