@@ -94,6 +94,10 @@ LongMemEval_S, 500 questions, full haystack (reader: DeepSeek v4.1 flash).
 | **Through the engine's own context** | **0.840** (420/500) |
 | Oracle context — the ceiling | 0.858 |
 
+The engine's context costs **19,700 tokens per question against 122,300 for the full
+haystack** — **84 % fewer input tokens** at 0.840 (chars ÷ 4 on both sides,
+`bench/scripts/cout_contexte.py`).
+
 That 0.840 is read through the engine's own context; a self-judged run sits above the
 third-party re-score, which is also published. Every hypothesis — the ones that worked
 and the ones that did not — is written down, with its number, in
