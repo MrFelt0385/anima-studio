@@ -287,3 +287,35 @@ we measured — and where it does not.
 - **Still to read:** Letta « Why memory isn't a plugin »; Anthropic « context
   engineering » (context rot); Google « sleep framework » (weights = shared knowledge,
   token-space text = yours).
+
+
+## v82 — the engine after the 27/12 additions (full 500, 27 Dec)
+
+Configuration: `anima contexte --large --today <date>` on main — entities, stemming,
+preferences, temporal window, date and occurrence registries, local occurrences
+(Qwen3.5-9B, 46 per question) — two-pass reader, judge = reader model, official prompt.
+
+**425/500 = 0.850** (v68: 420/500 = 0.840; +5). By type: knowledge-update 73/78 (0.936, −2)
+· multi-session 95/133 (0.714, +3) · single-session-assistant 51/56 (0.911, −4) ·
+single-session-preference 22/30 (0.733, +3) · single-session-user 68/70 (0.971, 0) ·
+temporal 116/133 (0.872, +5). Paired: 33 gained / 28 lost — net +5, inside the noise.
+Cost 2.45 $; context 76,621 chars ≈ 19,200 tokens per question.
+
+Third-party judges on the same answers: **Claude Sonnet 5.6 385/500 = 0.770**
+(preference 2/30) · **Gemini 4 Neon 406/500 = 0.812** (preference 12/30). Gemini needs
+`max_tokens ≥ 400`: with 80 the reasoning fills the budget and 462/500 answers come back
+empty (that first run cost 0.94 $ for nothing).
+
+**Oracle, current protocol** (gold sessions only, same reader, same two-pass):
+**457/500 = 0.914** — knowledge-update 76/78 · multi-session 110/133 (0.827) ·
+assistant 56/56 · preference 24/30 (0.800) · user 68/70 · temporal 123/133 (0.925).
+The old 0.858 oracle predates the evidence table: the ceiling of today's protocol is
+0.914, and the engine is 32 questions below it (15 of the gap in multi-session).
+
+Two targeted prompts on the exact v82 context (one change each):
+- preference, SYS_REC (v73c): **29/30** vs 22/30 standard → +7;
+- counting, SYS_COMPTE (v80) on the 38 counting failures: **9/38 recovered** → +9.
+
+Projection if both were routed: 425 + 7 + 9 = **441/500 = 0.882** (upper bound, not a
+measure). Costs: T1 2.45 $ · Claude 0.38 · Gemini 1.40 · oracle 1.41 · T3 0.07 · T4 0.19
+(+0.94 lost on the broken Gemini run).
