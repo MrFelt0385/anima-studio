@@ -239,3 +239,22 @@ the window in code.
   wants 3. Executing the spec exposes it, but does not fix it: the event predicate is the
   bottleneck (as TallyMem reports for its residual errors).
 - Next: a ledger of *typed* events (what our local ingestion produces), not phrases.
+
+## 27 Dec — the levers campaign (full detail in docs/RESEARCH.md)
+
+- **v82 (full 500): 425/500 = 0.850** (standard prompts; +5 vs 0.840, inside the noise).
+  Third-party judges: Claude 0.770, Gemini 0.812.
+- **Oracle, current protocol: 457/500 = 0.914** — the ceiling; gap = 32 questions
+  (47 oracle-only minus 15 engine-only), 22 of the 47 are counting.
+- **T3 preference: SYS_REC → 29/30** (vs 22/30). **T4 counting: SYS_COMPTE → 9/38**
+  on the failures, but flat on the full 212 (174 → 174).
+- **T5 vote best-of-3: rejected** (gains on failures +13/75, losses on successes −6/100 →
+  projected 0.825). **T6 planner–reader loop: no effect** (tools on 8/75). **T8 entity
+  expansion: +4/133, p = 0.29** (not demonstrated).
+- **Routing: preference router exact (30/30, 0 FP); counting router has no gain.**
+  v91 (routed): **429/500 = 0.858** — Claude 0.780, Gemini 0.818.
+- **T7 strong reader (Claude Sonnet 5.6) on the same context: 42/75 failures recovered,
+  59/60 successes kept → projected 0.920.** The reader is the bottleneck; escalation
+  (strong reader on low-confidence questions) needs a confidence signal, not built.
+- Next: escalation's confidence signal; counting (212 q, 0.821); multi-session (0.699);
+  the preference rubric for third-party judges (#44).
