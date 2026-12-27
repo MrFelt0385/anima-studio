@@ -34,9 +34,10 @@ a local-first journal whose chain verifies offline.
    « Start » block in the README would lower the first step. *Card: « install script +
    quick start in the README ».*
 4. **LoCoMo as a second public bench.** Our 500 is LongMemEval; their numbers are LoCoMo
-   (1,540 questions). Running LoCoMo would make our claim comparable to their table — and
-   catch a benchmark-specific overfit. *Card: « Bench: run LoCoMo 1,540 and publish the
-   table ».*
+   (1,540 questions). LoCoMo is already in the bench corpus (`bench-publics/locomo10.json`,
+   `locomo_ablation.py`, `locomo_full_lignes.jsonl`) → re-run it under the same protocol
+   and publish the table next to theirs, to catch a benchmark-specific overfit. *Card:
+   « Bench: LoCoMo under the current protocol, publish the table ».*
 5. **The memory graph, visual.** Node → sources, zoom, card. That is front work (the FRONT
    branch owns it) — note it for whoever takes the front. *Card (Front): « Memory graph
    view — facts → links/entities → sources ».*
