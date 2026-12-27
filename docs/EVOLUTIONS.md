@@ -114,14 +114,10 @@ Left, in order of expected impact:
   proposed as a `Fusionner` ordonnance. It proposes and writes nothing without
   `anima reve --appliquer <id>` (the journal stays the truth). *Still for later:* anchor
   summaries (they need a model), and a scheduled night pass.
-- **Memory health in the app — to build (front TODO).** The CLI is done on `main`:
-  `anima sante` (dimensions + indice), `anima docteur` (ordonnances O1…, `--appliquer`),
-  `--dossier` and `--propositions` (LLM tier under validation, `bench/scripts/docteur_llm.py`).
-  The Studio UI does not show it yet. TODO (ui): a « Santé » tab — dimensions table (indice,
-  faits par statut, sujets, périmés, doublons, sans source, contestés, orphelins) and the
-  doctor's ordonnances; the snapshot must carry `sante` (Sante::to_json) and `ordonnances`
-  (diagnostiquer → to_json). Watch out: `.panneau` is hidden while the body has the class
-  `sans-ecriture`. Spec: docs/SANTE_MEMOIRE.md §7–§9 (on `main`).
+- **Memory health in the app — done 27 Dec (#12).** The CLI (`anima sante`, `anima docteur`,
+  `--dossier`, `--propositions`) and the Studio « Santé » tab — indice, dimensions table,
+  checklists, the doctor's ordonnances — the snapshot carries `sante` (Sante::to_json) and
+  `ordonnances` (diagnostiquer → to_json). Spec: docs/SANTE_MEMOIRE.md §7–§9.
 - **Temporal algebra in the engine — done (26 Dec).** Date translator (windows, civil
   periods, Reichenbach reference time, relative weekdays, weekday sets, approximate
   durations, calendar months), wired into the reader as a bias, calendar index. Design and

@@ -1,8 +1,8 @@
 # ANIMA Studio — front-end guide
 
 Everything a contributor needs to work on the interface: where it lives, what is already
-there to reuse, what is still open, and the rules not to break. This file lives on the
-`front` branch — the working branch for UI work.
+there to reuse, what is still open, and the rules not to break. This file lives on `main`
+— the `front` branch was fast-forwarded into it on 27 Dec 2026.
 
 ## 1. Where things are
 
@@ -127,8 +127,7 @@ arrow-key guard.
 
 ## 7. Working here
 
-- The front has its own branch: **`front`**. Open pull requests against `front`
-  (fork → branch → PR), except a one-line fix which can go to `main`.
-- From an up-to-date `front`: `sh scripts/branche.sh feat/<subject>`.
-- When a batch is tested, `front` is merged into `main` (the released branch).
+- **`main`** is the only branch now (`front` was merged into it on 27 Dec 2026). Open pull
+  requests against `main` (fork → branch → PR); `sh scripts/branche.sh feat/<subject>`
+  still cuts a feature branch.
 - Add your name to the **Contributors** section of the README in the same PR.

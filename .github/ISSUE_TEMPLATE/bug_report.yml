@@ -1,0 +1,40 @@
+name: Bug report
+description: Something is wrong or surprising in ANIMA (CLI, core, Studio, bench).
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `anima --version` (or the Studio version in the footer).
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where
+      options:
+        - CLI (anima …)
+        - Studio (desktop app)
+        - MCP server
+        - anima-bench
+        - Core library
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: Command or click, what you expected, what you got (paste the message).
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction
+      description: Smallest home / journal / vault that shows it. Never paste private memory content — redact it.
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: OS and version, Rust toolchain if built from source (macOS / Linux / Windows).

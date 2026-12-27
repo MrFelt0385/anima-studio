@@ -5,11 +5,11 @@ several tuning choices; auditing a state about to move would be redone).
 
 A quick static pass was taken before, for the record (12:25, `main` = `c4cc479`):
 
-- 42 `.rs` files, **15 287 lines**;
+- 46 `.rs` files, **16 118 lines**;
 - **0 `unsafe`**;
-- **557 `unwrap()`** (to be broken down: tests vs read paths);
-- **40 clippy warnings** (`anima-core` + `anima-cli`);
-- LICENSE present, CI green, 170 core tests + 12 CLI tests (2 + 8 + 2).
+- **610 `unwrap()`** (~128 outside `#[cfg(test)]` blocks);
+- **118 clippy warnings** (`--workspace --all-targets`);
+- LICENSE present, CI green, 185 core tests + 11 CLI tests (mcp 8, verify 2, ingestion 1) + bench 3 + studio 1.
 
 ## 1. The audit grid
 
@@ -42,7 +42,7 @@ A quick static pass was taken before, for the record (12:25, `main` = `c4cc479`)
 
 ### 1.3 Tests
 
-- What the 170 tests cover (read guard, spaces, retraction, links, entities,
+- What the 185 tests cover (read guard, spaces, retraction, links, entities,
   preferences, dream, import, locks, dormants…) and what they do not (import merge,
   malformed inputs, MCP, CLI integration beyond the 12).
 - A coverage measure if a tool is available (`cargo llvm-cov`), otherwise a manual map.

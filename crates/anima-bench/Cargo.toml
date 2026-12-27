@@ -2,6 +2,7 @@
 name = "anima-bench"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 description = "ANIMA Studio benches — reproducible stage 0 (LongMemEval_S, BM25, no LLM, no key)"
 

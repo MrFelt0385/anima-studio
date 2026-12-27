@@ -1,0 +1,21 @@
+name: Feature or idea
+description: A missing capability, an improvement, or a question about behaviour.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is missing or annoying
+      description: The situation, what you tried, what it cost you.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you would like
+      description: The form you imagine (command, view, behaviour), if you have one.
+  - type: textarea
+    id: free
+    attributes:
+      label: Could it be done without a model?
+      description: ANIMA's core is deterministic; say whether this needs an LLM or not.
