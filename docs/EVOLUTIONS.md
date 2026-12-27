@@ -116,3 +116,19 @@ verbs) to the question so the BM25 reaches turns that share no word with it
 **Measured (26 Dec, 24 framed questions).** Keyword-in-context 21/24 → 22/24; reader score
 18.0/24 over six passes against 17.14/24 over seven (permutation p = 0.23 — not proven).
 No BM25-weakness trigger found. Details: `docs/RESEARCH.md`.
+
+## Graph engineering — the shared state (Dec 2026)
+
+A compiled note — « Graph Engineering: The Andrew Ng Playbook » (12 pages, independently
+compiled, not by Ng; built on the DeepLearning.AI + Neo4j + Google ADK *Agentic Knowledge
+Graphs* course, July 2026) — puts it plainly: *a loop externalizes revision, a chain
+externalizes task order, a network externalizes role specialization, and a graph
+externalizes shared state and relationships*. When several workers must preserve facts
+across sessions, coordinate without copying transcripts and explain why a result changed,
+the system needs a durable information layer.
+
+That layer is our journal and our proof chain: the answer to « why did a result change? »
+already exists (`anima why`, the supersession chain), and facts carry provenance and a
+proof level. What is not built yet: typed relations between entities (issue #10), a
+supersession graph view (issue #17), and the multi-agent shared state with permissions
+(issue #13). Their answer is Neo4j; ours stays the journal — no graph database.
