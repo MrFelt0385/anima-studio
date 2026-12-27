@@ -21,6 +21,10 @@ ANIMA Studio is a small, local, free **memory engine** for AI assistants: a Rust
 Markdown notes, like your own vault — and every fact is a dated, hash-chained event in a
 journal you can audit line by line. **No account, no cloud, no API key, no LLM in the core.**
 
+It borrows from human memory the way a neuron model borrows from the brain: inspired by it,
+and far simpler than the real thing. What it keeps is what can be checked — a date, a proof,
+a line in the chain.
+
 ## Why now
 
 In Obsidian's own survey ([State of Obsidian 2026](https://obsidian.md/2026/), 3,785
