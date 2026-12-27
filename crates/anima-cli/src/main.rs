@@ -56,7 +56,7 @@ fn usage() {
     println!("  anima fait contrat <REF> [--off] — contrat de preuve : ce fait est toujours servi dans le wake");
     println!("  anima import <faits.json> [--source s:…] — réimporte des faits (format de `anima export --format json`)");
     println!("  anima import journal <fichier.json> — relit un export `anima-journal` (v1) dans un ANIMA_HOME vide ; chaîne vérifiée avant écriture");
-    println!("  anima import chatgpt|claude <conversations.json> [--sujet S] · claude-code <fichier|dossier> — importe un historique");
+    println!("  anima import chatgpt|claude|gemini <conversations.json> [--sujet S] · claude-code|notion <fichier|dossier> — importe un historique");
     println!("  anima --version");
 }
 
@@ -1898,6 +1898,19 @@ fn import_submit(j: &Journal, sujet: &str, source: &str, ts: &str, texte: &str, 
     }
 }
 
+fn files_md(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+    if let Ok(rd) = std::fs::read_dir(dir) {
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                files_md(&p, out);
+            } else if p.extension().map(|x| x == "md").unwrap_or(false) {
+                out.push(p);
+            }
+        }
+    }
+}
+
 fn files_jsonl(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
     if let Ok(rd) = std::fs::read_dir(dir) {
         for e in rd.flatten() {
@@ -1940,6 +1953,18 @@ fn import_conv_cmd(kind: &str, args: &[String]) {
                 convs.push(anima_core::import::claude_code(&txt, &stem, &stem));
             }
         }
+    } else if kind == "notion" {
+        let p = std::path::Path::new(&path);
+        let mut files: Vec<std::path::PathBuf> = Vec::new();
+        if p.is_dir() { files_md(p, &mut files); } else { files.push(p.to_path_buf()); }
+        files.sort();
+        for f in files {
+            if let Ok(txt) = std::fs::read_to_string(&f) {
+                let stem = f.file_stem().and_then(|s| s.to_str()).unwrap_or("page").to_string();
+                let titre = anima_core::import::notion_title(&stem);
+                convs.push(anima_core::import::notion(&txt, &stem, &titre));
+            }
+        }
     } else {
         let raw = match std::fs::read_to_string(&path) {
             Ok(t) => t,
@@ -1949,7 +1974,13 @@ fn import_conv_cmd(kind: &str, args: &[String]) {
             Ok(v) => v,
             Err(e) => { eprintln!("anima import {kind} : JSON invalide — {e}"); std::process::exit(1); }
         };
-        let r = if kind == "chatgpt" { anima_core::import::chatgpt(&v) } else { anima_core::import::claude(&v) };
+        let r = if kind == "chatgpt" {
+            anima_core::import::chatgpt(&v)
+        } else if kind == "gemini" {
+            anima_core::import::gemini(&v)
+        } else {
+            anima_core::import::claude(&v)
+        };
         match r {
             Ok(c) => convs = c,
             Err(e) => { eprintln!("anima import {kind} : {e}"); std::process::exit(1); }
@@ -1975,7 +2006,7 @@ fn import_conv_cmd(kind: &str, args: &[String]) {
 /// Each fact goes through the arbiter: no duplicate, no fact without a source.
 fn import_cmd(args: &[String]) {
     if let Some(first) = args.first() {
-        if first == "chatgpt" || first == "claude" || first == "claude-code" {
+        if first == "chatgpt" || first == "claude" || first == "claude-code" || first == "gemini" || first == "notion" {
             return import_conv_cmd(first, &args[1..]);
         }
         if first == "journal" {
