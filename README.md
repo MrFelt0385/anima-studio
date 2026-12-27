@@ -8,7 +8,7 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Rust](https://img.shields.io/badge/Rust-stable-000?logo=rust&logoColor=white)
-![Status](https://img.shields.io/badge/status-v0.1.0--alpha.7-orange)
+![Status](https://img.shields.io/badge/status-v0.1.0--alpha.8-orange)
 
 </div>
 
@@ -41,6 +41,9 @@ See [Who it is for](https://github.com/MrFelt0385/anima-studio/wiki/Who-it-is-fo
   traceability and gives one number; `anima docteur` writes the prescription.
 - **It plugs into your tools.** An MCP server out of the box — Claude Code, Cursor,
   Claude Desktop.
+- **Several agents, one memory, with rules.** Each actor has its rights; a private space
+  (`perso:<actor>`) stays private, promotion and retraction go through the human, and
+  typed links (`depend_de`, `bloque`…) tie facts together — all events in the same journal.
 
 ## Five principles
 
@@ -106,6 +109,7 @@ and the ones that did not — is written down, with its number, in
 - [Benchmark and research](https://github.com/MrFelt0385/anima-studio/wiki/Benchmark-and-research) · [LME priorities](https://github.com/MrFelt0385/anima-studio/wiki/LME-priorities) · [Judge tiers](https://github.com/MrFelt0385/anima-studio/wiki/Judge-tiers)
 - [Research notes](https://github.com/MrFelt0385/anima-studio/wiki/Research-notes) · [Memory health — research](https://github.com/MrFelt0385/anima-studio/wiki/Memory-health-research) · [Time algebra](https://github.com/MrFelt0385/anima-studio/wiki/Time-algebra)
 - [Dogfood and checks](https://github.com/MrFelt0385/anima-studio/wiki/Dogfood-and-checks)
+- [Relations and shared state](https://github.com/MrFelt0385/anima-studio/wiki/Relations-and-shared-state) — typed relations, supersession, shared state with permissions
 
 ## Repository map
 
@@ -119,7 +123,7 @@ scripts/             install.sh, dogfood.sh, mcp_smoke.py, verif_post_update.py
 bench/               bench runners and per-question logs (bench/logs)
 docs/                VISION, RESEARCH, SANTE_MEMOIRE, ALGEBRE_TEMPS, LME_PRIORITES,
                      JUGE_TIERS, EVOLUTIONS, DOGFOOD, PLAN_V1, UX_REVIEW, PARITE_PLUGIN,
-                     TEMPS_REFERENCES, ARTICLE_X, assets
+                     TEMPS_REFERENCES, RELATIONS_ETAT_PARTAGE, ARTICLE_X, assets
 ```
 
 ## Come and build it with us 🛠️
