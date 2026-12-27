@@ -72,6 +72,14 @@ explicit, dated preference.
 **Problems.** Defining what counts as a preference (a taste vs a one-off choice),
 and avoiding a flood of soft statements.
 
+**Done 27 Dec.** `preferences::from_events` reads the **user** turns and returns one dated
+sentence per preference marker (« je préfère », « j'aime mieux », « I prefer », « I hate »,
+« my favorite »…, word-bounded, French and English). They enter `lecture::lignes` as lines
+of genre `preference`, so BM25 chooses them like any fact (simple context, and the
+OBSERVATIONS block of the large context). CLI: `anima preferences`. Derived at read time,
+nothing stored; writing them back as `TypeFait::Preference` facts is left for later if a
+measure justifies it.
+
 ## 6. From the external review (Grok, 26 Dec) — what is left
 
 Already in the repo, so not repeated: the MCP server (`anima mcp`) with ready-to-paste configs

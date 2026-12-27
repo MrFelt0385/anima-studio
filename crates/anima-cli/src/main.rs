@@ -1383,6 +1383,22 @@ fn lien_cmd(args: &[String]) {
     }
 }
 
+/// `anima preferences` — les phrases de préférence extraites des tours de l'utilisateur.
+fn preferences_cmd() {
+    let h = home::anima_home();
+    let j = Journal::in_home(&h);
+    let evs = j.read_all().unwrap_or_default();
+    let ps = anima_core::preferences::from_events(&evs);
+    if ps.is_empty() {
+        println!("(aucune préférence)");
+        return;
+    }
+    for p in &ps {
+        println!("- [{}] ({}) {}", p.date, p.marque, p.texte);
+    }
+    println!("{} préférence(s)", ps.len());
+}
+
 /// `anima entites [--sujet S]` — the entity index (derived from the living facts).
 /// `anima entite <name>` — the facts that mention it.
 /// `anima entite alias <alias> <canonical>` — declare that two names are one.
@@ -2404,6 +2420,7 @@ fn main() {
         Some("search") => search_cmd(&args[1..]),
         Some("lien") => lien_cmd(&args[1..]),
         Some("entites") | Some("entite") => entites_cmd(&args[1..]),
+        Some("preferences") | Some("preference") => preferences_cmd(),
         Some("stats") => stats_cmd(),
         Some("export") => export_cmd(&args[1..]),
         Some("projeter") => projeter_cmd(&args[1..]),

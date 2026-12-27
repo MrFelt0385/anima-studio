@@ -28,17 +28,37 @@ fn mots(s: &str) -> Vec<String> {
         .collect()
 }
 
-/// Toutes les lignes datées du magasin : faits vivants + occurrences.
+/// Les préférences extraites des tours de l'utilisateur (une ligne datée par phrase).
+pub fn lignes_preferences(evs: &[Event]) -> Vec<Ligne> {
+    crate::preferences::from_events(evs)
+        .into_iter()
+        .map(|p| Ligne {
+            date: p.date,
+            sujet: "preference".into(),
+            texte: p.texte,
+            repere: p.session,
+            genre: "preference",
+        })
+        .collect()
+}
+
+/// Toutes les lignes datées du magasin : faits vivants + occurrences + préférences.
 pub fn lignes(evs: &[Event]) -> Vec<Ligne> {
     let f = Facts::from_events(evs);
-    lignes_de(&f, evs)
+    let mut out = lignes_de(&f, evs);
+    out.extend(lignes_preferences(evs));
+    out.sort_by(|a, b| a.date.cmp(&b.date).then(a.repere.cmp(&b.repere)));
+    out
 }
 
 /// The same lines, restricted to the facts `lecteur` may see (shared + its private
 /// space; a `humain` actor sees everything).
 pub fn lignes_pour(evs: &[Event], reg: &crate::acteurs::Registre, lecteur: &str) -> Vec<Ligne> {
     let f = Facts::from_events(evs).pour(reg, lecteur);
-    lignes_de(&f, evs)
+    let mut out = lignes_de(&f, evs);
+    out.extend(lignes_preferences(evs));
+    out.sort_by(|a, b| a.date.cmp(&b.date).then(a.repere.cmp(&b.repere)));
+    out
 }
 
 fn lignes_de(f: &Facts, evs: &[Event]) -> Vec<Ligne> {
@@ -1010,6 +1030,21 @@ mod tests {
         let c = contexte(&evs, "déploiement", "2026-03-30", 5);
         assert!(c.contains("F-LIB1"), "le voisin entre dans le contexte : {c}");
         assert!(c.contains("↳ via depend_de"), "{c}");
+    }
+
+    #[test]
+    fn le_contexte_sert_les_preferences_extraites() {
+        let d = tmp("pref-contexte");
+        let j = Journal::in_home(&d);
+        let t = vec![crate::conversations::Tour {
+            role: "user".into(),
+            texte: "I prefer tea over coffee in the morning.".into(),
+        }];
+        crate::conversations::ajouter(&j, "2023-05-20", "s1", "perso", &t, "s:test").unwrap();
+        let evs = j.read_all().unwrap();
+        let c = contexte(&evs, "what do I prefer to drink?", "2023-05-30", 5);
+        assert!(c.contains("I prefer tea"), "la préférence est servie : {c}");
+        assert!(c.contains("preference"), "{c}");
     }
 
     #[test]
