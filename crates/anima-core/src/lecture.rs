@@ -651,6 +651,9 @@ fn contexte_large_de(
             choisi.map(|i| segs[i].date.clone()).unwrap_or_default()
         );
     }
+    // expansion par entités (co-mention) : un segment qui partage un nom propre avec un
+    // segment retenu entre dans le contexte (le cas du banc : des sessions, ni faits ni liens).
+    let via_e = etendre_par_entites(&segs, &mut picks);
     let mut compte: HashMap<String, usize> = HashMap::new();
     for &i in &picks {
         *compte.entry(segs[i].repere.clone()).or_insert(0) += 1;
@@ -746,12 +749,18 @@ fn contexte_large_de(
     idx.sort_by(|a, b| segs[*a].date.cmp(&segs[*b].date));
     for i in idx {
         let l = &segs[i];
+        let marque = via_e
+            .iter()
+            .find(|(x, _)| *x == i)
+            .map(|(_, n)| format!(" ↳ via entite {n}"))
+            .unwrap_or_default();
         out.push_str(&format!(
-            "- [{}] (J-{}, j{}) {}\n",
+            "- [{}] (J-{}, j{}) {}{}\n",
             l.date,
             age_days(&l.date, today).unwrap_or(0),
             jour_absolu(&l.date),
-            l.texte
+            l.texte,
+            marque
         ));
     }
     out.push_str(&format!("TOTAL: {}\n\n", picks.len()));
@@ -881,6 +890,18 @@ mod tests {
         assert!(c.contains("arrosez-le") || c.contains("Arrosez-le"));
         assert!(c.contains("TOTAL:"));
         assert!(c.contains("PROTOCOLE — DEUX PASSES"));
+    }
+
+    #[test]
+    fn le_contexte_large_etend_par_entite() {
+        let d = tmp("large-entites");
+        let j = Journal::in_home(&d);
+        let t = |x: &str| vec![crate::conversations::Tour { role: "user".into(), texte: x.into() }];
+        crate::conversations::ajouter(&j, "2023-05-20", "s1", "jardin", &t("Camille a relancé Zagros ce matin."), "s:test").unwrap();
+        crate::conversations::ajouter(&j, "2023-05-21", "s2", "tech", &t("Zagros tourne sous Debian."), "s:test").unwrap();
+        let evs = j.read_all().unwrap();
+        let c = contexte_large(&evs, "Camille", "2023-05-30", 12, 1);
+        assert!(c.contains("via entite Zagros"), "le segment co-mentionné est marqué : {c}");
     }
 
     #[test]

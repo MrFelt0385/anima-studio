@@ -24,6 +24,16 @@ const DEBUT: &[&str] = &[
     "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche", "janvier", "fevrier",
     "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre",
     "decembre",
+    // English function words — the bench is in English
+    "the", "a", "an", "i", "you", "we", "they", "he", "she", "it", "my", "your", "our", "his",
+    "her", "their", "this", "that", "these", "those", "yes", "no", "well", "so", "and", "but", "or",
+    "if", "when", "what", "why", "how", "who", "which", "there", "here", "then", "now", "today",
+    "yesterday", "tomorrow", "ok", "okay", "hi", "hello", "sure", "thanks", "thank", "please",
+    "also", "just", "not", "do", "did", "does", "have", "has", "had", "was", "were", "are", "is",
+    "be", "been", "will", "would", "can", "could", "should", "may", "might", "must", "let", "its",
+    "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "january",
+    "february", "march", "april", "june", "july", "august", "september", "october", "november",
+    "december",
 ];
 
 /// Normalised key: lowercase, accents dropped, alphanumerics only.
