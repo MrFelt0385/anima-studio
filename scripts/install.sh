@@ -11,8 +11,7 @@ case "$OS:$ARCH" in
   Darwin:arm64)   TRIPLE="aarch64-apple-darwin" ;;
   Darwin:x86_64)  TRIPLE="x86_64-apple-darwin" ;;
   Linux:x86_64)   TRIPLE="x86_64-unknown-linux-gnu" ;;
-  Linux:aarch64)  TRIPLE="aarch64-unknown-linux-gnu" ;;
-  *) echo "anima: unsupported platform $OS $ARCH" >&2; exit 1 ;;
+  *) echo "anima: no prebuilt archive for $OS $ARCH — build from source: cargo build --release && cp target/release/anima ~/.local/bin/" >&2; exit 1 ;;
 esac
 
 URL="https://github.com/$REPO/releases/latest/download/anima-$TRIPLE.tar.gz"
