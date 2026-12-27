@@ -8,6 +8,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() || args[0] == "-h" || args[0] == "--help" {
         eprintln!("usage : anima-bench lme <longmemeval_s_cleaned.json> [--ngram] [--limit N] [--ks 1,3,6,9,18]");
+        eprintln!("        anima-bench vault <dossier> [--limit N] [--ks 1,3,6,9,18] [--question titre|corps]");
         return;
     }
     match args[0].as_str() {
@@ -49,6 +50,50 @@ fn main() {
                 }
                 Err(e) => {
                     eprintln!("anima-bench: {e}");
+                    std::process::exit(1);
+                }
+            }
+        }
+        "vault" => {
+            let dir = args.get(1).cloned().unwrap_or_default();
+            if dir.is_empty() {
+                eprintln!("usage : anima-bench vault <dossier> [--limit N] [--ks 1,3,6,9,18] [--question titre|corps]");
+                return;
+            }
+            let limit = args
+                .iter()
+                .position(|a| a == "--limit")
+                .and_then(|i| args.get(i + 1))
+                .and_then(|s| s.parse::<usize>().ok());
+            let ks: Vec<usize> = args
+                .iter()
+                .position(|a| a == "--ks")
+                .and_then(|i| args.get(i + 1))
+                .map(|s| s.split(',').filter_map(|x| x.trim().parse().ok()).collect())
+                .unwrap_or_else(|| vec![1, 3, 6, 9, 18]);
+            let mode = args
+                .iter()
+                .position(|a| a == "--question")
+                .and_then(|i| args.get(i + 1))
+                .cloned()
+                .unwrap_or_else(|| "titre".to_string());
+            let t0 = std::time::Instant::now();
+            match anima_bench::vault::run_vault(Path::new(&dir), limit, &ks, &mode) {
+                Ok((glob, nq, nn, resume)) => {
+                    println!("=== anima-bench — vault {}, n={} notes, {} questions ({}) ===", dir, nn, nq, mode);
+                    println!("  {}", resume);
+                    let head: Vec<String> = ks.iter().map(|k| format!("@{k}")).collect();
+                    print!("  {:<10} {}", "recall", head.join(" "));
+                    println!();
+                    print!("  {:<10}", "GLOBAL");
+                    for k in &ks {
+                        print!(" {:>7.3}", glob.get(k).copied().unwrap_or(0.0));
+                    }
+                    println!();
+                    println!("  ({:.1}s)", t0.elapsed().as_secs_f64());
+                }
+                Err(e) => {
+                    eprintln!("anima-bench vault: {e}");
                     std::process::exit(1);
                 }
             }

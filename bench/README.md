@@ -16,3 +16,7 @@ Everything that produced the numbers in the README and in `docs/RESEARCH.md`.
   - `occ_v68.jsonl` — the occurrence sets extracted by the v63 ingestion (69.6 per question).
 
 Each log line: `qi`, `type`, `question`, `gold`, `ans`, `j` (judge verdict), `juge_brut`, `ctx_len`.
+
+## Own vault
+
+`cargo run --release -p anima-bench -- vault <folder>`: extract → rebuild (throw-away home) → measure (recall@k), no key. See `docs/BENCH_VAULT.md`.

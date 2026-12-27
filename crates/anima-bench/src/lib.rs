@@ -5,6 +5,8 @@
 //! same stop words, same tokenization (NFD → ASCII), same BM25 (k1=1.2, b=0.75,
 //! expansion of the top 5 added terms), same top 30 lines.
 
+pub mod vault;
+
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 use std::sync::OnceLock;

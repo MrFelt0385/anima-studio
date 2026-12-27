@@ -147,7 +147,7 @@ page.
 crates/anima-core/   core: facts, journal, sujets (vault), wake, mini, search, capture,
                      chaleur, session notes, sante, docteur
 crates/anima-cli/    the `anima` command line (also the JSON façade the plugin calls)
-crates/anima-bench/  reproducible stage-0 bench: LongMemEval_S BM25 (no LLM, no key)
+crates/anima-bench/  reproducible stage-0 bench: LongMemEval_S BM25 + `vault` harness (no LLM, no key)
 apps/studio/         Tauri 2 desktop app (+ apps/studio/ui/GUIDE.md for the front)
 scripts/             install.sh, dogfood.sh, mcp_smoke.py, verif_post_update.py
 bench/               bench runners and per-question logs (bench/logs)
