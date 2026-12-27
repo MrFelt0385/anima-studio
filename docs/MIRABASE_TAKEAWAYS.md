@@ -45,6 +45,9 @@ a local-first journal whose chain verifies offline.
    coherent. We answer per question. Not urgent; worth watching if we ever run long
    agentic tasks. *Card: « Context packs per task » (later).*
 
+Cards opened: #33 (token cost), #30 (source sentence), #37 (install script), #34 (LoCoMo),
+#38 (memory graph, front), #32 (context packs per task).
+
 ## Not to copy
 
 - The server-and-cloud shape: ANIMA is local-first, a journal you own, no account.

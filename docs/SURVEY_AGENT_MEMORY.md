@@ -145,6 +145,11 @@ facts.
 5. **Post-retrieval re-ranking** — only if the 500 shows recall failures that re-ranking
    could fix; not before.
 
+Cards opened from this reading: #28 (optimistic write check), #29 (dormant reachability),
+#30 (`anima why` — the source sentence), #31 (experiential memory), #32 (context packs per
+task), #33 (token cost in the bench), #35 (re-ranking, only if measured), #36 (retention
+policy), #38 (memory graph, front).
+
 Not to do: frequency-based forgetting (kills rare exceptions), automated retrieval
 timing (silent failure), generative retrieval (needs training), latent/parametric memory
 (no model in the core).
