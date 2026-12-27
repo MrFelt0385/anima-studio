@@ -58,7 +58,21 @@ pub fn date_invalide_dans(texte: &str) -> Option<String> {
 
 /// Looks for a living fact on the same topic, more recent or same date, very close in words
 /// but with different numbers → likely contradiction.
+/// Cache des jetons par fait : un rebuild en lot ne tokenise chaque fait qu'une fois
+/// (sinon la comparaison de contradiction est en O(n²) de tokenisation).
+pub type CacheTokens = std::collections::HashMap<String, std::collections::HashSet<String>>;
+
 pub fn contradiction(st: &Facts, sujet: &str, texte: &str, date: &str) -> Option<String> {
+    contradiction_avec_cache(st, sujet, texte, date, &mut CacheTokens::new())
+}
+
+pub fn contradiction_avec_cache(
+    st: &Facts,
+    sujet: &str,
+    texte: &str,
+    date: &str,
+    cache: &mut CacheTokens,
+) -> Option<String> {
     let tc = tokens(texte);
     if tc.is_empty() {
         return None;
@@ -71,8 +85,10 @@ pub fn contradiction(st: &Facts, sujet: &str, texte: &str, date: &str) -> Option
         if f.valide_du.as_str() < date {
             continue; // older fact: it is not the one contradicting
         }
-        let tf = tokens(&f.texte);
-        let inter = tc.intersection(&tf).count() as f64;
+        let tf = cache
+            .entry(f.id.clone())
+            .or_insert_with(|| tokens(&f.texte));
+        let inter = tc.intersection(tf).count() as f64;
         let union = (tc.len() + tf.len()) as f64 - inter;
         let jac = if union > 0.0 { inter / union } else { 0.0 };
         if jac >= 0.45 {
@@ -88,6 +104,16 @@ pub fn contradiction(st: &Facts, sujet: &str, texte: &str, date: &str) -> Option
 
 /// The arbiter: decides whether a candidate fact may enter the journal.
 pub fn arbitrer(nf: &NewFact, st: &Facts, today: &str) -> Verdict {
+    arbitrer_avec_cache(nf, st, today, &mut CacheTokens::new())
+}
+
+/// Même arbitre, avec le cache des jetons (lot).
+pub fn arbitrer_avec_cache(
+    nf: &NewFact,
+    st: &Facts,
+    today: &str,
+    cache: &mut CacheTokens,
+) -> Verdict {
     if nf.sujet.trim().is_empty() || nf.texte.trim().is_empty() {
         return Verdict::Refuse {
             regle: "champs_vides",
@@ -146,7 +172,7 @@ pub fn arbitrer(nf: &NewFact, st: &Facts, today: &str) -> Verdict {
                 }
             }
         }
-    } else if let Some(id) = contradiction(st, &nf.sujet, &nf.texte, vd) {
+    } else if let Some(id) = contradiction_avec_cache(st, &nf.sujet, &nf.texte, vd, cache) {
         return Verdict::Refuse {
             regle: "contradiction_recente",
             raison: format!("contredit un fait plus récent : {id}"),
@@ -200,7 +226,12 @@ pub fn soumettre(j: &Journal, nf: &NewFact) -> Result<Issue, String> {
 
 /// Comme `soumettre`, mais sur un tampon d'événements déjà relu : le journal n'est pas
 /// relu à chaque fait (rebuilds en lot). Le tampon reçoit les événements écrits.
-pub fn soumettre_en_lot(j: &Journal, nf: &NewFact, evs: &mut Vec<Event>) -> Result<Issue, String> {
+pub fn soumettre_en_lot(
+    j: &Journal,
+    nf: &NewFact,
+    evs: &mut Vec<Event>,
+    cache: &mut CacheTokens,
+) -> Result<Issue, String> {
     let st = Facts::from_events(evs);
     for f in &st.facts {
         if f.sujet == nf.sujet.trim() && facts::norm(&f.texte) == facts::norm(&nf.texte) {
@@ -208,7 +239,7 @@ pub fn soumettre_en_lot(j: &Journal, nf: &NewFact, evs: &mut Vec<Event>) -> Resu
         }
     }
     let today = facts::today();
-    match arbitrer(nf, &st, &today) {
+    match arbitrer_avec_cache(nf, &st, &today, cache) {
         Verdict::Accepte => {
             let (id, created) = facts::create_sur(j, nf, evs, &st)?;
             if created {

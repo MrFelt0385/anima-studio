@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::fs::{self, OpenOptions};
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 
 use crate::refs;
@@ -155,25 +155,15 @@ impl Journal {
             .append(true)
             .open(&self.path)?;
         f.lock()?;
-        let mut txt = String::new();
-        f.read_to_string(&mut txt)?;
-        let mut evs: Vec<Event> = Vec::new();
-        for line in txt.lines() {
-            if line.trim().is_empty() {
-                continue;
-            }
-            let ev: Event = serde_json::from_str(line)
-                .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
-            evs.push(ev);
-        }
-        let (seq, prev) = match evs.last() {
+        // Le dernier événement se lit en fin de fichier : lire tout le journal à chaque
+        // écriture rendait un rebuild en O(n²) (1 000 écritures × fichier de ~1 Mo).
+        let (seq, prev) = match Self::dernier(&mut f)? {
             Some(e) => (e.seq + 1, e.hash.clone()),
             None => (1, String::new()),
         };
-        let mut r = refs::gen_ref(RefKind::Evenement);
-        while evs.iter().any(|e| e.ref_ == r) {
-            r = refs::gen_ref(RefKind::Evenement);
-        }
+        // 8 caractères sur 32 = 32⁸ ≈ 1,1×10¹² : une collision est hors de portée ;
+        // `verify` signale de toute façon toute référence dupliquée.
+        let r = refs::gen_ref(RefKind::Evenement);
         let ts = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
         let mut ev = Event {
             ref_: r,
@@ -191,6 +181,37 @@ impl Journal {
         ev.hash = compute_hash(&ev);
         writeln!(f, "{}", serde_json::to_string(&ev).unwrap_or_default())?;
         Ok(ev)
+    }
+
+    /// Dernier événement du journal, lu depuis la fin du fichier (tail), sans relecture complète.
+    fn dernier(f: &mut fs::File) -> std::io::Result<Option<Event>> {
+        use std::io::{Read, Seek, SeekFrom};
+        let len = f.seek(SeekFrom::End(0))?;
+        if len == 0 {
+            return Ok(None);
+        }
+        let mut bloc = 65_536u64;
+        loop {
+            let start = len.saturating_sub(bloc);
+            f.seek(SeekFrom::Start(start))?;
+            let mut buf = vec![0u8; (len - start) as usize];
+            f.read_exact(&mut buf)?;
+            let txt = String::from_utf8_lossy(&buf);
+            let mut lignes: Vec<&str> = txt.lines().filter(|l| !l.trim().is_empty()).collect();
+            // Si on n'est pas au début du fichier, la première ligne peut être coupée.
+            if start > 0 && !lignes.is_empty() {
+                lignes.remove(0);
+            }
+            if let Some(last) = lignes.last() {
+                let ev: Event = serde_json::from_str(last)
+                    .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+                return Ok(Some(ev));
+            }
+            if start == 0 {
+                return Ok(None);
+            }
+            bloc *= 4;
+        }
     }
 
     /// Verifies the chain: continuous seq (1, 2, …), `prev` = previous hash, recomputed hash, unique refs.

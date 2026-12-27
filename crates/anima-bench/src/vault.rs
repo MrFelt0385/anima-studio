@@ -156,6 +156,7 @@ pub fn run_vault(
 ) -> Result<(BTreeMap<usize, f64>, usize, usize, String), String> {
     let t0 = std::time::Instant::now();
     let notes = lire_notes(dir);
+    let t_notes = t0.elapsed();
     if notes.is_empty() {
         return Err(format!("aucune note .md sous {}", dir.display()));
     }
@@ -172,6 +173,7 @@ pub fn run_vault(
     let mut refus: Vec<String> = Vec::new();
     // Un seul journal en mémoire : chaque fait est jugé sur le tampon, pas sur le disque.
     let mut tampon: Vec<anima_core::journal::Event> = Vec::new();
+    let mut cache = anima_core::arbitre::CacheTokens::new();
     for n in &notes {
         let nf = NewFact {
             sujet: if n.sujet == "racine" {
@@ -189,7 +191,7 @@ pub fn run_vault(
             vu: true,
             ..Default::default()
         };
-        let id = match soumettre_en_lot(&j, &nf, &mut tampon) {
+        let id = match soumettre_en_lot(&j, &nf, &mut tampon, &mut cache) {
             Ok(Issue::Cree(id)) => {
                 n_cree += 1;
                 Some(id)
@@ -271,13 +273,14 @@ pub fn run_vault(
     // ---------- une ligne de résumé + nettoyage ----------
     let duree = t0.elapsed().as_secs_f64();
     let mut resume = format!(
-        "extract {} note(s) · rebuild {} fait(s) (créés {}, déjà {}, refusés {}) en {:.2}s · measure {} question(s) en {:.2}s · mode {}",
+        "extract {} note(s) en {:.2}s · rebuild {} fait(s) (créés {}, déjà {}, refusés {}) en {:.2}s · measure {} question(s) en {:.2}s · mode {}",
         n_notes,
+        t_notes.as_secs_f64(),
         n_faits,
         n_cree,
         n_deja,
         refus.len(),
-        t_rebuild.as_secs_f64(),
+        (t_rebuild.saturating_sub(t_notes)).as_secs_f64(),
         questions.len(),
         duree - t_rebuild.as_secs_f64(),
         mode
