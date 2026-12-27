@@ -150,6 +150,21 @@ textarea.champ{resize:vertical;min-height:56px;font-family:inherit}
 .mcp-stat{display:flex;align-items:center;font-size:13px;color:var(--encre-2);margin:0 0 12px}
 .pref-ligne{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .sous + .panneau{margin-top:2px}
+/* ---------- carte 3D ---------- */
+.carte-barre{display:flex;align-items:center;gap:14px;margin:0 0 12px}
+.carte-scene{position:relative;border:1px solid var(--filet);border-radius:var(--r);overflow:hidden;
+  background:radial-gradient(circle at 50% 45%,rgba(255,255,255,.72),rgba(234,226,210,.55) 70%)}
+#carte-canvas{display:block;width:100%;height:560px;touch-action:none;cursor:grab}
+#carte-canvas:active{cursor:grabbing}
+.carte-bulle{position:absolute;pointer-events:none;background:var(--encre);color:var(--papier);font-size:12.5px;
+  padding:6px 10px;border-radius:var(--r-s);max-width:300px;line-height:1.35;z-index:2}
+.carte-bulle b{font-family:var(--serif);font-weight:600}
+.carte-fiche{margin-top:14px;padding:16px 18px;border:1px solid var(--filet);border-radius:var(--r);background:var(--carte)}
+.carte-fiche h3{font-family:var(--serif);margin:0 0 4px;font-size:19px}
+.carte-fiche p{margin:6px 0}
+.carte-fiche .st{font-size:12.5px;color:var(--encre-3)}
+.carte-cle{font-size:12.5px;color:var(--encre-3)}
+.carte-cle i{display:inline-block;width:9px;height:9px;border-radius:50%;margin:0 5px 0 12px;vertical-align:baseline}
 @media (max-width:1100px){.app{grid-template-columns:1fr}.rail{position:static;height:auto;border-right:none;border-bottom:1px solid var(--filet);
   flex-direction:row;align-items:center;flex-wrap:wrap;padding:14px 18px;gap:14px}.nav{flex-direction:row;flex-wrap:wrap}
   .pied-rail{margin:0}.main{padding:24px 20px 50px}.reveil-grille,.faits-grille{grid-template-columns:1fr}}
@@ -173,6 +188,7 @@ textarea.champ{resize:vertical;min-height:56px;font-family:inherit}
       <button data-v="echeances"><i>06</i><span data-i18n="nav_echeances">Échéances</span></button>
       <button data-v="preferences"><i>07</i><span data-i18n="nav_pref">Préférences</span></button>
       <button data-v="contexte"><i>08</i><span>Contexte</span></button>
+      <button data-v="carte"><i>09</i><span data-i18n="nav_carte">Carte</span></button>
     </nav>
     <div class="pied-rail">
       <div class="jstat"><span class="point" id="pt-j"></span><span id="msg-j">journal…</span></div>
@@ -342,6 +358,20 @@ textarea.champ{resize:vertical;min-height:56px;font-family:inherit}
       <div class="sous" id="ing-resume">—</div>
       <ul id="ing-liste" style="max-height:20vh;overflow:auto;font-size:13px"></ul>
     </section>
+    <!-- CARTE -->
+    <section class="vue" id="v-carte">
+      <h1 data-i18n="h_carte">Carte</h1>
+      <div class="sous"><span data-i18n="s_carte">La mémoire en volume — ce qui est récent flotte à la surface, l'ancien sédimente au centre.</span> <span id="carte-resume"></span></div>
+      <div class="carte-barre">
+        <button class="btn" id="carte-play" data-i18n="btn_play">Lecture</button>
+        <span class="carte-cle"><i style="background:#6f3a1c"></i>actif<i style="background:#4c5560"></i>dormant<i style="background:#98281c"></i>en panne<span data-i18n="carte_aide"> · glisser pour tourner, molette pour zoomer, cliquer pour la fiche</span></span>
+      </div>
+      <div class="carte-scene">
+        <canvas id="carte-canvas"></canvas>
+        <div class="carte-bulle" id="carte-bulle" hidden></div>
+      </div>
+      <div class="carte-fiche" id="carte-fiche" hidden></div>
+    </section>
   </main>
 </div>
 
@@ -357,6 +387,9 @@ const I18N = {
   fr: {
     nav_reveil:"Réveil", nav_faits:"Faits", nav_sujets:"Sujets", nav_chrono:"Chronologie",
     nav_acteurs:"Acteurs", nav_echeances:"Échéances", nav_pref:"Préférences",
+    nav_carte:"Carte", h_carte:"Carte", s_carte:"La mémoire en volume — ce qui est récent flotte à la surface, l'ancien sédimente au centre.",
+    btn_play:"Lecture", carte_faits:"fait(s)", carte_sujets:"sujet(s)",
+    carte_aide:" · glisser pour tourner, molette pour zoomer, cliquer pour la fiche",
     h_reveil:"Réveil", s_reveil:"Le paquet servi à l'agent au premier tour — tel quel.",
     budget:"Budget du paquet", budget_u:"tokens / 700",
     h_faits:"Faits", s_faits:"la vérité datée, avec sa preuve.",
@@ -417,6 +450,9 @@ const I18N = {
   en: {
     nav_reveil:"Wake", nav_faits:"Facts", nav_sujets:"Topics", nav_chrono:"Timeline",
     nav_acteurs:"Actors", nav_echeances:"Deadlines", nav_pref:"Preferences",
+    nav_carte:"Map", h_carte:"Map", s_carte:"Memory in volume — what is recent floats to the surface, the old sinks to the centre.",
+    btn_play:"Play", carte_faits:"fact(s)", carte_sujets:"topic(s)",
+    carte_aide:" · drag to turn, wheel to zoom, click for the brief",
     h_reveil:"Wake", s_reveil:"The packet served to the agent at the first turn — verbatim.",
     budget:"Packet budget", budget_u:"tokens / 700",
     h_faits:"Facts", s_faits:"dated truth, with its proof.",
@@ -695,11 +731,252 @@ function rendrePrefs() {
   $("#mcp-cmd").textContent = cmd;
 }
 
+/* ---------- la carte 3D (canvas 2D, aucune dépendance) ---------- */
+const CARTE = { yaw: .7, pitch: .28, dist: 1, drag: null, init: false, survole: -1, revele: 1, lecture: false, t0: 0, pts: [], aretes: [], ordre: [], proj: [], curseur: null };
+
+function initialiserCarte() {
+  if (CARTE.init) return;
+  const cv = $("#carte-canvas");
+  if (!cv) return;
+  CARTE.init = true;
+  const pos = (e) => {
+    const r = cv.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * cv.width / r.width, y: (e.clientY - r.top) * cv.height / r.height, cx: e.clientX - r.left, cy: e.clientY - r.top };
+  };
+  cv.addEventListener("pointerdown", (e) => { cv.setPointerCapture(e.pointerId); CARTE.drag = { x: e.clientX, y: e.clientY, bouge: 0 }; });
+  cv.addEventListener("pointermove", (e) => {
+    const p = pos(e);
+    CARTE.curseur = p;
+    if (CARTE.drag) {
+      const dx = e.clientX - CARTE.drag.x, dy = e.clientY - CARTE.drag.y;
+      CARTE.yaw += dx * .008;
+      CARTE.pitch = Math.max(-1.45, Math.min(1.45, CARTE.pitch - dy * .008));
+      CARTE.drag.x = e.clientX; CARTE.drag.y = e.clientY; CARTE.drag.bouge += Math.abs(dx) + Math.abs(dy);
+    }
+    CARTE.survole = pointSousCurseur(p.x, p.y);
+  });
+  cv.addEventListener("pointerup", (e) => {
+    const p = pos(e);
+    if (CARTE.drag && CARTE.drag.bouge < 6) {
+      const i = pointSousCurseur(p.x, p.y);
+      if (i >= 0) montrerFicheSujet(i);
+    }
+    CARTE.drag = null;
+  });
+  cv.addEventListener("pointercancel", () => { CARTE.drag = null; });
+  cv.addEventListener("pointerleave", () => { CARTE.survole = -1; CARTE.curseur = null; $("#carte-bulle").hidden = true; });
+  cv.addEventListener("wheel", (e) => { e.preventDefault(); CARTE.dist = Math.max(.55, Math.min(2.2, CARTE.dist * (1 + Math.sign(e.deltaY) * .09))); }, { passive: false });
+  $("#carte-play").addEventListener("click", () => { CARTE.revele = 0; CARTE.lecture = true; CARTE.t0 = performance.now(); });
+  requestAnimationFrame(boucleCarte);
+}
+
+function construireCarte() {
+  const sujets = SNAP.sujets || [], faits = SNAP.faits || [];
+  const n = sujets.length;
+  if (!n) { CARTE.pts = []; CARTE.aretes = []; return; }
+  const ages = sujets.map(s => { const d = jours(s.last_touch); return d === null ? 0 : Math.max(0, -d); });
+  const amax = Math.max(1, ...ages);
+  const idx = new Map(sujets.map((s, i) => [s.topic, i]));
+  const pts = sujets.map((s, i) => {
+    const k = i + .5, y = 1 - 2 * k / n, r = Math.sqrt(Math.max(0, 1 - y * y)), th = i * 2.399963229728653;
+    return { x: Math.cos(th) * r, y, z: Math.sin(th) * r };
+  });
+  const liens = new Map();
+  const lier = (a, b, w) => {
+    if (a === b) return;
+    const key = a < b ? a + "-" + b : b + "-" + a;
+    liens.set(key, Math.max(liens.get(key) || 0, w));
+  };
+  sujets.forEach((s, i) => (s.sous_cibles || []).forEach(c => { if (idx.has(c)) lier(i, idx.get(c), 3); }));
+  const parJour = new Map();
+  for (const f of faits) {
+    if (!f.valide_du || !idx.has(f.sujet)) continue;
+    const t = parJour.get(f.valide_du) || new Set();
+    t.add(idx.get(f.sujet)); parJour.set(f.valide_du, t);
+  }
+  for (const t of parJour.values()) {
+    const a = [...t];
+    for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) lier(a[i], a[j], 1);
+  }
+  for (let it = 0; it < 90; it++) {
+    const f = pts.map(() => ({ x: 0, y: 0, z: 0 }));
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      let dx = pts[i].x - pts[j].x, dy = pts[i].y - pts[j].y, dz = pts[i].z - pts[j].z;
+      let d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 < 1e-4) { dx = .01 * (i + 1); dy = .01; dz = .01; d2 = 3e-4; }
+      const w = .012 / d2;
+      f[i].x += dx * w; f[i].y += dy * w; f[i].z += dz * w;
+      f[j].x -= dx * w; f[j].y -= dy * w; f[j].z -= dz * w;
+    }
+    for (const [key, w] of liens) {
+      const [a, b] = key.split("-").map(Number);
+      const k = .04 * w;
+      f[a].x += (pts[b].x - pts[a].x) * k; f[a].y += (pts[b].y - pts[a].y) * k; f[a].z += (pts[b].z - pts[a].z) * k;
+      f[b].x -= (pts[b].x - pts[a].x) * k; f[b].y -= (pts[b].y - pts[a].y) * k; f[b].z -= (pts[b].z - pts[a].z) * k;
+    }
+    for (let i = 0; i < n; i++) {
+      pts[i].x += f[i].x; pts[i].y += f[i].y; pts[i].z += f[i].z;
+      const l = Math.hypot(pts[i].x, pts[i].y, pts[i].z) || 1;
+      pts[i].x /= l; pts[i].y /= l; pts[i].z /= l;
+    }
+  }
+  const parSujet = new Map();
+  for (const f of faits) parSujet.set(f.sujet, (parSujet.get(f.sujet) || 0) + 1);
+  CARTE.pts = sujets.map((s, i) => {
+    const r = .2 + .8 * (1 - ages[i] / amax);
+    const nb = parSujet.get(s.topic) || 0;
+    return { topic: s.topic, s, nb, x: pts[i].x * r, y: pts[i].y * r, z: pts[i].z * r, r, age: ages[i], taille: (.05 + .03 * Math.sqrt(nb)) * (.6 + .4 * r) };
+  });
+  CARTE.aretes = [...liens.entries()].map(([k, w]) => { const [a, b] = k.split("-").map(Number); return { a, b, w }; });
+  CARTE.ordre = sujets.map((_, i) => i).sort((a, b) => CARTE.pts[b].age - CARTE.pts[a].age);
+  const rs = $("#carte-resume");
+  if (rs) rs.textContent = "— " + n + " " + t("carte_sujets") + " · " + faits.length + " " + t("carte_faits");
+}
+
+function projeterCarte(W, H, ratio) {
+  const F = Math.min(W, H) * 1.05, D = 2.45 * CARTE.dist;
+  const cyw = Math.cos(CARTE.yaw), syw = Math.sin(CARTE.yaw);
+  const cp = Math.cos(CARTE.pitch), sp = Math.sin(CARTE.pitch);
+  return CARTE.pts.map(p => {
+    const x1 = p.x * cyw - p.z * syw;
+    const z1 = p.x * syw + p.z * cyw;
+    const y2 = p.y * cp - z1 * sp;
+    const z2 = p.y * sp + z1 * cp;
+    const k = F / (D - z2);
+    return { x: W / 2 + x1 * k, y: H / 2 - y2 * k, z: z2, k, r: p.taille * k * ratio };
+  });
+}
+
+function dessinerCarte() {
+  const cv = $("#carte-canvas");
+  if (!cv || !CARTE.pts.length) return;
+  const rect = cv.getBoundingClientRect();
+  const ratio = window.devicePixelRatio || 1;
+  const W = Math.max(320, Math.round(rect.width * ratio)), H = Math.max(360, Math.round(rect.height * ratio));
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const ctx = cv.getContext("2d");
+  ctx.clearRect(0, 0, W, H);
+  const pr = projeterCarte(W, H, ratio);
+  CARTE.proj = pr;
+  const montre = CARTE.revele >= 1 ? CARTE.pts.length : Math.floor(CARTE.revele * CARTE.pts.length);
+  const vis = new Set(CARTE.ordre.slice(0, montre));
+  for (const a of CARTE.aretes) {
+    if (!vis.has(a.a) || !vis.has(a.b)) continue;
+    const pa = pr[a.a], pb = pr[a.b];
+    const z = (pa.z + pb.z) / 2;
+    ctx.strokeStyle = "rgba(28,26,22," + (0.04 + 0.10 * (z + 1) / 2).toFixed(3) + ")";
+    ctx.lineWidth = Math.max(1, ratio * (0.6 + Math.min(2, a.w * .5)));
+    ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
+  }
+  const ordres = CARTE.pts.map((_, i) => i).filter(i => vis.has(i)).sort((i, j) => pr[i].z - pr[j].z);
+  const etiquettes = [];
+  for (const i of ordres) {
+    const p = CARTE.pts[i], q = pr[i];
+    const R = Math.max(2, q.r);
+    const st = (p.s.status || "").toLowerCase();
+    const col = st.includes("panne") ? "#98281c" : st === "dormant" ? "#4c5560" : "#6f3a1c";
+    const de = p.s.echeance ? jours(p.s.echeance) : null;
+    if (de !== null && de <= 21) {
+      ctx.beginPath(); ctx.arc(q.x, q.y, R * 2.1, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(138,106,30,.15)"; ctx.fill();
+      ctx.strokeStyle = "rgba(138,106,30,.55)"; ctx.lineWidth = Math.max(1, ratio); ctx.stroke();
+    }
+    ctx.globalAlpha = 0.5 + 0.5 * (q.z + 1) / 2;
+    ctx.beginPath(); ctx.arc(q.x, q.y, R, 0, Math.PI * 2);
+    ctx.fillStyle = col; ctx.fill();
+    ctx.globalAlpha = 1;
+    if (p.nb) {
+      const rho = R * 1.9;
+      for (let j = 0; j < p.nb; j++) {
+        const a = j * Math.PI * 2 / p.nb + i;
+        ctx.beginPath(); ctx.arc(q.x + Math.cos(a) * rho, q.y + Math.sin(a) * rho, Math.max(1, ratio * 1.15), 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(28,26,22,.42)"; ctx.fill();
+      }
+    }
+    if (q.z > .35) etiquettes.push({ i, x: q.x + R + 6 * ratio, y: q.y + 4 * ratio, z: q.z, txt: p.topic });
+    if (i === CARTE.survole) {
+      ctx.beginPath(); ctx.arc(q.x, q.y, R + 4 * ratio, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(111,58,28,.9)"; ctx.lineWidth = 1.5 * ratio; ctx.stroke();
+    }
+  }
+  // étiquettes : les plus proches d'abord, sans chevauchement
+  const posees = [];
+  ctx.font = Math.round(11 * ratio) + "px -apple-system,Helvetica,Arial,sans-serif";
+  etiquettes.sort((a, b) => b.z - a.z);
+  for (const e of etiquettes) {
+    const w = ctx.measureText(e.txt).width;
+    const rect = { x: e.x, y: e.y - 11 * ratio, w, h: 13 * ratio };
+    if (posees.some(r => rect.x < r.x + r.w && rect.x + rect.w > r.x && rect.y < r.y + r.h && rect.y + rect.h > r.y)) continue;
+    posees.push(rect);
+    ctx.fillStyle = "rgba(73,67,58," + (0.45 + 0.5 * (e.z + 1) / 2).toFixed(2) + ")";
+    ctx.fillText(e.txt, e.x, e.y);
+  }
+}
+
+function pointSousCurseur(x, y) {
+  let best = -1, bd = 1e9;
+  for (let i = 0; i < CARTE.proj.length; i++) {
+    const q = CARTE.proj[i];
+    const d = Math.hypot(q.x - x, q.y - y);
+    if (d < q.r + 8 * (window.devicePixelRatio || 1) && d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+
+function afficherBulle() {
+  const b = $("#carte-bulle");
+  const i = CARTE.survole;
+  if (i < 0 || !CARTE.curseur) { b.hidden = true; return; }
+  const p = CARTE.pts[i];
+  const fs = (SNAP.faits || []).filter(f => f.sujet === p.topic).sort((a, c) => (c.valide_du || "").localeCompare(a.valide_du || ""));
+  let html = "<b>" + esc(p.topic) + "</b> — " + esc(p.s.title || "") + "<br>" + p.nb + " " + esc(t("carte_faits"));
+  if (fs[0]) html += "<br>" + esc((fs[0].valide_du || "") + " · " + fs[0].texte);
+  b.innerHTML = html;
+  b.hidden = false;
+  b.style.left = Math.max(4, Math.min(CARTE.curseur.cx + 14, (b.parentElement.clientWidth || 800) - 310)) + "px";
+  b.style.top = Math.max(4, CARTE.curseur.cy - 24) + "px";
+}
+
+function montrerFicheSujet(i) {
+  const p = CARTE.pts[i]; if (!p) return;
+  const s = p.s, fs = (SNAP.faits || []).filter(f => f.sujet === s.topic);
+  const f = $("#carte-fiche");
+  f.hidden = false;
+  let h = "<h3>" + esc(s.title || s.topic) + "</h3>";
+  h += "<div class='st'>" + esc(s.topic) + " · " + esc(s.status || "—") + (s.last_touch ? " · " + esc(s.last_touch) : "") + " · " + fs.length + " " + esc(t("carte_faits")) + "</div>";
+  if (s.cible) h += "<p><b>" + esc(t("cible")) + "</b> " + esc(s.cible) + "</p>";
+  if (s.intention) h += "<p><b>" + esc(t("intention")) + "</b> " + esc(s.intention) + "</p>";
+  if (s.prochain_pas) h += "<p><b>" + esc(t("prochain_pas")) + "</b> " + esc(s.prochain_pas) + "</p>";
+  if (s.echeance) h += "<p><b>" + esc(t("echeance")) + "</b> " + esc(s.echeance) + " " + esc(jlabel(s.echeance)) + "</p>";
+  if (fs.length) h += "<p class='st'>" + fs.slice(0, 3).map(x => esc((x.valide_du || "") + " — " + x.texte)).join("<br>") + "</p>";
+  f.innerHTML = h;
+}
+
+function boucleCarte(now) {
+  requestAnimationFrame(boucleCarte);
+  if (!document.querySelector("#v-carte.active")) return;
+  if (!CARTE.drag) CARTE.yaw += .0022;
+  if (CARTE.lecture) {
+    CARTE.revele = Math.min(1, (now - CARTE.t0) / 2600);
+    if (CARTE.revele >= 1) CARTE.lecture = false;
+  }
+  dessinerCarte();
+  afficherBulle();
+}
+
+function rafraichirCarte() {
+  initialiserCarte();
+  construireCarte();
+  const f = $("#carte-fiche");
+  if (f) f.hidden = true;
+}
+
 /* ---------- navigation ---------- */
 function montrer(v) {
   document.querySelectorAll(".vue").forEach(x => x.classList.toggle("active", x.id === "v-" + v));
   document.querySelectorAll("#nav button").forEach(b => b.setAttribute("aria-current", b.dataset.v === v ? "true" : "false"));
   history.replaceState(null, "", "#" + v);
+  if (v === "carte") { initialiserCarte(); if (CARTE.pts.length) dessinerCarte(); }
 }
 
 function changerLangue(l) {
@@ -718,7 +995,7 @@ function rafraichir() {
   $("#pied-ver").textContent = "v" + (SNAP.version || "?") + " · " + (SNAP.faits || []).length + " faits" + (SNAP.gen_ms != null ? " · " + SNAP.gen_ms + " ms" : "");
   const dl = $("#sujets-liste");
   if (dl) dl.innerHTML = (SNAP.sujets || []).map(s => `<option value="${esc(s.topic)}">`).join("");
-  rendreReveil(); rendreFaits(); rendreSujets(); rendreChrono(); rendreActeurs(); rendreEcheances(); rendrePrefs();
+  rendreReveil(); rendreFaits(); rendreSujets(); rendreChrono(); rendreActeurs(); rendreEcheances(); rendrePrefs(); rafraichirCarte();
 }
 
 (function init() {

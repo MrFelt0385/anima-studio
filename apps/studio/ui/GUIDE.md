@@ -31,7 +31,7 @@ Without a `snapshot.json` the page says « ni Tauri ni snapshot » (no Tauri, no
 in a browser that is the expected message when the file is missing. To use your own
 data instead, run `anima-studio --dump > snapshot.json` (real data — it stays local).
 
-## 3. The 8 views (left rail)
+## 3. The 9 views (left rail)
 
 | # | view id | FR | EN |
 |---|---|---|---|
@@ -43,6 +43,7 @@ data instead, run `anima-studio --dump > snapshot.json` (real data — it stays 
 | 06 | `echeances` | Échéances | Deadlines |
 | 07 | `preferences` | Préférences | Preferences |
 | 08 | `contexte` | Contexte | Context |
+| 09 | `carte` | Carte | Map |
 
 `←` / `→` switch views — only when focus is **not** in an input, textarea, select or
 contenteditable (fixed in `acbce06`).
@@ -68,13 +69,20 @@ contenteditable (fixed in `acbce06`).
   `#chrono-vide`, `libType(code)`, `rendreChrono()`.
 - **Faits**: search box `#q-faits` and proof-status filter.
 - **Contexte**: ask the engine a dated context, ingestion queue (`--a-faire`).
+- **Carte** (#55): a 3D sphere of the topics on a plain `<canvas>` (2D projection, no
+  dependency). Radius = age (recent at the surface, old sédimente in the centre), size =
+  number of facts, colour = status, ring = a deadline within 21 days. Angles come from a
+  small sphere layout (repulsion + attraction along parent/child and same-day facts).
+  Drag = rotate, wheel = zoom, hover = title + last fact, click = the topic's brief,
+  `Lecture` = grows from the centre outward, oldest first. Read-only: the map only shows
+  `SNAP.sujets` and `SNAP.faits`.
 - **Préférences**: language FR/EN, wake budget.
 - **Responsive**: breakpoints at `1100px` (rail) and `700px` (Chronologie).
 - `prefers-reduced-motion` respected.
 
 ## 5. What is done / what is open
 
-**Done**: 8 views, FR/EN, preferences, write actions, Chronologie responsive + type filter
+**Done**: 9 views (incl. the Carte sphere, #55), FR/EN, preferences, write actions, Chronologie responsive + type filter
 with empty states, Faits search + proof filter, Contexte (dated context + ingestion queue),
 arrow-key guard.
 
