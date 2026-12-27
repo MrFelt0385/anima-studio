@@ -319,3 +319,18 @@ Two targeted prompts on the exact v82 context (one change each):
 Projection if both were routed: 425 + 7 + 9 = **441/500 = 0.882** (upper bound, not a
 measure). Costs: T1 2.45 $ · Claude 0.38 · Gemini 1.40 · oracle 1.41 · T3 0.07 · T4 0.19
 (+0.94 lost on the broken Gemini run).
+
+
+## T5 — best-of-3 vote (27 Dec, stage 1)
+
+Answer sampled 3× at T=0.6 on the same table and same context; a voter (T=0) picks the
+majority answer; judged with the official prompt.
+
+- 120-question sample (75 v82 failures + 45 random successes): vote **56/120 = 0.467**
+  vs 45/120 = 0.375 for v82 on the same questions → 13 gained, 2 lost (0.64 $).
+  But the sample is biased (62 % failures against 15 % in the 500).
+- 100 random successes of the v82: vote **94/100** → **6 lost** (0.58 $).
+- Projected to 500: 425 + 13 − 25.5 ≈ **412 = 0.825**. The samples differ on 85/120
+  (voting is always triggered); the reader is not stable on answers it got right.
+  **Rejected as a lever** — a cast vote loses on the successes more than it gains on the
+  failures. Cost 1.22 $.
