@@ -52,7 +52,7 @@ pub fn charger_sessions(dir: &Path) -> Vec<Session> {
             .trim_start_matches('[')
             .trim_end_matches(']')
             .split(',')
-            .map(|s| nettoie(s))
+            .map(nettoie)
             .filter(|s| !s.is_empty())
             .collect();
         let id = {

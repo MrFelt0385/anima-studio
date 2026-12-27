@@ -233,13 +233,17 @@ mod tests {
     fn rebuild_and_search() {
         let home = tmp_home("search");
         let j = Journal::in_home(&home);
-        let mut a = NewFact::default();
-        a.sujet = "demo".into();
-        a.texte = "Le déploiement est fixé au 15 janvier 2027.".into();
+        let a = NewFact {
+            sujet: "demo".into(),
+            texte: "Le déploiement est fixé au 15 janvier 2027.".into(),
+            ..Default::default()
+        };
         create(&j, &a).unwrap();
-        let mut b = NewFact::default();
-        b.sujet = "demo".into();
-        b.texte = "Le certificat matelot de pont se passe à Bastia.".into();
+        let b = NewFact {
+            sujet: "demo".into(),
+            texte: "Le certificat matelot de pont se passe à Bastia.".into(),
+            ..Default::default()
+        };
         create(&j, &b).unwrap();
         let st = Facts::from_events(&j.read_all().unwrap());
         assert_eq!(rebuild(&home, &st, &[]).unwrap(), 2);
@@ -251,9 +255,11 @@ mod tests {
         assert!(r2[0].3.contains("Bastia"));
         assert!(search(&home, "zzzzzz", 5, "A-2").unwrap().is_empty());
         // 4-grams: an inflected form finds the fact ("décisions" → "décision")
-        let mut c = NewFact::default();
-        c.sujet = "demo".into();
-        c.texte = "La décision du conseil est prise.".into();
+        let c = NewFact {
+            sujet: "demo".into(),
+            texte: "La décision du conseil est prise.".into(),
+            ..Default::default()
+        };
         create(&j, &c).unwrap();
         let st = Facts::from_events(&j.read_all().unwrap());
         rebuild(&home, &st, &[]).unwrap();
@@ -265,17 +271,23 @@ mod tests {
     fn voisins_walks_two_hops() {
         let home = tmp_home("liens");
         let j = Journal::in_home(&home);
-        let mut a = NewFact::default();
-        a.sujet = "demo".into();
-        a.texte = "Le projet Alpha dépend du module Beta.".into();
+        let a = NewFact {
+            sujet: "demo".into(),
+            texte: "Le projet Alpha dépend du module Beta.".into(),
+            ..Default::default()
+        };
         let (fa, _) = create(&j, &a).unwrap();
-        let mut b = NewFact::default();
-        b.sujet = "demo".into();
-        b.texte = "Le module Beta est maintenu par Camille.".into();
+        let b = NewFact {
+            sujet: "demo".into(),
+            texte: "Le module Beta est maintenu par Camille.".into(),
+            ..Default::default()
+        };
         let (fb, _) = create(&j, &b).unwrap();
-        let mut c = NewFact::default();
-        c.sujet = "demo".into();
-        c.texte = "Camille part en congé le 5 janvier.".into();
+        let c = NewFact {
+            sujet: "demo".into(),
+            texte: "Camille part en congé le 5 janvier.".into(),
+            ..Default::default()
+        };
         let (fc, _) = create(&j, &c).unwrap();
         crate::liens::creer(&j, &fa, "depend_de", &fb, "A-2").unwrap();
         crate::liens::creer(&j, &fb, "concerne", &fc, "A-2").unwrap();
@@ -294,14 +306,18 @@ mod tests {
     fn search_honours_the_spaces() {
         let home = tmp_home("espace");
         let j = Journal::in_home(&home);
-        let mut a = NewFact::default();
-        a.sujet = "demo".into();
-        a.texte = "Le code du coffre est 4821.".into();
-        a.espace = "perso:A-2".into();
+        let a = NewFact {
+            sujet: "demo".into(),
+            texte: "Le code du coffre est 4821.".into(),
+            espace: "perso:A-2".into(),
+            ..Default::default()
+        };
         create(&j, &a).unwrap();
-        let mut b = NewFact::default();
-        b.sujet = "demo".into();
-        b.texte = "Le code du portail est 1234.".into();
+        let b = NewFact {
+            sujet: "demo".into(),
+            texte: "Le code du portail est 1234.".into(),
+            ..Default::default()
+        };
         create(&j, &b).unwrap();
         let st = Facts::from_events(&j.read_all().unwrap());
         rebuild(&home, &st, &[]).unwrap();
@@ -324,14 +340,18 @@ mod tests {
     fn search_never_returns_a_supplanted_fact() {
         let home = tmp_home("revoked");
         let j = Journal::in_home(&home);
-        let mut a = NewFact::default();
-        a.sujet = "demo".into();
-        a.texte = "La politique de remboursement est de 30 jours.".into();
+        let a = NewFact {
+            sujet: "demo".into(),
+            texte: "La politique de remboursement est de 30 jours.".into(),
+            ..Default::default()
+        };
         let (old, _) = create(&j, &a).unwrap();
-        let mut b = NewFact::default();
-        b.sujet = "demo".into();
-        b.texte = "La politique de remboursement est de 14 jours.".into();
-        b.remplace = old.clone();
+        let b = NewFact {
+            sujet: "demo".into(),
+            texte: "La politique de remboursement est de 14 jours.".into(),
+            remplace: old.clone(),
+            ..Default::default()
+        };
         let (new, _) = create(&j, &b).unwrap();
         let st = Facts::from_events(&j.read_all().unwrap());
         rebuild(&home, &st, &[]).unwrap();

@@ -50,8 +50,8 @@ pub fn decision_lines(text: &str, max_n: usize) -> Vec<String> {
     let re = Regex::new(
         r"(?im)^\s*(?:[-*\u{2022}]\s*)?(?:\*\*)?(?:d[ée]cision|d[ée]cid[ée]|ent[ée]rin[ée]|retenu)(?:\*\*)?\s*[:\u{2014}\u{2013}-]\s*(.+)$",
     )
-    .unwrap();
-    let nettoie = Regex::new(r"[*_`]+").unwrap();
+    .expect("regex constante");
+    let nettoie = Regex::new(r"[*_`]+").expect("regex constante");
     let mut out = Vec::new();
     for c in re.captures_iter(text) {
         let brut = c.get(1).map(|m| m.as_str()).unwrap_or("");
@@ -168,7 +168,7 @@ fn mots_emo(t: &str) -> HashSet<String> {
     let mut out = HashSet::new();
     for c in t.chars() {
         let u = c as u32;
-        if (c >= 'a' && c <= 'z') || (0xE0..=0xFF).contains(&u) {
+        if c.is_ascii_lowercase() || (0xE0..=0xFF).contains(&u) {
             cur.push(c);
         } else if !cur.is_empty() {
             out.insert(std::mem::take(&mut cur));
@@ -204,8 +204,12 @@ pub fn emotion_label(text: &str) -> Emotion {
         arousal += 0.15;
     }
     let eveil = arrondi(arousal.min(1.0));
-    let money = Regex::new(r"\d+\s?(€|euros?|k€)").unwrap().is_match(&t);
-    let date = Regex::new(r"\b(\d{4}-\d{2}-\d{2})\b").unwrap().is_match(&t);
+    let money = Regex::new(r"\d+\s?(€|euros?|k€)")
+        .expect("regex constante")
+        .is_match(&t);
+    let date = Regex::new(r"\b(\d{4}-\d{2}-\d{2})\b")
+        .expect("regex constante")
+        .is_match(&t);
     let mut stake = 0.2 * compte(&ws, EMO_STAKE) as f64;
     if money {
         stake += 0.4;
@@ -215,7 +219,7 @@ pub fn emotion_label(text: &str) -> Emotion {
     }
     let enjeu = arrondi(stake.min(1.0));
     let surprise = if Regex::new(r"contredit|contraire|alors que|mais")
-        .unwrap()
+        .expect("regex constante")
         .is_match(&t)
     {
         0.5
@@ -466,7 +470,7 @@ fn sup_stop_extra() -> &'static [&'static str] {
 /// Content words: lowercase without accents, [a-z0-9]{3,}, minus stop words.
 pub fn content_words(text: &str) -> HashSet<String> {
     let t = fold(&text.to_lowercase());
-    let re = Regex::new(r"[a-z0-9]{3,}").unwrap();
+    let re = Regex::new(r"[a-z0-9]{3,}").expect("regex constante");
     let extra = sup_stop_extra();
     let base = crate::capture::stop_pub();
     re.find_iter(&t)
@@ -480,7 +484,7 @@ pub fn sup_mode(texte: &str) -> bool {
     Regex::new(
         r"(?i)\b(?:remplace|remplac[ée]|corrige|correction|d[ée]sormais|n['’]est\s+plus|au\s+lieu\s+de|rectificatif|finalement)\b",
     )
-    .unwrap()
+    .expect("regex constante")
     .is_match(texte)
 }
 
@@ -514,7 +518,7 @@ pub fn supersede_target(live: &[(String, String)], new_text: &str) -> Option<Str
 
 /// "Clean" cut of a text (observations): normalized spaces, cut at a word.
 pub fn obs_cut(s: &str, maxc: usize) -> String {
-    let ws = Regex::new(r"\s+").unwrap();
+    let ws = Regex::new(r"\s+").expect("regex constante");
     let s = ws.replace_all(s.trim(), " ").to_string();
     let ch: Vec<char> = s.chars().collect();
     if ch.len() <= maxc {
@@ -522,12 +526,8 @@ pub fn obs_cut(s: &str, maxc: usize) -> String {
     }
     let head_len = std::cmp::max(1, maxc - 1);
     let head: String = ch[..head_len.min(ch.len())].iter().collect();
-    let borne = |t: &str| -> String {
-        format!(
-            "{} …",
-            t.trim_end_matches(|c| c == ' ' || c == ',' || c == ';' || c == ':' || c == '.')
-        )
-    };
+    let borne =
+        |t: &str| -> String { format!("{} …", t.trim_end_matches([' ', ',', ';', ':', '.'])) };
     if let Some(i) = head.rfind(' ') {
         let k = head[..i].chars().count();
         if k > std::cmp::max(10, (maxc as f64 * 0.4) as usize) {
@@ -543,7 +543,7 @@ pub fn obs_cut(s: &str, maxc: usize) -> String {
 pub fn session_note_block(note_text: &str, budget_tokens: usize) -> String {
     let mut t = note_text.to_string();
     if t.starts_with("---") {
-        let re = Regex::new(r"\n---\s*\n").unwrap();
+        let re = Regex::new(r"\n---\s*\n").expect("regex constante");
         if let Some(m) = re.find(&t[3..]) {
             t = t[3 + m.end()..].to_string();
         }

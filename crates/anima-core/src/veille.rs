@@ -11,7 +11,6 @@
 //!
 //! État : `~/.anima/vault_state.json` (par fichier : empreinte SHA-256 + champs du frontmatter).
 
-use std::collections::BTreeMap;
 use std::path::Path;
 
 use serde_json::{json, Map, Value};

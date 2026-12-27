@@ -89,7 +89,7 @@ pub fn cmd_source(db: &Path, sujets_dir: &Path, arg: &str, needle: &str) -> Resu
         .map_err(|e| e.to_string())?;
     let sql_cols = "SELECT id, session_id, role, COALESCE(content, ''), CAST(timestamp AS TEXT) FROM messages ";
     let mut lines: Vec<String> = Vec::new();
-    let mut extraire =
+    let extraire =
         |row: &rusqlite::Row<'_>| -> rusqlite::Result<(i64, String, String, String, String)> {
             Ok((
                 row.get(0)?,
@@ -103,7 +103,7 @@ pub fn cmd_source(db: &Path, sujets_dir: &Path, arg: &str, needle: &str) -> Resu
         let mut st = cx
             .prepare(&format!("{sql_cols}WHERE id = ?1"))
             .map_err(|e| e.to_string())?;
-        if let Ok(row) = st.query_row([m], &mut extraire) {
+        if let Ok(row) = st.query_row([m], extraire) {
             lines.push(format_row(&row));
         }
     } else if !aiguille.is_empty() {
@@ -112,7 +112,7 @@ pub fn cmd_source(db: &Path, sujets_dir: &Path, arg: &str, needle: &str) -> Resu
             .map_err(|e| e.to_string())?;
         let like = format!("%{}%", aiguille.chars().take(48).collect::<String>());
         let params: [&dyn rusqlite::ToSql; 2] = [&sess, &like];
-        if let Ok(row) = st.query_row(params, &mut extraire) {
+        if let Ok(row) = st.query_row(params, extraire) {
             lines.push(format_row(&row));
         }
     } else {
@@ -121,7 +121,7 @@ pub fn cmd_source(db: &Path, sujets_dir: &Path, arg: &str, needle: &str) -> Resu
                 "{sql_cols}WHERE session_id = ?1 ORDER BY id DESC LIMIT 1"
             ))
             .map_err(|e| e.to_string())?;
-        if let Ok(row) = st.query_row([sess.as_str()], &mut extraire) {
+        if let Ok(row) = st.query_row([sess.as_str()], extraire) {
             lines.push(format_row(&row));
         }
     }
@@ -207,7 +207,7 @@ pub fn verifier(
                 lignes.push((n, s.to_string()));
             }
         }
-        lignes.sort_by(|a, b| b.0.cmp(&a.0));
+        lignes.sort_by_key(|a| std::cmp::Reverse(a.0));
         hits.push((sc, *i, lignes.into_iter().take(3).map(|(_, s)| s).collect()));
     }
     hits.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));

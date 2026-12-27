@@ -5,6 +5,6 @@ members = ["crates/anima-core", "crates/anima-cli", "crates/anima-bench", "apps/
 [workspace.package]
 version = "0.1.0-alpha.8"
 edition = "2021"
-rust-version = "1.85"
+rust-version = "1.89"
 license = "MIT"
 authors = ["François Bernabe (ORCID 0009-0000-1482-3137)"]

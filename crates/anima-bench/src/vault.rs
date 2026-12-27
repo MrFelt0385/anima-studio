@@ -12,7 +12,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use anima_core::arbitre::{soumettre, Issue};
+use anima_core::arbitre::{soumettre_en_lot, Issue};
 use anima_core::facts::{NewFact, Preuve, TypeFait};
 use anima_core::journal::Journal;
 use anima_core::lecture::{bm25, lignes};
@@ -170,22 +170,26 @@ pub fn run_vault(
     let mut n_cree = 0usize;
     let mut n_deja = 0usize;
     let mut refus: Vec<String> = Vec::new();
+    // Un seul journal en mémoire : chaque fait est jugé sur le tampon, pas sur le disque.
+    let mut tampon: Vec<anima_core::journal::Event> = Vec::new();
     for n in &notes {
-        let mut nf = NewFact::default();
-        nf.sujet = if n.sujet == "racine" {
-            "vault".to_string()
-        } else {
-            n.sujet.clone()
+        let nf = NewFact {
+            sujet: if n.sujet == "racine" {
+                "vault".to_string()
+            } else {
+                n.sujet.clone()
+            },
+            texte: format!("{} — {}", n.titre, n.texte),
+            valide_du: n.date.clone(),
+            preuve: Preuve::Etabli,
+            r#type: TypeFait::Fait,
+            source: format!("s:vault/{}", n.chemin),
+            tags: n.tags.clone(),
+            acteur: "A-1".to_string(),
+            vu: true,
+            ..Default::default()
         };
-        nf.texte = format!("{} — {}", n.titre, n.texte);
-        nf.valide_du = n.date.clone();
-        nf.preuve = Preuve::Etabli;
-        nf.r#type = TypeFait::Fait;
-        nf.source = format!("s:vault/{}", n.chemin);
-        nf.tags = n.tags.clone();
-        nf.acteur = "A-1".to_string();
-        nf.vu = true;
-        let id = match soumettre(&j, &nf) {
+        let id = match soumettre_en_lot(&j, &nf, &mut tampon) {
             Ok(Issue::Cree(id)) => {
                 n_cree += 1;
                 Some(id)
@@ -244,12 +248,16 @@ pub fn run_vault(
     let maxk = ks.iter().copied().max().unwrap_or(9);
     let mut hits: BTreeMap<usize, usize> = ks.iter().map(|k| (*k, 0usize)).collect();
     for (ni, q) in &questions {
-        let gold = positions[*ni].unwrap();
+        let Some(gold) = positions[*ni] else {
+            continue;
+        };
         let rang = bm25(&ls, q, maxk).iter().position(|x| *x == gold);
         if let Some(r) = rang {
             for k in ks.iter() {
                 if r < *k {
-                    *hits.get_mut(k).unwrap() += 1;
+                    if let Some(h) = hits.get_mut(k) {
+                        *h += 1;
+                    }
                 }
             }
         }

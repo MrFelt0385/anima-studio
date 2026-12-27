@@ -110,7 +110,7 @@ pub fn bm25_idx(
             }
             sc.push((s, i));
         }
-        sc.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap().then_with(|| b.1.cmp(&a.1)));
+        sc.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| b.1.cmp(&a.1)));
         sc
     };
     let mut sc = score(qt);
@@ -136,7 +136,7 @@ pub fn bm25_idx(
                 -(a.1 as f64) * (1.0 + n as f64 / (*df.get(&a.0).unwrap_or(&0)).max(1) as f64).ln();
             let kb =
                 -(b.1 as f64) * (1.0 + n as f64 / (*df.get(&b.0).unwrap_or(&0)).max(1) as f64).ln();
-            ka.partial_cmp(&kb).unwrap()
+            ka.total_cmp(&kb)
         });
         let mut q2 = qt.to_vec();
         for (w, _) in add.iter().take(expand) {
@@ -197,6 +197,13 @@ fn lines_of(q: &serde_json::Value) -> (Vec<String>, Vec<usize>, Vec<String>) {
     (lines, ls, sids)
 }
 
+/// `(global: {k: f64}, par_type: {type: {k: f64}}, n)` — the shape of an LME run.
+pub type LmeResult = (
+    BTreeMap<usize, f64>,
+    BTreeMap<String, BTreeMap<usize, f64>>,
+    usize,
+);
+
 /// Runs the benchmark: recall@k (session) per type + overall, for the chosen tokenization.
 /// Returns `(global: {k: f64}, par_type: {type: {k: f64}}, n)`.
 pub fn run_lme(
@@ -204,14 +211,7 @@ pub fn run_lme(
     ngram: bool,
     ks: &[usize],
     limit: Option<usize>,
-) -> Result<
-    (
-        BTreeMap<usize, f64>,
-        BTreeMap<String, BTreeMap<usize, f64>>,
-        usize,
-    ),
-    String,
-> {
+) -> Result<LmeResult, String> {
     let txt = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
     let arr: Vec<serde_json::Value> = serde_json::from_str(&txt).map_err(|e| e.to_string())?;
     let mut glob: BTreeMap<usize, f64> = ks.iter().map(|&k| (k, 0.0)).collect();
@@ -270,8 +270,8 @@ pub fn run_lme(
                 .take(k)
                 .any(|&si| sids.get(si).map(|s| gold.contains(s)).unwrap_or(false));
             if hit {
-                *glob.get_mut(&k).unwrap() += 1.0;
-                *e.get_mut(&k).unwrap() += 1.0;
+                *glob.entry(k).or_insert(0.0) += 1.0;
+                *e.entry(k).or_insert(0.0) += 1.0;
             }
         }
         nq += 1;

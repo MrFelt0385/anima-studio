@@ -526,17 +526,23 @@ mod tests {
     fn index_des_entites_et_alias() {
         let d = tmp("index");
         let j = Journal::in_home(&d);
-        let mut n = NewFact::default();
-        n.sujet = "demo".into();
-        n.texte = "Camille part en congé le 5 janvier.".into();
+        let n = NewFact {
+            sujet: "demo".into(),
+            texte: "Camille part en congé le 5 janvier.".into(),
+            ..Default::default()
+        };
         let (f1, _) = create(&j, &n).unwrap();
-        let mut m = NewFact::default();
-        m.sujet = "demo".into();
-        m.texte = "Le serveur de recette s'appelle Zagros.".into();
+        let m = NewFact {
+            sujet: "demo".into(),
+            texte: "Le serveur de recette s'appelle Zagros.".into(),
+            ..Default::default()
+        };
         let (f2, _) = create(&j, &m).unwrap();
-        let mut p = NewFact::default();
-        p.sujet = "demo".into();
-        p.texte = "Camille a relancé Zagros.".into();
+        let p = NewFact {
+            sujet: "demo".into(),
+            texte: "Camille a relancé Zagros.".into(),
+            ..Default::default()
+        };
         let (f3, _) = create(&j, &p).unwrap();
         let evs = j.read_all().unwrap();
         let es = from_events(&evs);

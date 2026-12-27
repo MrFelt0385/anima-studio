@@ -307,10 +307,12 @@ mod tests {
     fn note_is_written_and_idempotent() {
         let d = tmp_dir("note");
         let j = Journal::in_home(&d.join("home"));
-        let mut n = NewFact::default();
-        n.sujet = "demo".into();
-        n.texte = "Le déploiement est fixé au 15 janvier 2027.".into();
-        n.source = "s:1".into();
+        let n = NewFact {
+            sujet: "demo".into(),
+            texte: "Le déploiement est fixé au 15 janvier 2027.".into(),
+            source: "s:1".into(),
+            ..Default::default()
+        };
         let (id, _) = create(&j, &n).unwrap();
         let st = Facts::from_events(&j.read_all().unwrap());
         let sujets = vec![Sujet {
@@ -359,16 +361,20 @@ mod tests {
     fn supplanted_fact_not_in_note() {
         let d = tmp_dir("supp");
         let j = Journal::in_home(&d.join("home"));
-        let mut n = NewFact::default();
-        n.sujet = "demo".into();
-        n.texte = "Le déploiement est fixé au 15 janvier 2027.".into();
-        n.source = "s:1".into();
+        let n = NewFact {
+            sujet: "demo".into(),
+            texte: "Le déploiement est fixé au 15 janvier 2027.".into(),
+            source: "s:1".into(),
+            ..Default::default()
+        };
         let (id1, _) = create(&j, &n).unwrap();
-        let mut n2 = NewFact::default();
-        n2.sujet = "demo".into();
-        n2.texte = "Le déploiement est reporté au 22 janvier 2027.".into();
-        n2.source = "s:2".into();
-        n2.remplace = id1.clone();
+        let n2 = NewFact {
+            sujet: "demo".into(),
+            texte: "Le déploiement est reporté au 22 janvier 2027.".into(),
+            source: "s:2".into(),
+            remplace: id1.clone(),
+            ..Default::default()
+        };
         create(&j, &n2).unwrap();
         let st = Facts::from_events(&j.read_all().unwrap());
         let etat = SessionState {

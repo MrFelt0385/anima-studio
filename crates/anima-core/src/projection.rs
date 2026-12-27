@@ -220,10 +220,12 @@ mod tests {
     fn md_fait_has_frontmatter_fields() {
         let dir = tmp("md");
         let j = Journal::in_home(&dir);
-        let mut n = NewFact::default();
-        n.sujet = "demo".into();
-        n.texte = "Le déploiement est fixé au 15 janvier 2027.".into();
-        n.source = "s:sess-1".into();
+        let n = NewFact {
+            sujet: "demo".into(),
+            texte: "Le déploiement est fixé au 15 janvier 2027.".into(),
+            source: "s:sess-1".into(),
+            ..Default::default()
+        };
         let (id, _) = create(&j, &n).unwrap();
         let st = Facts::from_events(&j.read_all().unwrap());
         let f = st.get(&id).unwrap();
@@ -239,16 +241,20 @@ mod tests {
     fn projeter_writes_only_in_its_dir_and_is_idempotent() {
         let dir = tmp("proj");
         let j = Journal::in_home(&dir.join("home"));
-        let mut n = NewFact::default();
-        n.sujet = "demo".into();
-        n.texte = "Le déploiement est fixé au 15 janvier 2027.".into();
-        n.source = "s:sess-1".into();
+        let n = NewFact {
+            sujet: "demo".into(),
+            texte: "Le déploiement est fixé au 15 janvier 2027.".into(),
+            source: "s:sess-1".into(),
+            ..Default::default()
+        };
         let (id1, _) = create(&j, &n).unwrap();
-        let mut n2 = NewFact::default();
-        n2.sujet = "demo".into();
-        n2.texte = "Le déploiement est reporté au 22 janvier 2027.".into();
-        n2.source = "s:sess-2".into();
-        n2.remplace = id1.clone();
+        let n2 = NewFact {
+            sujet: "demo".into(),
+            texte: "Le déploiement est reporté au 22 janvier 2027.".into(),
+            source: "s:sess-2".into(),
+            remplace: id1.clone(),
+            ..Default::default()
+        };
         create(&j, &n2).unwrap();
 
         // an "original" file next to it, which must not move

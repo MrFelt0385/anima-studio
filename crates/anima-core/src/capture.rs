@@ -54,7 +54,7 @@ pub fn route_capture(sujets: &[Sujet], texte: &str, seuil: f64) -> (String, Stri
     let mut best_k = 0usize;
     for s in sujets {
         let mut sw: std::collections::HashSet<String> = std::collections::HashSet::new();
-        for part in s.topic.split(|c| c == '-' || c == '_') {
+        for part in s.topic.split(['-', '_']) {
             if !part.is_empty() {
                 sw.insert(part.to_lowercase());
             }
@@ -80,7 +80,7 @@ pub fn route_capture(sujets: &[Sujet], texte: &str, seuil: f64) -> (String, Stri
             scores.push((sc, s));
         }
     }
-    scores.sort_by(|a, b| b.0.cmp(&a.0));
+    scores.sort_by_key(|a| std::cmp::Reverse(a.0));
     if let Some((sc, s)) = scores.first() {
         if *sc as f64 >= seuil {
             return (s.topic.clone(), "lexical".to_string());
@@ -103,7 +103,7 @@ fn re_secret() -> &'static Vec<Regex> {
             r"(?i)\b(?:code|pin|passcode|digicode)\b[^\n]{0,40}?\b\d{4,6}\b",
         ]
         .iter()
-        .map(|p| Regex::new(p).unwrap())
+        .map(|p| Regex::new(p).expect("motif constant"))
         .collect()
     })
 }
@@ -113,7 +113,7 @@ pub fn a_secret(text: &str) -> bool {
 }
 
 fn rx(pattern: &str) -> Regex {
-    Regex::new(pattern).unwrap()
+    Regex::new(pattern).expect("motif constant")
 }
 
 /// Splits into sentences (after `. ! ?` followed by a space, or on line breaks).
@@ -243,7 +243,7 @@ pub fn extract_assertions(text: &str, max_n: usize) -> Vec<Assertion> {
     for raw in phrases(text) {
         let s = norm_sentence(&lead.replace(&raw, ""));
         let n = s.chars().count();
-        if n < 15 || n > 280 {
+        if !(15..=280).contains(&n) {
             continue;
         }
         let low = s.to_lowercase();
@@ -388,7 +388,7 @@ pub fn extract_assertions(text: &str, max_n: usize) -> Vec<Assertion> {
             priorite: prio,
         });
     }
-    out.sort_by(|a, b| b.priorite.cmp(&a.priorite));
+    out.sort_by_key(|a| std::cmp::Reverse(a.priorite));
     out.truncate(max_n);
     out
 }

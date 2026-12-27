@@ -135,12 +135,14 @@ fn creer_fait(sujet: String, texte: String, preuve: String, source: String) -> V
     if sujet.is_empty() || texte.is_empty() {
         return json!({ "ok": false, "message": "sujet et texte requis" });
     }
-    let mut nf = facts::NewFact::default();
-    nf.sujet = sujet;
-    nf.texte = texte;
-    nf.preuve = facts::Preuve::parse(&preuve).unwrap_or(facts::Preuve::Etabli);
-    nf.source = source.trim().to_string();
-    nf.acteur = "A-1".to_string();
+    let nf = facts::NewFact {
+        sujet,
+        texte,
+        preuve: facts::Preuve::parse(&preuve).unwrap_or(facts::Preuve::Etabli),
+        source: source.trim().to_string(),
+        acteur: "A-1".to_string(),
+        ..Default::default()
+    };
     let (ok, message) = match arbitre::soumettre(&j, &nf) {
         Ok(arbitre::Issue::Cree(id)) => (true, format!("fait {id} créé")),
         Ok(arbitre::Issue::DejaPresent(id)) => (false, format!("déjà présent : {id}")),

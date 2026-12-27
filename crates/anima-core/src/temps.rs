@@ -319,45 +319,45 @@ fn regles() -> &'static R {
     R.get_or_init(|| {
         let mois = format!("(?:{MOIS_MOT})");
         R {
-            derniere: Regex::new(r"\b(?:la dernière fois|the last time|most recently|le plus récent|le plus recent)\b").unwrap(),
-            premiere: Regex::new(r"\b(?:la première fois|la premiere fois|the first time)\b").unwrap(),
-            entre: Regex::new(r"\b(?:entre|between)\s+(.+?)\s+(?:et|and)\s+(.+?)(?:[.?!,;]|$)").unwrap(),
-            du_au: Regex::new(r"\b(?:du|from|de)\s+(.+?)\s+(?:au|to|à|a)\s+(.+?)(?:[.?!,;]|$)").unwrap(),
-            depuis_n: Regex::new(r"\bdepuis\s+(\d+|[a-zà-ÿ]+)\s+(jours?|semaines?|mois|ans?|années?|annees?)\b").unwrap(),
-            depuis: Regex::new(r"\bdepuis\s+(.+)$").unwrap(),
-            avant: Regex::new(r"\b(?:avant le|avant la|before)\s+(.+)$").unwrap(),
-            apres: Regex::new(r"\b(?:après le|apres le|après la|apres la|after)\s+(.+)$").unwrap(),
-            ilya: Regex::new(r"\bil y a\s+(\d+|[a-zà-ÿ]+)\s+(jours?|semaines?|mois|ans?|années?|annees?)\b").unwrap(),
-            ago: Regex::new(r"\b(\d+|a\s+few|a\s+couple\s+of|a\s+couple|several|quelques|[a-z]+)\s+(days?|weeks?|months?|years?)\s+ago\b").unwrap(),
-            dans: Regex::new(r"\bdans\s+(\d+|[a-zà-ÿ]+)\s+(jours?|semaines?|mois|ans?|années?|annees?)\b").unwrap(),
+            derniere: Regex::new(r"\b(?:la dernière fois|the last time|most recently|le plus récent|le plus recent)\b").expect("regex constante"),
+            premiere: Regex::new(r"\b(?:la première fois|la premiere fois|the first time)\b").expect("regex constante"),
+            entre: Regex::new(r"\b(?:entre|between)\s+(.+?)\s+(?:et|and)\s+(.+?)(?:[.?!,;]|$)").expect("regex constante"),
+            du_au: Regex::new(r"\b(?:du|from|de)\s+(.+?)\s+(?:au|to|à|a)\s+(.+?)(?:[.?!,;]|$)").expect("regex constante"),
+            depuis_n: Regex::new(r"\bdepuis\s+(\d+|[a-zà-ÿ]+)\s+(jours?|semaines?|mois|ans?|années?|annees?)\b").expect("regex constante"),
+            depuis: Regex::new(r"\bdepuis\s+(.+)$").expect("regex constante"),
+            avant: Regex::new(r"\b(?:avant le|avant la|before)\s+(.+)$").expect("regex constante"),
+            apres: Regex::new(r"\b(?:après le|apres le|après la|apres la|after)\s+(.+)$").expect("regex constante"),
+            ilya: Regex::new(r"\bil y a\s+(\d+|[a-zà-ÿ]+)\s+(jours?|semaines?|mois|ans?|années?|annees?)\b").expect("regex constante"),
+            ago: Regex::new(r"\b(\d+|a\s+few|a\s+couple\s+of|a\s+couple|several|quelques|[a-z]+)\s+(days?|weeks?|months?|years?)\s+ago\b").expect("regex constante"),
+            dans: Regex::new(r"\bdans\s+(\d+|[a-zà-ÿ]+)\s+(jours?|semaines?|mois|ans?|années?|annees?)\b").expect("regex constante"),
             // "in 3 days" : l'anglais, borné pour ne pas prendre "in" de partout
-            aujourdhui: Regex::new(r"\baujourd'?hui\b|\btoday\b").unwrap(),
-            hier: Regex::new(r"\bhier\b|\byesterday\b").unwrap(),
-            avant_hier: Regex::new(r"\bavant[- ]hier\b|\bthe day before yesterday\b").unwrap(),
-            demain: Regex::new(r"\bdemain\b|\btomorrow\b").unwrap(),
-            semaine_derniere: Regex::new(r"\b(?:la semaine dernière|la semaine derniere|last week|la semaine passée)\b").unwrap(),
-            mois_dernier: Regex::new(r"\b(?:le mois dernier|le mois passé|last month)\b").unwrap(),
-            annee_derniere: Regex::new(r"\b(?:l'an dernier|l'année dernière|l'annee derniere|last year)\b").unwrap(),
-            cette_semaine: Regex::new(r"\b(?:cette semaine|this week)\b").unwrap(),
-            ce_mois: Regex::new(r"\b(?:ce mois-ci|ce mois|this month)\b").unwrap(),
-            cette_annee: Regex::new(r"\b(?:cette année|cette annee|this year)\b").unwrap(),
-            iso: Regex::new(r"\b(\d{4})-(\d{2})-(\d{2})\b").unwrap(),
-            dmy: Regex::new(r"\b(\d{1,2})/(\d{1,2})/(\d{4})\b").unwrap(),
-            jour_mois: Regex::new(&format!(r"\b(\d{{1,2}})(?:er|ème|eme)?\s+({mois})\b(?:\s+(\d{{4}}))?")).unwrap(),
-            mois_jour: Regex::new(&format!(r"\b({mois})\s+(\d{{1,2}})(?:st|nd|rd|th)?\b(?:,?\s*(\d{{4}}))?")).unwrap(),
-            mois_an: Regex::new(&format!(r"\b({mois})\s+(\d{{4}})\b")).unwrap(),
-            annee: Regex::new(r"\b(1[89]\d{2}|20\d{2})\b").unwrap(),
-            veille: Regex::new(r"\bveille\s+(?:du|de la|des|de|d')\s*(.+)$").unwrap(),
-            lendemain: Regex::new(r"\blendemain\s+(?:du|de la|des|de|d')\s*(.+)$").unwrap(),
-            jour_avant: Regex::new(r"\b(?:le\s+)?jour\s+(?:avant|before)\s+(.+)$").unwrap(),
-            jour_apres: Regex::new(r"\b(?:le\s+)?jour\s+(?:après|apres|after)\s+(.+)$").unwrap(),
-            day_before_after: Regex::new(r"\b(?:the\s+)?day\s+(before|after)\s+(.+)$").unwrap(),
-            ensemble: Regex::new(r"\b(?:tous\s+les|toutes\s+les|chaque|every)\s+(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?\b").unwrap(),
-            avant_today: Regex::new(r"\b(?:avant|before)\s+(?:today|aujourd'hui|aujourdhui|now|maintenant)\b").unwrap(),
-            jour_rel: Regex::new(r"\b(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s+(dernier|dernière|derniere|passé|passée|passe|prochain|prochaine|suivant|suivante)\b").unwrap(),
-            en_jour_rel: Regex::new(r"\b(last|next|this)\s+(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b").unwrap(),
-            passes: Regex::new(r"\b(?:in\s+|during\s+|over\s+|within\s+)?(?:the\s+)?(?:past|last)\s+(?:(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|a\s+few|a\s+couple\s+of|several|deux|trois|quatre|cinq|six|sept|huit|neuf|dix)\s+)?(days?|weeks?|months?|years?)\b").unwrap(),
-            week_end: Regex::new(r"\b(?:the\s+|last\s+)?past\s+weekend\b|\blast\s+weekend\b|\ble\s+week-?end\s+dernier\b").unwrap(),
+            aujourdhui: Regex::new(r"\baujourd'?hui\b|\btoday\b").expect("regex constante"),
+            hier: Regex::new(r"\bhier\b|\byesterday\b").expect("regex constante"),
+            avant_hier: Regex::new(r"\bavant[- ]hier\b|\bthe day before yesterday\b").expect("regex constante"),
+            demain: Regex::new(r"\bdemain\b|\btomorrow\b").expect("regex constante"),
+            semaine_derniere: Regex::new(r"\b(?:la semaine dernière|la semaine derniere|last week|la semaine passée)\b").expect("regex constante"),
+            mois_dernier: Regex::new(r"\b(?:le mois dernier|le mois passé|last month)\b").expect("regex constante"),
+            annee_derniere: Regex::new(r"\b(?:l'an dernier|l'année dernière|l'annee derniere|last year)\b").expect("regex constante"),
+            cette_semaine: Regex::new(r"\b(?:cette semaine|this week)\b").expect("regex constante"),
+            ce_mois: Regex::new(r"\b(?:ce mois-ci|ce mois|this month)\b").expect("regex constante"),
+            cette_annee: Regex::new(r"\b(?:cette année|cette annee|this year)\b").expect("regex constante"),
+            iso: Regex::new(r"\b(\d{4})-(\d{2})-(\d{2})\b").expect("regex constante"),
+            dmy: Regex::new(r"\b(\d{1,2})/(\d{1,2})/(\d{4})\b").expect("regex constante"),
+            jour_mois: Regex::new(&format!(r"\b(\d{{1,2}})(?:er|ème|eme)?\s+({mois})\b(?:\s+(\d{{4}}))?")).expect("regex constante"),
+            mois_jour: Regex::new(&format!(r"\b({mois})\s+(\d{{1,2}})(?:st|nd|rd|th)?\b(?:,?\s*(\d{{4}}))?")).expect("regex constante"),
+            mois_an: Regex::new(&format!(r"\b({mois})\s+(\d{{4}})\b")).expect("regex constante"),
+            annee: Regex::new(r"\b(1[89]\d{2}|20\d{2})\b").expect("regex constante"),
+            veille: Regex::new(r"\bveille\s+(?:du|de la|des|de|d')\s*(.+)$").expect("regex constante"),
+            lendemain: Regex::new(r"\blendemain\s+(?:du|de la|des|de|d')\s*(.+)$").expect("regex constante"),
+            jour_avant: Regex::new(r"\b(?:le\s+)?jour\s+(?:avant|before)\s+(.+)$").expect("regex constante"),
+            jour_apres: Regex::new(r"\b(?:le\s+)?jour\s+(?:après|apres|after)\s+(.+)$").expect("regex constante"),
+            day_before_after: Regex::new(r"\b(?:the\s+)?day\s+(before|after)\s+(.+)$").expect("regex constante"),
+            ensemble: Regex::new(r"\b(?:tous\s+les|toutes\s+les|chaque|every)\s+(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?\b").expect("regex constante"),
+            avant_today: Regex::new(r"\b(?:avant|before)\s+(?:today|aujourd'hui|aujourdhui|now|maintenant)\b").expect("regex constante"),
+            jour_rel: Regex::new(r"\b(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s+(dernier|dernière|derniere|passé|passée|passe|prochain|prochaine|suivant|suivante)\b").expect("regex constante"),
+            en_jour_rel: Regex::new(r"\b(last|next|this)\s+(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b").expect("regex constante"),
+            passes: Regex::new(r"\b(?:in\s+|during\s+|over\s+|within\s+)?(?:the\s+)?(?:past|last)\s+(?:(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|a\s+few|a\s+couple\s+of|several|deux|trois|quatre|cinq|six|sept|huit|neuf|dix)\s+)?(days?|weeks?|months?|years?)\b").expect("regex constante"),
+            week_end: Regex::new(r"\b(?:the\s+|last\s+)?past\s+weekend\b|\blast\s+weekend\b|\ble\s+week-?end\s+dernier\b").expect("regex constante"),
         }
     })
 }
@@ -672,14 +672,14 @@ fn mois_de_mois(y: i32, m: u32) -> Option<(i64, i64)> {
 
 /// Premier et dernier jour du mois qui contient `j`.
 fn mois_de(j: i64) -> (i64, i64) {
-    let d = date_de(j).unwrap_or(NaiveDate::from_ymd_opt(1970, 1, 1).unwrap());
+    let d = date_de(j).unwrap_or(NaiveDate::from_ymd_opt(1970, 1, 1).expect("regex constante"));
     let (a, b) = mois_de_mois(d.year(), d.month()).unwrap_or((j, j));
     (a, b)
 }
 
 /// Le lundi de la semaine qui contient `j` (semaine civile, lundi → dimanche).
 fn lundi_de(j: i64) -> i64 {
-    let d = date_de(j).unwrap_or(NaiveDate::from_ymd_opt(1970, 1, 1).unwrap());
+    let d = date_de(j).unwrap_or(NaiveDate::from_ymd_opt(1970, 1, 1).expect("regex constante"));
     j - d.weekday().num_days_from_monday() as i64
 }
 
@@ -925,7 +925,7 @@ mod tests {
 
     #[test]
     fn durees_approximatives() {
-        let t = "2026-12-26";
+        let _t = "2026-12-26";
         assert_eq!(
             q("a couple of days ago"),
             Some(f("2026-12-24", "2026-12-24"))
@@ -964,7 +964,7 @@ mod tests {
 
     #[test]
     fn jours_de_semaine_relatifs() {
-        let t = "2026-12-26"; // un samedi
+        let _t = "2026-12-26"; // un samedi
         assert_eq!(q("lundi dernier"), Some(f("2026-12-21", "2026-12-21")));
         assert_eq!(q("vendredi dernier"), Some(f("2026-12-25", "2026-12-25")));
         assert_eq!(q("vendredi prochain"), Some(f("2027-01-01", "2027-01-01")));

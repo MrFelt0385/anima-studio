@@ -143,9 +143,10 @@ pub fn rapport(facts: &Facts, sujets: &[Sujet], today: &str, seuil_jours: u32) -
     }
     // l'indice porte sur les faits VIVANTS : un fait supplanté ou écarté est de
     // l'historique sain, pas une maladie
-    if s.vives > 0 {
-        s.indice = ((sains * 100) / s.vives) as u32;
-    }
+    s.indice = (sains * 100)
+        .checked_div(s.vives)
+        .map(|x| x as u32)
+        .unwrap_or(0);
     // doublons parmi les faits vifs, même sujet, texte quasi égal
     for i in 0..faits_vifs.len() {
         for j in (i + 1)..faits_vifs.len() {

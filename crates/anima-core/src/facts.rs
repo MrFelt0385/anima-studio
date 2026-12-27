@@ -14,8 +14,10 @@ use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+#[derive(Default)]
 pub enum Preuve {
     Demontre,
+    #[default]
     Etabli,
     Rapporte,
     Conteste,
@@ -48,15 +50,12 @@ impl Preuve {
         }
     }
 }
-impl Default for Preuve {
-    fn default() -> Self {
-        Preuve::Etabli
-    }
-}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+#[derive(Default)]
 pub enum Statut {
+    #[default]
     Vive,
     Supplantee,
     Dormante,
@@ -72,15 +71,12 @@ impl Statut {
         }
     }
 }
-impl Default for Statut {
-    fn default() -> Self {
-        Statut::Vive
-    }
-}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+#[derive(Default)]
 pub enum TypeFait {
+    #[default]
     Fait,
     Recit,
     Etat,
@@ -116,11 +112,6 @@ impl TypeFait {
     /// Un evenement ne se supplante jamais : il reste, c'est l'etat qui change.
     pub fn supplante(self) -> bool {
         !matches!(self, TypeFait::Evenement)
-    }
-}
-impl Default for TypeFait {
-    fn default() -> Self {
-        TypeFait::Fait
     }
 }
 
@@ -191,7 +182,7 @@ pub fn norm(s: &str) -> String {
     let l = s.trim().to_lowercase();
     let collapsed: String = l.split_whitespace().collect::<Vec<_>>().join(" ");
     collapsed
-        .trim_end_matches(|c: char| matches!(c, ' ' | '.' | ';' | ':' | '!'))
+        .trim_end_matches([' ', '.', ';', ':', '!'])
         .to_string()
 }
 
@@ -648,7 +639,8 @@ pub fn verifier_autorite(j: &Journal, acteur: &str, action: &str) -> Result<(), 
 
 /// Creates a fact (or returns the existing one if the same text is already there).
 /// Returns (id, created). With `remplace`, the new one supplants the old one (same topic required).
-pub fn create(j: &Journal, nf: &NewFact) -> Result<(String, bool), String> {
+/// Contrôles d'avant écriture : autorité, espace demandé, politique d'espaces, champs.
+fn garde_creation(j: &Journal, nf: &NewFact) -> Result<(String, String), String> {
     match verifier_autorite(j, &nf.acteur, "ecriture") {
         Ok(()) => {}
         Err(e) => {
@@ -685,10 +677,29 @@ pub fn create(j: &Journal, nf: &NewFact) -> Result<(String, bool), String> {
     if sujet.is_empty() || texte.is_empty() {
         return Err("sujet et texte obligatoires".into());
     }
-    let evs = j.read_all().map_err(|e| e.to_string())?;
+    Ok((sujet, texte))
+}
+
+pub fn create(j: &Journal, nf: &NewFact) -> Result<(String, bool), String> {
+    let mut evs = j.read_all().map_err(|e| e.to_string())?;
     let state = Facts::from_events(&evs);
+    create_sur(j, nf, &mut evs, &state)
+}
+
+/// Même chose que `create`, mais sur un tampon d'événements déjà relu : le journal n'est
+/// pas relu (rebuilds en lot : une seule lecture au lieu d'une par fait). Le tampon reçoit
+/// les événements écrits, pour que l'appelant tienne son état à jour.
+pub fn create_sur(
+    j: &Journal,
+    nf: &NewFact,
+    evs: &mut Vec<Event>,
+    state: &Facts,
+) -> Result<(String, bool), String> {
+    let (sujet_s, texte_s) = garde_creation(j, nf)?;
+    let sujet: &str = &sujet_s;
+    let texte: &str = &texte_s;
     for f in &state.facts {
-        if f.sujet == sujet && norm(&f.texte) == norm(&texte) {
+        if f.sujet == sujet && norm(&f.texte) == norm(texte) {
             return Ok((f.id.clone(), false));
         }
     }
@@ -745,29 +756,32 @@ pub fn create(j: &Journal, nf: &NewFact) -> Result<(String, bool), String> {
         "pour_le_compte_de": nf.pour_le_compte_de,
         "espace": nf.espace,
     });
-    j.add(
-        "fait_cree",
-        &nf.acteur,
-        Some(&id),
-        Some(&sujet),
-        None,
-        payload,
-    )
-    .map_err(|e| e.to_string())?;
-    if !nf.remplace.is_empty() {
-        j.add(
-            "fait_supplante",
+    let ev = j
+        .add(
+            "fait_cree",
             &nf.acteur,
-            Some(&nf.remplace),
-            Some(&sujet),
+            Some(&id),
+            Some(sujet),
             None,
-            json!({"par": id, "le": valide_du}),
+            payload,
         )
         .map_err(|e| e.to_string())?;
+    evs.push(ev);
+    if !nf.remplace.is_empty() {
+        let ev = j
+            .add(
+                "fait_supplante",
+                &nf.acteur,
+                Some(&nf.remplace),
+                Some(sujet),
+                None,
+                json!({"par": id, "le": valide_du}),
+            )
+            .map_err(|e| e.to_string())?;
+        evs.push(ev);
     }
     Ok((id, true))
 }
-
 /// Sets a fact aside (removed, not replaced). Never erases it.
 pub fn ecarter(j: &Journal, id: &str, motif: &str, acteur: &str) -> Result<(), String> {
     verifier_autorite(j, acteur, "ecriture")?;

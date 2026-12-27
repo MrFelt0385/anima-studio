@@ -253,46 +253,47 @@ fn fait_cmd(args: &[String]) {
                 eprintln!("anima fait new : <sujet> <texte> attendus");
                 std::process::exit(2);
             }
-            let mut nf = NewFact::default();
-            nf.sujet = pos[0].clone();
-            nf.texte = pos[1].clone();
-            nf.preuve = flag(args, "--preuve")
-                .and_then(|s| Preuve::parse(&s))
-                .unwrap_or(Preuve::Etabli);
-            nf.r#type = flag(args, "--type")
-                .and_then(|s| TypeFait::parse(&s))
-                .unwrap_or(TypeFait::Fait);
-            nf.valide_du = flag(args, "--valide").unwrap_or_default();
-            nf.source = flag(args, "--source").unwrap_or_default();
-            nf.origines = flag(args, "--origines")
-                .map(|s| {
-                    s.split(',')
-                        .map(|x| x.trim().to_string())
-                        .filter(|x| !x.is_empty())
-                        .collect()
-                })
-                .unwrap_or_default();
-            nf.reserves = flag(args, "--reserves")
-                .map(|s| {
-                    s.split('|')
-                        .map(|x| x.trim().to_string())
-                        .filter(|x| !x.is_empty())
-                        .collect()
-                })
-                .unwrap_or_default();
-            nf.tags = flag(args, "--tags")
-                .map(|s| {
-                    s.split(',')
-                        .map(|x| x.trim().to_string())
-                        .filter(|x| !x.is_empty())
-                        .collect()
-                })
-                .unwrap_or_default();
-            nf.vu = !has_flag(args, "--deduit");
-            nf.remplace = flag(args, "--remplace").unwrap_or_default();
-            nf.acteur = flag(args, "--acteur").unwrap_or_else(lecteur);
-            nf.pour_le_compte_de = flag(args, "--pour").unwrap_or_default();
-            nf.espace = flag(args, "--espace").unwrap_or_default();
+            let nf = NewFact {
+                sujet: pos[0].clone(),
+                texte: pos[1].clone(),
+                preuve: flag(args, "--preuve")
+                    .and_then(|s| Preuve::parse(&s))
+                    .unwrap_or(Preuve::Etabli),
+                r#type: flag(args, "--type")
+                    .and_then(|s| TypeFait::parse(&s))
+                    .unwrap_or(TypeFait::Fait),
+                valide_du: flag(args, "--valide").unwrap_or_default(),
+                source: flag(args, "--source").unwrap_or_default(),
+                origines: flag(args, "--origines")
+                    .map(|s| {
+                        s.split(',')
+                            .map(|x| x.trim().to_string())
+                            .filter(|x| !x.is_empty())
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+                reserves: flag(args, "--reserves")
+                    .map(|s| {
+                        s.split('|')
+                            .map(|x| x.trim().to_string())
+                            .filter(|x| !x.is_empty())
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+                tags: flag(args, "--tags")
+                    .map(|s| {
+                        s.split(',')
+                            .map(|x| x.trim().to_string())
+                            .filter(|x| !x.is_empty())
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+                vu: !has_flag(args, "--deduit"),
+                remplace: flag(args, "--remplace").unwrap_or_default(),
+                acteur: flag(args, "--acteur").unwrap_or_else(lecteur),
+                pour_le_compte_de: flag(args, "--pour").unwrap_or_default(),
+                espace: flag(args, "--espace").unwrap_or_default(),
+            };
             match anima_core::arbitre::soumettre(&j, &nf) {
                 Ok(anima_core::arbitre::Issue::Cree(id)) => println!(
                     "fait {id} créé{}",
@@ -952,79 +953,6 @@ fn capturer_cmd(args: &[String]) {
     }
 }
 
-fn session_cmd(args: &[String]) {
-    if args.first().map(String::as_str) != Some("note") {
-        eprintln!("anima session note <etat.json> <dossier Sessions> [--vault <vault>]");
-        std::process::exit(2);
-    }
-    let etat_p = match args.get(1) {
-        Some(p) => p.clone(),
-        None => {
-            eprintln!("anima session note : fichier d'état attendu");
-            std::process::exit(2);
-        }
-    };
-    let dir = match args.get(2) {
-        Some(d) => d.clone(),
-        None => {
-            eprintln!("anima session note : dossier Sessions attendu");
-            std::process::exit(2);
-        }
-    };
-    let brut = match std::fs::read_to_string(&etat_p) {
-        Ok(s) => s,
-        Err(e) => {
-            eprintln!("anima session note : {e}");
-            std::process::exit(1);
-        }
-    };
-    let etat_s: anima_core::session::SessionState = match serde_json::from_str(&brut) {
-        Ok(e) => e,
-        Err(e) => {
-            eprintln!("anima session note : état illisible — {e}");
-            std::process::exit(1);
-        }
-    };
-    let h = home::anima_home();
-    let (_, st) = etat(&h);
-    let vault = flag(&args[2..], "--vault").or_else(|| std::env::var("ANIMA_VAULT").ok());
-    let sujets = vault
-        .map(|v| anima_core::sujets::charger_sujets(&std::path::Path::new(&v).join("2-Chantiers")))
-        .unwrap_or_default();
-    match anima_core::session::observation_session(
-        &st,
-        &sujets,
-        &etat_s,
-        std::path::Path::new(&dir),
-    ) {
-        Ok(n) => {
-            if has_flag(&args[2..], "--json") {
-                println!(
-                    "{}",
-                    json!({"path": n.path, "texte": n.texte, "lignes": n.lignes, "chars": n.chars, "wrote": n.wrote})
-                );
-            } else {
-                println!(
-                    "{}{} — {} ligne(s), {} car. → {}",
-                    if n.wrote {
-                        "note écrite"
-                    } else {
-                        "note inchangée"
-                    },
-                    "",
-                    n.lignes,
-                    n.chars,
-                    n.path
-                )
-            }
-        }
-        Err(e) => {
-            eprintln!("anima session note : {e}");
-            std::process::exit(1);
-        }
-    }
-}
-
 fn faits_cmd(args: &[String]) {
     let h = home::anima_home();
     let (_, st) = etat_lecteur(&h);
@@ -1306,10 +1234,7 @@ fn chaleur_cmd(quoi: &str, args: &[String]) {
                 for s in g {
                     let age =
                         anima_core::chaleur::age_days(&s.last_touch, &today).unwrap_or(0) as f64;
-                    println!(
-                        "  {}",
-                        format!("{} ({})", s.title, anima_core::chaleur::age_label(age))
-                    );
+                    println!("  {} ({})", s.title, anima_core::chaleur::age_label(age));
                 }
             }
         }
@@ -1961,7 +1886,7 @@ fn wake_texte(
     let identite = std::fs::read_to_string(h.join("identity.md")).ok();
     let b = budget.unwrap_or_else(|| anima_core::wake::budget_de(anima_core::wake::Palier::S));
     anima_core::wake::build_sujets(
-        &pour_lecteur(&h, &st),
+        &pour_lecteur(h, &st),
         &sujets,
         &today,
         b,
@@ -2246,21 +2171,23 @@ fn mcp_call(
                 return ("sujet and texte are required".to_string(), true);
             }
             let j = Journal::in_home(h);
-            let mut nf = NewFact::default();
-            nf.sujet = sujet;
-            nf.texte = texte;
-            nf.preuve = s("preuve")
-                .and_then(|x| Preuve::parse(&x))
-                .unwrap_or(Preuve::Etabli);
-            nf.r#type = s("type")
-                .and_then(|x| TypeFait::parse(&x))
-                .unwrap_or(TypeFait::Fait);
-            nf.valide_du = s("valide").unwrap_or_default();
-            nf.source = s("source").unwrap_or_default();
-            nf.remplace = s("remplace").unwrap_or_default();
-            nf.espace = s("espace").unwrap_or_default();
-            nf.acteur = "A-2".to_string();
-            nf.vu = true;
+            let nf = NewFact {
+                sujet,
+                texte,
+                preuve: s("preuve")
+                    .and_then(|x| Preuve::parse(&x))
+                    .unwrap_or(Preuve::Etabli),
+                r#type: s("type")
+                    .and_then(|x| TypeFait::parse(&x))
+                    .unwrap_or(TypeFait::Fait),
+                valide_du: s("valide").unwrap_or_default(),
+                source: s("source").unwrap_or_default(),
+                remplace: s("remplace").unwrap_or_default(),
+                espace: s("espace").unwrap_or_default(),
+                acteur: "A-2".to_string(),
+                vu: true,
+                ..Default::default()
+            };
             match anima_core::arbitre::soumettre(&j, &nf) {
                 Ok(anima_core::arbitre::Issue::Cree(id)) => (format!("fact {id} created"), false),
                 Ok(anima_core::arbitre::Issue::DejaPresent(id)) => {
@@ -2308,7 +2235,8 @@ fn mcp_install(args: &[String]) {
     if client.is_empty() {
         println!(
             "{}",
-            serde_json::to_string_pretty(&json!({"mcpServers": {"anima": entry}})).unwrap()
+            serde_json::to_string_pretty(&json!({"mcpServers": {"anima": entry}}))
+                .expect("JSON sérialisable")
         );
         eprintln!("anima mcp install — paste this into an MCP client, or pick one: --client claude-code|cursor|claude-desktop|windsurf|codex");
         return;
@@ -2398,7 +2326,7 @@ fn mcp_install(args: &[String]) {
     }
     let had = doc["mcpServers"].get("anima").is_some();
     doc["mcpServers"]["anima"] = entry;
-    let utf = serde_json::to_string_pretty(&doc).unwrap() + "\n";
+    let utf = serde_json::to_string_pretty(&doc).expect("JSON sérialisable") + "\n";
     if print_only {
         print!("{utf}");
         return;
@@ -2532,15 +2460,17 @@ fn import_submit(
     out: &mut (u32, u32, u32, u32),
 ) {
     for a in anima_core::capture::extract_assertions(texte, 6) {
-        let mut nf = NewFact::default();
-        nf.sujet = sujet.to_string();
-        nf.texte = a.texte.clone();
-        nf.preuve = Preuve::Etabli;
-        nf.r#type = TypeFait::Fait;
-        nf.valide_du = ts.to_string();
-        nf.source = source.to_string();
-        nf.acteur = "A-1".to_string();
-        nf.vu = true;
+        let nf = NewFact {
+            sujet: sujet.to_string(),
+            texte: a.texte.clone(),
+            preuve: Preuve::Etabli,
+            r#type: TypeFait::Fait,
+            valide_du: ts.to_string(),
+            source: source.to_string(),
+            acteur: "A-1".to_string(),
+            vu: true,
+            ..Default::default()
+        };
         out.3 += 1;
         match anima_core::arbitre::soumettre(j, &nf) {
             Ok(anima_core::arbitre::Issue::Cree(_)) => out.0 += 1,
@@ -2746,9 +2676,11 @@ fn import_cmd(args: &[String]) {
             refuses += 1;
             continue;
         }
-        let mut nf = NewFact::default();
-        nf.sujet = sujet;
-        nf.texte = texte;
+        let mut nf = NewFact {
+            sujet,
+            texte,
+            ..Default::default()
+        };
         nf.preuve = it
             .get("preuve")
             .and_then(|x| x.as_str())
@@ -3456,11 +3388,7 @@ fn ingestion_executer(args: &[String]) {
 fn dechunk(brut: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
     let mut reste = brut;
-    loop {
-        let pos = match reste.windows(2).position(|w| w == b"\r\n") {
-            Some(p) => p,
-            None => break,
-        };
+    while let Some(pos) = reste.windows(2).position(|w| w == b"\r\n") {
         let ligne = std::str::from_utf8(&reste[..pos]).unwrap_or("");
         let taille =
             match usize::from_str_radix(ligne.trim().split(';').next().unwrap_or("").trim(), 16) {
@@ -3754,7 +3682,6 @@ fn main() {
         Some("reve") => reve_cmd(&args[1..]),
         Some("registre") => registre_cmd(&args[1..]),
         Some("contexte") => contexte_cmd(&args[1..]),
-        Some("session") => conv_session_cmd(&args[1..]),
         Some("ingestion") => ingestion_cmd(&args[1..]),
         Some(cmd) => {
             eprintln!("anima : commande inconnue « {cmd} » (voir anima --help)");

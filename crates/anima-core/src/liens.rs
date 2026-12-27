@@ -153,10 +153,11 @@ mod tests {
     }
 
     fn nf(sujet: &str, texte: &str) -> NewFact {
-        let mut n = NewFact::default();
-        n.sujet = sujet.into();
-        n.texte = texte.into();
-        n
+        NewFact {
+            sujet: sujet.into(),
+            texte: texte.into(),
+            ..Default::default()
+        }
     }
 
     #[test]

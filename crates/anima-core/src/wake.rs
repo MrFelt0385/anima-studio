@@ -64,7 +64,7 @@ pub fn ecart_jours(a: &str, b: &str) -> Option<i64> {
 pub fn jour_n(date: &str) -> String {
     match chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d") {
         Ok(d) => {
-            let e = chrono::NaiveDate::from_ymd_opt(1970, 1, 1).unwrap();
+            let e = chrono::NaiveDate::from_ymd_opt(1970, 1, 1).expect("date constante");
             format!("j{}", (d - e).num_days())
         }
         Err(_) => "j?".to_string(),
@@ -387,10 +387,12 @@ mod tests {
     }
 
     fn add(j: &Journal, sujet: &str, texte: &str, date: &str) -> String {
-        let mut n = NewFact::default();
-        n.sujet = sujet.into();
-        n.texte = texte.into();
-        n.valide_du = date.into();
+        let n = NewFact {
+            sujet: sujet.into(),
+            texte: texte.into(),
+            valide_du: date.into(),
+            ..Default::default()
+        };
         create(j, &n).unwrap().0
     }
 
@@ -413,11 +415,13 @@ mod tests {
             "Les widgets sont sans animation.",
             "2026-12-21",
         );
-        let mut n = NewFact::default();
-        n.sujet = "anima".into();
-        n.texte = "Finalement les widgets sont avec animation.".into();
-        n.valide_du = "2026-12-22".into();
-        n.remplace = a.clone();
+        let n = NewFact {
+            sujet: "anima".into(),
+            texte: "Finalement les widgets sont avec animation.".into(),
+            valide_du: "2026-12-22".into(),
+            remplace: a.clone(),
+            ..Default::default()
+        };
         create(&j, &n).unwrap();
         let st = Facts::from_events(&j.read_all().unwrap());
         let w = build(&st, "2026-12-22", 450, None);
@@ -459,11 +463,13 @@ mod tests {
             "Le déploiement est le 15 janvier.",
             "2026-12-01",
         );
-        let mut n = NewFact::default();
-        n.sujet = "demo".into();
-        n.texte = "Le déploiement est reporté au 22 janvier.".into();
-        n.valide_du = "2026-12-22".into();
-        n.remplace = old.clone();
+        let n = NewFact {
+            sujet: "demo".into(),
+            texte: "Le déploiement est reporté au 22 janvier.".into(),
+            valide_du: "2026-12-22".into(),
+            remplace: old.clone(),
+            ..Default::default()
+        };
         let (new, _) = create(&j, &n).unwrap();
         let st = Facts::from_events(&j.read_all().unwrap());
         let w = build(&st, "2026-12-22", 450, None);

@@ -103,8 +103,8 @@ fn main() {
     let path = std::env::args()
         .nth(1)
         .expect("chemin du JSON LongMemEval oracle");
-    let raw = std::fs::read_to_string(&path).unwrap();
-    let v: Value = serde_json::from_str(&raw).unwrap();
+    let raw = std::fs::read_to_string(&path).expect("fichier LME lisible");
+    let v: Value = serde_json::from_str(&raw).expect("JSON LME valide");
     let arr_all = v.as_array().expect("tableau");
     let lim: usize = std::env::args()
         .nth(2)
@@ -120,8 +120,12 @@ fn main() {
     let mut hs2 = 0usize;
     for q in arr {
         let question = q["question"].as_str().unwrap_or("");
-        let sess = q["haystack_sessions"].as_array().unwrap();
-        let ids = q["haystack_session_ids"].as_array().unwrap();
+        let sess = q["haystack_sessions"]
+            .as_array()
+            .expect("haystack_sessions");
+        let ids = q["haystack_session_ids"]
+            .as_array()
+            .expect("haystack_session_ids");
         let ans: Vec<&str> = q["answer_session_ids"]
             .as_array()
             .map(|a| a.iter().filter_map(|x| x.as_str()).collect())
@@ -129,7 +133,7 @@ fn main() {
         let mut lignes = Vec::new();
         for (si, s) in sess.iter().enumerate() {
             let id = ids[si].as_str().unwrap_or("").to_string();
-            for m in s.as_array().unwrap() {
+            for m in s.as_array().expect("session") {
                 let t = m["content"].as_str().unwrap_or("").to_string();
                 lignes.push(Ligne {
                     date: String::new(),

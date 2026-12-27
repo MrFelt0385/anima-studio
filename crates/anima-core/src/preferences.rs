@@ -137,7 +137,7 @@ fn contient(bas: &str, m: &str) -> bool {
 fn phrases(texte: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut cur = String::new();
-    let mut pousser = |c: &mut String, out: &mut Vec<String>| {
+    let pousser = |c: &mut String, out: &mut Vec<String>| {
         let t = c.trim().to_string();
         c.clear();
         if t.chars().count() >= 8 {

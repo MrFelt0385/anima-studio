@@ -294,12 +294,9 @@ mod tests {
         let a = changer_modele(&h, "A-2", "deepseek-v4.1-flash", "2026-12-22").unwrap();
         assert_eq!(a.ref_, "A-2");
         assert_eq!(a.modele, "deepseek-v4.1-flash");
-        assert_eq!(
-            changer_modele(&h, "A-9", "x", "2026-12-22")
-                .unwrap_err()
-                .contains("inconnu"),
-            true
-        );
+        assert!(changer_modele(&h, "A-9", "x", "2026-12-22")
+            .unwrap_err()
+            .contains("inconnu"));
     }
 
     #[test]

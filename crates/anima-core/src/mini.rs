@@ -19,7 +19,7 @@ fn coupe_phrase(s: &str, max: usize) -> String {
         return s;
     }
     let head: String = s.chars().take(max).collect();
-    if let Some(i) = head.rfind(|c| c == '.' || c == ';' || c == ',' || c == ' ') {
+    if let Some(i) = head.rfind(['.', ';', ',', ' ']) {
         format!("{} …", head[..i].trim_end())
     } else {
         format!("{}…", head.trim_end())

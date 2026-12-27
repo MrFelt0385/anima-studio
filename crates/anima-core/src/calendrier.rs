@@ -42,7 +42,7 @@ impl Jour {
             s.push_str(&format!("{} occurrence(s)", self.occurrences));
         }
         if self.sujets.is_empty() {
-            s.push_str("—");
+            s.push('—');
         } else {
             s.push_str(" — ");
             s.push_str(&self.sujets.join(", "));

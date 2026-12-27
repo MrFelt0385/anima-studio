@@ -40,7 +40,7 @@ fn nombres(s: &str) -> HashSet<String> {
 pub fn date_invalide_dans(texte: &str) -> Option<String> {
     for raw in texte.split(|c: char| !(c.is_ascii_digit() || c == '/' || c == '-' || c == '.')) {
         let raw = raw.trim_matches(|c: char| c == '/' || c == '-' || c == '.');
-        let parts: Vec<&str> = raw.split(|c| c == '/' || c == '-' || c == '.').collect();
+        let parts: Vec<&str> = raw.split(['/', '-', '.']).collect();
         if parts.len() == 3 && parts[0].len() <= 2 && parts[1].len() <= 2 && parts[2].len() == 4 {
             if let (Ok(d), Ok(m), Ok(y)) = (
                 parts[0].parse::<u32>(),
@@ -198,6 +198,42 @@ pub fn soumettre(j: &Journal, nf: &NewFact) -> Result<Issue, String> {
     }
 }
 
+/// Comme `soumettre`, mais sur un tampon d'événements déjà relu : le journal n'est pas
+/// relu à chaque fait (rebuilds en lot). Le tampon reçoit les événements écrits.
+pub fn soumettre_en_lot(j: &Journal, nf: &NewFact, evs: &mut Vec<Event>) -> Result<Issue, String> {
+    let st = Facts::from_events(evs);
+    for f in &st.facts {
+        if f.sujet == nf.sujet.trim() && facts::norm(&f.texte) == facts::norm(&nf.texte) {
+            return Ok(Issue::DejaPresent(f.id.clone()));
+        }
+    }
+    let today = facts::today();
+    match arbitrer(nf, &st, &today) {
+        Verdict::Accepte => {
+            let (id, created) = facts::create_sur(j, nf, evs, &st)?;
+            if created {
+                Ok(Issue::Cree(id))
+            } else {
+                Ok(Issue::DejaPresent(id))
+            }
+        }
+        Verdict::Refuse { regle, raison } => {
+            let ev = j
+                .add(
+                    "echec",
+                    &nf.acteur,
+                    None,
+                    Some(&nf.sujet),
+                    None,
+                    json!({"regle": regle, "raison": raison, "texte": nf.texte}),
+                )
+                .map_err(|e| e.to_string())?;
+            evs.push(ev);
+            Ok(Issue::Refuse(format!("{regle} — {raison}")))
+        }
+    }
+}
+
 /// L2 — dead references: a fact pointing to a vanished target.
 pub fn refs_mortes(st: &Facts) -> Vec<String> {
     let mut out = Vec::new();
@@ -265,11 +301,12 @@ mod tests {
     }
 
     fn nf(sujet: &str, texte: &str) -> NewFact {
-        let mut n = NewFact::default();
-        n.sujet = sujet.into();
-        n.texte = texte.into();
-        n.source = "s:test".into();
-        n
+        NewFact {
+            sujet: sujet.into(),
+            texte: texte.into(),
+            source: "s:test".into(),
+            ..Default::default()
+        }
     }
 
     #[test]

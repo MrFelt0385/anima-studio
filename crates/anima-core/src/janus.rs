@@ -94,10 +94,12 @@ mod tests {
     }
 
     fn add(j: &Journal, sujet: &str, texte: &str, date: &str) -> String {
-        let mut n = NewFact::default();
-        n.sujet = sujet.into();
-        n.texte = texte.into();
-        n.valide_du = date.into();
+        let n = NewFact {
+            sujet: sujet.into(),
+            texte: texte.into(),
+            valide_du: date.into(),
+            ..Default::default()
+        };
         create(j, &n).unwrap().0
     }
 

@@ -62,7 +62,7 @@ fn mots(s: &str) -> Vec<String> {
     s.to_lowercase()
         .split(|c: char| !c.is_alphanumeric())
         .filter(|w| w.chars().count() >= 3)
-        .map(|w| radical(w))
+        .map(radical)
         .collect()
 }
 
@@ -128,10 +128,6 @@ pub fn lignes_pour_avec(
     out.extend(lignes_preferences_pour(evs, reg, lecteur));
     out.sort_by(|a, b| a.date.cmp(&b.date).then(a.repere.cmp(&b.repere)));
     out
-}
-
-fn lignes_de(f: &Facts, evs: &[Event]) -> Vec<Ligne> {
-    lignes_de_avec(f, evs, false)
 }
 
 fn lignes_de_avec(f: &Facts, evs: &[Event], dormants: bool) -> Vec<Ligne> {
@@ -336,6 +332,7 @@ fn garde(date: &str, cadre: &Cadre) -> bool {
 /// - la dernière / la première fois : ce sont les lignes pertinentes (BM25, score > 0)
 ///   qui décident, et la plus récente (ou la plus ancienne) gagne — le repère dans le
 ///   temps est la date que la ligne porte, pas une durée calculée.
+///
 /// Rend (indices retenus, taille du corpus, note pour le lecteur).
 fn selection(
     toutes: &[Ligne],
@@ -358,7 +355,7 @@ fn selection(
                 .collect();
             // La fenêtre ne mange au plus que la moitié du budget : le BM25 global
             // garde sa place (sans quoi une fenêtre bavarde noie la bonne ligne).
-            let budget = (k + 1) / 2;
+            let budget = k.div_ceil(2);
             let corpus: Vec<Ligne> = dans.iter().map(|&i| toutes[i].clone()).collect();
             let mut picks: Vec<usize> = bm25(&corpus, question, budget)
                 .into_iter()
@@ -610,7 +607,7 @@ fn contexte_de(
     liens: &[crate::liens::Lien],
 ) -> String {
     let cadre = cadre(question, today);
-    let (mut picks, corpus, note) = selection(&toutes, question, &cadre, k);
+    let (mut picks, corpus, note) = selection(toutes, question, &cadre, k);
     let via = etendre_par_liens(toutes, &mut picks, liens);
     let via_e = etendre_par_entites(toutes, &mut picks);
     match &cadre {
@@ -712,10 +709,6 @@ pub fn tronquer_bytes(texte: &str, max_bytes: usize) -> String {
 
 /// Le protocole de lecture — deux passes, dans le cœur.
 pub const PROTOCOLE: &str = "\nPROTOCOLE — DEUX PASSES\n1) Écris le TABLEAU DE PREUVES : une ligne par mention — date | citation | valeur | statut.\n2) Réponds du tableau : compte les lignes, la date la plus récente gagne, écart = j2 − j1.\n";
-
-/// Le contexte LARGE : les sessions datées (conversations) choisies par BM25 sur leurs
-/// tours, puis les lignes retenues, avec [jN] et le protocole. C'est le protocole que le
-/// banc a mesuré (v59) : 12 sessions, 80 lignes.
 
 /// Annote chaque date ISO du texte avec son numéro de jour : 2023-05-20[j20157].
 fn annoter_dates(s: &str) -> String {
@@ -961,10 +954,7 @@ fn registre_occurrences(
             if t.role != "user" {
                 continue;
             }
-            for phrase in t
-                .texte
-                .split(|c| c == '.' || c == '!' || c == '?' || c == '\n')
-            {
+            for phrase in t.texte.split(['.', '!', '?', '\n']) {
                 let p = phrase.trim();
                 if p.chars().count() < 15 {
                     continue;
@@ -1014,10 +1004,7 @@ fn registre_dates(top: &[&crate::conversations::Session], limite: usize) -> Stri
             if t.role != "user" {
                 continue;
             }
-            for phrase in t
-                .texte
-                .split(|c| c == '.' || c == '!' || c == '?' || c == '\n')
-            {
+            for phrase in t.texte.split(['.', '!', '?', '\n']) {
                 let p = phrase.trim();
                 if p.chars().count() < 15 {
                     continue;
@@ -1090,6 +1077,7 @@ pub fn contexte_large_pour(
 }
 
 /// Idem, avec ou sans l'expansion par entités (pour la mesure A/B).
+#[allow(clippy::too_many_arguments)]
 pub fn contexte_large_pour_avec(
     evs: &[Event],
     question: &str,
@@ -1115,6 +1103,7 @@ pub fn contexte_large_pour_avec(
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 fn contexte_large_de(
     evs: &[Event],
     toutes: &[Ligne],
@@ -1188,7 +1177,7 @@ fn contexte_large_de(
             .filter(|&i| rang_fenetre(&segs[i].date, *du, *au) == 1)
             .collect();
         // La fenêtre ne mange au plus que la moitié du budget : le BM25 global garde sa part.
-        let budget = (k_lignes + 1) / 2;
+        let budget = k_lignes.div_ceil(2);
         let corpus: Vec<Ligne> = dans.iter().map(|&i| segs[i].clone()).collect();
         let mut p: Vec<usize> = bm25(&corpus, question, budget)
             .into_iter()
