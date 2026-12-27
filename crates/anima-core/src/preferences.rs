@@ -23,6 +23,9 @@ pub struct Preference {
     pub marque: String,
     #[serde(default)]
     pub nature: String,
+    /// Espace de la session d'où la préférence est tirée (vide = partage).
+    #[serde(default)]
+    pub espace: String,
 }
 
 /// (marker, nature) — French and English (the bench is in English). Order matters: the
@@ -163,6 +166,18 @@ pub fn extraire(phrase: &str) -> Option<(&'static str, &'static str)> {
     MARQUES.iter().find(|(m, _)| contient(&bas, m)).copied()
 }
 
+/// Les préférences visibles pour `lecteur` (celles des sessions qu'il peut lire).
+pub fn from_events_pour(
+    evs: &[Event],
+    reg: &crate::acteurs::Registre,
+    lecteur: &str,
+) -> Vec<Preference> {
+    from_events(evs)
+        .into_iter()
+        .filter(|p| reg.voit(lecteur, &p.espace))
+        .collect()
+}
+
 /// Toutes les préférences des tours **utilisateur** (une par phrase marquée), datées.
 pub fn from_events(evs: &[Event]) -> Vec<Preference> {
     let mut out: Vec<Preference> = Vec::new();
@@ -182,6 +197,7 @@ pub fn from_events(evs: &[Event]) -> Vec<Preference> {
                             texte: ph.clone(),
                             marque: m.to_string(),
                             nature: nature.to_string(),
+                            espace: s.espace.clone(),
                         });
                     }
                 }
@@ -290,6 +306,41 @@ mod tests {
         assert_eq!(
             extraire("je préfère quand le code est commenté").map(|(m, _)| m),
             Some("je préfère quand")
+        );
+    }
+
+    #[test]
+    fn une_preference_suit_l_espace_de_sa_session() {
+        let d = tmp("espace");
+        let j = Journal::in_home(&d);
+        let t1 = vec![Tour {
+            role: "user".into(),
+            texte: "Je déteste les trains bondés.".into(),
+        }];
+        crate::conversations::ajouter(&j, "2026-01-05", "s1", "public", &t1, "s:test").unwrap();
+        let t2 = vec![Tour {
+            role: "user".into(),
+            texte: "Je déteste les réveils tôt.".into(),
+        }];
+        crate::conversations::ajouter_dans(
+            &j,
+            "2026-01-06",
+            "s2",
+            "privé",
+            &t2,
+            "s:test",
+            "perso:A-2",
+        )
+        .unwrap();
+        let evs = j.read_all().unwrap();
+        let reg = crate::acteurs::Registre::par_defaut();
+        assert_eq!(from_events(&evs).len(), 2);
+        assert_eq!(from_events_pour(&evs, &reg, "A-3").len(), 1);
+        assert_eq!(from_events_pour(&evs, &reg, "A-2").len(), 2);
+        assert_eq!(from_events_pour(&evs, &reg, "A-1").len(), 2); // humain : tout
+        assert_eq!(
+            from_events_pour(&evs, &reg, "A-3")[0].texte,
+            "Je déteste les trains bondés"
         );
     }
 }

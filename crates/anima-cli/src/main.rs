@@ -1843,7 +1843,11 @@ fn preferences_cmd() {
     let h = home::anima_home();
     let j = Journal::in_home(&h);
     let evs = j.read_all().unwrap_or_default();
-    let ps = anima_core::preferences::from_events(&evs);
+    let ps = anima_core::preferences::from_events_pour(
+        &evs,
+        &anima_core::acteurs::charger(&h),
+        &lecteur(),
+    );
     if ps.is_empty() {
         println!("(aucune préférence)");
         return;
@@ -2151,8 +2155,8 @@ fn mcp_tool_defs(allow_write: bool) -> Value {
         json!({"name": "anima_ingestion", "description": "The ingestion instruction: how to turn a dated session into occurrences (JSON lines), to write with anima_occurrence.", "inputSchema": {"type": "object", "properties": {}}}),
     ];
     if allow_write {
-        tools.push(json!({"name": "anima_occurrence", "description": "Record one dated occurrence in the registry (write): date (YYYY-MM-DD), topic, what happened, status fait|plan, exact quote, source.", "inputSchema": {"type": "object", "properties": {"date": {"type": "string"}, "sujet": {"type": "string"}, "quoi": {"type": "string"}, "statut": {"type": "string"}, "citation": {"type": "string"}, "source": {"type": "string"}}, "required": ["date", "sujet", "quoi"]}}));
-        tools.push(json!({"name": "anima_fact", "description": "Add a fact to the journal (write). Refused if the same claim already exists.", "inputSchema": {"type": "object", "properties": {"sujet": {"type": "string"}, "texte": {"type": "string"}, "preuve": {"type": "string", "enum": ["etabli", "demontre", "rapporte", "conteste"]}, "type": {"type": "string"}, "remplace": {"type": "string"}, "source": {"type": "string"}}, "required": ["sujet", "texte"]}}));
+        tools.push(json!({"name": "anima_occurrence", "description": "Record one dated occurrence in the registry (write): date (YYYY-MM-DD), topic, what happened, status fait|plan, exact quote, source. Optional espace: '' or partage = shared, perso:<actor> = private.", "inputSchema": {"type": "object", "properties": {"date": {"type": "string"}, "sujet": {"type": "string"}, "quoi": {"type": "string"}, "statut": {"type": "string"}, "citation": {"type": "string"}, "source": {"type": "string"}, "espace": {"type": "string"}}, "required": ["date", "sujet", "quoi"]}}));
+        tools.push(json!({"name": "anima_fact", "description": "Add a fact to the journal (write). Refused if the same claim already exists.", "inputSchema": {"type": "object", "properties": {"sujet": {"type": "string"}, "texte": {"type": "string"}, "preuve": {"type": "string", "enum": ["etabli", "demontre", "rapporte", "conteste"]}, "type": {"type": "string"}, "remplace": {"type": "string"}, "source": {"type": "string"}, "espace": {"type": "string"}}, "required": ["sujet", "texte"]}}));
     }
     json!(tools)
 }
@@ -2254,6 +2258,7 @@ fn mcp_call(
             nf.valide_du = s("valide").unwrap_or_default();
             nf.source = s("source").unwrap_or_default();
             nf.remplace = s("remplace").unwrap_or_default();
+            nf.espace = s("espace").unwrap_or_default();
             nf.acteur = "A-2".to_string();
             nf.vu = true;
             match anima_core::arbitre::soumettre(&j, &nf) {
@@ -2270,7 +2275,7 @@ fn mcp_call(
             let date = s("date").unwrap_or_default();
             let sujet = s("sujet").unwrap_or_default();
             let quoi = s("quoi").unwrap_or_default();
-            match anima_core::registre::ajouter(
+            match anima_core::registre::ajouter_dans(
                 &j,
                 &date,
                 &sujet,
@@ -2278,6 +2283,7 @@ fn mcp_call(
                 &s("statut").unwrap_or_default(),
                 &s("citation").unwrap_or_default(),
                 &s("source").unwrap_or_default(),
+                &s("espace").unwrap_or_default(),
             ) {
                 Ok(ev) => (format!("occurrence {} recorded", ev.ref_), false),
                 Err(e) => (format!("refused: {e}"), true),
@@ -3190,18 +3196,22 @@ fn registre_cmd(args: &[String]) {
     let h = home::anima_home();
     let j = Journal::in_home(&h);
     if args.first().map(String::as_str) == Some("add") {
-        let pos = positionals(&args[1..], &["--statut", "--citation", "--source"]);
+        let pos = positionals(
+            &args[1..],
+            &["--statut", "--citation", "--source", "--espace"],
+        );
         if pos.len() < 3 {
             eprintln!(
-                "usage : anima registre add <AAAA-MM-JJ> <sujet> <quoi> [--statut fait|plan] [--citation \"…\"] [--source s:…]"
+                "usage : anima registre add <AAAA-MM-JJ> <sujet> <quoi> [--statut fait|plan] [--citation \"…\"] [--source s:…] [--espace perso:A-2]"
             );
             std::process::exit(2);
         }
         let statut = flag(args, "--statut").unwrap_or_default();
         let citation = flag(args, "--citation").unwrap_or_default();
         let source = flag(args, "--source").unwrap_or_default();
-        match anima_core::registre::ajouter(
-            &j, &pos[0], &pos[1], &pos[2], &statut, &citation, &source,
+        let espace = flag(args, "--espace").unwrap_or_default();
+        match anima_core::registre::ajouter_dans(
+            &j, &pos[0], &pos[1], &pos[2], &statut, &citation, &source, &espace,
         ) {
             Ok(ev) => println!(
                 "occurrence {} — {} · {} · {}",
@@ -3249,7 +3259,10 @@ fn registre_cmd(args: &[String]) {
             let statut = v["statut"].as_str().unwrap_or("");
             let citation = v["citation"].as_str().unwrap_or("");
             let source = v["source"].as_str().unwrap_or("");
-            match anima_core::registre::ajouter(&j, date, sujet, quoi, statut, citation, source) {
+            let espace = v["espace"].as_str().unwrap_or("");
+            match anima_core::registre::ajouter_dans(
+                &j, date, sujet, quoi, statut, citation, source, espace,
+            ) {
                 Ok(_) => ok += 1,
                 Err(_) => bad += 1,
             }
@@ -3264,7 +3277,11 @@ fn registre_cmd(args: &[String]) {
         statut: flag(args, "--statut"),
     };
     let evs = j.read_all().unwrap_or_default();
-    let reg = anima_core::registre::Registre::from_events(&evs);
+    let reg = anima_core::registre::Registre::from_events_pour(
+        &evs,
+        &anima_core::acteurs::charger(&h),
+        &lecteur(),
+    );
     let items = reg.filtrer(&f);
     if has_flag(args, "--json") {
         println!(
@@ -3620,7 +3637,10 @@ fn conv_session_cmd(args: &[String]) {
             let titre = v["titre"].as_str().unwrap_or("");
             let tours: Vec<anima_core::conversations::Tour> =
                 serde_json::from_value(v["tours"].clone()).unwrap_or_default();
-            match anima_core::conversations::ajouter(&j, date, id, titre, &tours, &source) {
+            let espace = v["espace"].as_str().unwrap_or("");
+            match anima_core::conversations::ajouter_dans(
+                &j, date, id, titre, &tours, &source, espace,
+            ) {
                 Ok(_) => ok += 1,
                 Err(_) => bad += 1,
             }
@@ -3629,7 +3649,11 @@ fn conv_session_cmd(args: &[String]) {
         return;
     }
     let evs = j.read_all().unwrap_or_default();
-    let sess = anima_core::conversations::from_events(&evs);
+    let sess = anima_core::conversations::from_events_pour(
+        &evs,
+        &anima_core::acteurs::charger(&h),
+        &lecteur(),
+    );
     println!("sessions : {}", sess.len());
     for s in &sess {
         println!(

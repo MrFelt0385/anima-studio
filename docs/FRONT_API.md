@@ -77,14 +77,14 @@ Signature and line. Everything else is private; the front should not reach furth
 
 - **struct** `Acteur` — l.14
 - **struct** `Registre` — l.42
-- `regler_espaces(home: &Path, ref_: &str, espaces: &[String]) -> Result<Acteur, String>` — l.169
-- `autorite_pour(action: &str) -> &'static str` — l.183
-- `chemin(home: &Path) -> PathBuf` — l.192
-- `charger(home: &Path) -> Registre` — l.197
-- `ecrire(home: &Path, reg: &Registre) -> std::io::Result<()>` — l.204
-- `init(home: &Path) -> Result<Registre, String>` — l.211
-- `changer_modele(home: &Path, r: &str, modele: &str, date: &str) -> Result<Acteur, String>` — l.221
-- `nouvel_acteur_ephemere() -> String` — l.236
+- `regler_espaces(home: &Path, ref_: &str, espaces: &[String]) -> Result<Acteur, String>` — l.179
+- `autorite_pour(action: &str) -> &'static str` — l.193
+- `chemin(home: &Path) -> PathBuf` — l.202
+- `charger(home: &Path) -> Registre` — l.207
+- `ecrire(home: &Path, reg: &Registre) -> std::io::Result<()>` — l.214
+- `init(home: &Path) -> Result<Registre, String>` — l.221
+- `changer_modele(home: &Path, r: &str, modele: &str, date: &str) -> Result<Acteur, String>` — l.231
+- `nouvel_acteur_ephemere() -> String` — l.246
 
 ### `arbitre`
 
@@ -129,11 +129,13 @@ Signature and line. Everything else is private; the front should not reach furth
 
 - **struct** `Tour` — l.12
 - **struct** `Session` — l.20
-- `ajouter(` — l.32
-- `from_events(evs: &[Event]) -> Vec<Session>` — l.57
-- `texte(s: &Session) -> String` — l.87
-- `a_ingerer(evs: &[Event]) -> Vec<Session>` — l.97
-- `phrase_source(evs: &[Event], session_id: &str, texte: &str) -> Option<String>` — l.113
+- `ajouter(` — l.35
+- `ajouter_dans(` — l.49
+- `from_events(evs: &[Event]) -> Vec<Session>` — l.76
+- `from_events_pour(` — l.112
+- `texte(s: &Session) -> String` — l.124
+- `a_ingerer(evs: &[Event]) -> Vec<Session>` — l.134
+- `phrase_source(evs: &[Event], session_id: &str, texte: &str) -> Option<String>` — l.150
 
 ### `docteur`
 
@@ -166,19 +168,19 @@ Signature and line. Everything else is private; the front should not reach furth
 - `today() -> String` — l.185
 - `norm(s: &str) -> String` — l.190
 - **struct** `Facts` — l.198
-- `fiche_sujet(st: &Facts, sujet: &str) -> Option<String>` — l.516
-- `similaires(st: &Facts, sujet: &str, texte: &str) -> Vec<String>` — l.563
-- **struct** `NewFact` — l.611
-- `verifier_autorite(j: &Journal, acteur: &str, action: &str) -> Result<(), String>` — l.651
-- `create(j: &Journal, nf: &NewFact) -> Result<(String, bool), String>` — l.658
-- `ecarter(j: &Journal, id: &str, motif: &str, acteur: &str) -> Result<(), String>` — l.779
-- `dormir(j: &Journal, id: &str, acteur: &str) -> Result<(), String>` — l.806
-- `reveiller(j: &Journal, id: &str, acteur: &str) -> Result<(), String>` — l.827
-- `contester(j: &Journal, id: &str, texte: &str, acteur: &str) -> Result<(), String>` — l.851
-- `retracte(j: &Journal, ref_event: &str, motif: &str, acteur: &str) -> Result<(), String>` — l.873
-- `promouvoir(j: &Journal, id: &str, acteur: &str) -> Result<(), String>` — l.899
-- `ajouter_preuve(` — l.923
-- `lint(facts: &Facts) -> Vec<String>` — l.950
+- `fiche_sujet(st: &Facts, sujet: &str) -> Option<String>` — l.509
+- `similaires(st: &Facts, sujet: &str, texte: &str) -> Vec<String>` — l.556
+- **struct** `NewFact` — l.604
+- `verifier_autorite(j: &Journal, acteur: &str, action: &str) -> Result<(), String>` — l.644
+- `create(j: &Journal, nf: &NewFact) -> Result<(String, bool), String>` — l.651
+- `ecarter(j: &Journal, id: &str, motif: &str, acteur: &str) -> Result<(), String>` — l.772
+- `dormir(j: &Journal, id: &str, acteur: &str) -> Result<(), String>` — l.799
+- `reveiller(j: &Journal, id: &str, acteur: &str) -> Result<(), String>` — l.820
+- `contester(j: &Journal, id: &str, texte: &str, acteur: &str) -> Result<(), String>` — l.844
+- `retracte(j: &Journal, ref_event: &str, motif: &str, acteur: &str) -> Result<(), String>` — l.866
+- `promouvoir(j: &Journal, id: &str, acteur: &str) -> Result<(), String>` — l.892
+- `ajouter_preuve(` — l.916
+- `lint(facts: &Facts) -> Vec<String>` — l.943
 
 ### `gmes`
 
@@ -241,20 +243,21 @@ Signature and line. Everything else is private; the front should not reach furth
 
 - **struct** `Ligne` — l.16
 - `lignes_preferences(evs: &[Event]) -> Vec<Ligne>` — l.70
-- `lignes(evs: &[Event]) -> Vec<Ligne>` — l.86
-- `lignes_avec(evs: &[Event], dormants: bool) -> Vec<Ligne>` — l.93
-- `lignes_pour(evs: &[Event], reg: &crate::acteurs::Registre, lecteur: &str) -> Vec<Ligne>` — l.103
-- `lignes_pour_avec(` — l.108
-- `bm25(lignes: &[Ligne], question: &str, k: usize) -> Vec<usize>` — l.169
-- `contexte(evs: &[Event], question: &str, today: &str, k: usize) -> String` — l.456
-- `contexte_pour(` — l.463
-- `contexte_pour_avec(` — l.475
-- `contexte_pour_dormants(` — l.494
-- `tronquer_bytes(texte: &str, max_bytes: usize) -> String` — l.642
-- **const** `PROTOCOLE` — l.690
-- `contexte_large(` — l.1039
-- `contexte_large_pour(` — l.1054
-- `contexte_large_pour_avec(` — l.1069
+- `lignes_preferences_pour(` — l.75
+- `lignes(evs: &[Event]) -> Vec<Ligne>` — l.98
+- `lignes_avec(evs: &[Event], dormants: bool) -> Vec<Ligne>` — l.105
+- `lignes_pour(evs: &[Event], reg: &crate::acteurs::Registre, lecteur: &str) -> Vec<Ligne>` — l.115
+- `lignes_pour_avec(` — l.120
+- `bm25(lignes: &[Ligne], question: &str, k: usize) -> Vec<usize>` — l.193
+- `contexte(evs: &[Event], question: &str, today: &str, k: usize) -> String` — l.480
+- `contexte_pour(` — l.487
+- `contexte_pour_avec(` — l.499
+- `contexte_pour_dormants(` — l.518
+- `tronquer_bytes(texte: &str, max_bytes: usize) -> String` — l.666
+- **const** `PROTOCOLE` — l.714
+- `contexte_large(` — l.1063
+- `contexte_large_pour(` — l.1078
+- `contexte_large_pour_avec(` — l.1093
 
 ### `lib`
 
@@ -305,8 +308,9 @@ Signature and line. Everything else is private; the front should not reach furth
 ### `preferences`
 
 - **struct** `Preference` — l.19
-- `extraire(phrase: &str) -> Option<(&'static str, &'static str)>` — l.161
-- `from_events(evs: &[Event]) -> Vec<Preference>` — l.167
+- `extraire(phrase: &str) -> Option<(&'static str, &'static str)>` — l.164
+- `from_events_pour(` — l.170
+- `from_events(evs: &[Event]) -> Vec<Preference>` — l.182
 
 ### `projection`
 
@@ -327,9 +331,10 @@ Signature and line. Everything else is private; the front should not reach furth
 ### `registre`
 
 - **struct** `Occurrence` — l.17
-- **struct** `Filtre` — l.32
-- **struct** `Registre` — l.66
-- `ajouter(` — l.143
+- **struct** `Filtre` — l.35
+- **struct** `Registre` — l.69
+- `ajouter(` — l.162
+- `ajouter_dans(` — l.177
 
 ### `reve`
 
@@ -463,7 +468,7 @@ anima --version
 - **`anima_why`** — Why ANIMA believes this: quote, date, source, proof level, supersession chain, journal events. Takes a ref (F-...) or a question.
 - **`anima_contexte`** — The dated reading context for a question: the relevant facts and occurrences sorted from oldest to newest, with day ages and ordinals, a TOTAL line, then the tw
 - **`anima_ingestion`** — The ingestion instruction: how to turn a dated session into occurrences (JSON lines), to write with anima_occurrence.
-- **`anima_occurrence`** — Record one dated occurrence in the registry (write): date (YYYY-MM-DD), topic, what happened, status fait|plan, exact quote, source.
+- **`anima_occurrence`** — Record one dated occurrence in the registry (write): date (YYYY-MM-DD), topic, what happened, status fait|plan, exact quote, source. Optional espace: '' or part
 - **`anima_fact`** — Add a fact to the journal (write). Refused if the same claim already exists.
 
 ## 7. SDK

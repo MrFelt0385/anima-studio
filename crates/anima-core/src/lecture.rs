@@ -68,8 +68,20 @@ fn mots(s: &str) -> Vec<String> {
 
 /// Les préférences extraites des tours de l'utilisateur (une ligne datée par phrase).
 pub fn lignes_preferences(evs: &[Event]) -> Vec<Ligne> {
-    crate::preferences::from_events(evs)
-        .into_iter()
+    lignes_preferences_de(crate::preferences::from_events(evs))
+}
+
+/// Idem, restreint aux préférences que `lecteur` a le droit de voir.
+pub fn lignes_preferences_pour(
+    evs: &[Event],
+    reg: &crate::acteurs::Registre,
+    lecteur: &str,
+) -> Vec<Ligne> {
+    lignes_preferences_de(crate::preferences::from_events_pour(evs, reg, lecteur))
+}
+
+fn lignes_preferences_de(ps: Vec<crate::preferences::Preference>) -> Vec<Ligne> {
+    ps.into_iter()
         .map(|p| Ligne {
             date: p.date,
             sujet: "preference".into(),
@@ -112,8 +124,8 @@ pub fn lignes_pour_avec(
     dormants: bool,
 ) -> Vec<Ligne> {
     let f = Facts::from_events(evs).pour(reg, lecteur);
-    let mut out = lignes_de_avec(&f, evs, dormants);
-    out.extend(lignes_preferences(evs));
+    let mut out = lignes_de_avec_vue(&f, evs, dormants, Some((reg, lecteur)));
+    out.extend(lignes_preferences_pour(evs, reg, lecteur));
     out.sort_by(|a, b| a.date.cmp(&b.date).then(a.repere.cmp(&b.repere)));
     out
 }
@@ -123,6 +135,15 @@ fn lignes_de(f: &Facts, evs: &[Event]) -> Vec<Ligne> {
 }
 
 fn lignes_de_avec(f: &Facts, evs: &[Event], dormants: bool) -> Vec<Ligne> {
+    lignes_de_avec_vue(f, evs, dormants, None)
+}
+
+fn lignes_de_avec_vue(
+    f: &Facts,
+    evs: &[Event],
+    dormants: bool,
+    vue: Option<(&crate::acteurs::Registre, &str)>,
+) -> Vec<Ligne> {
     let mut out: Vec<Ligne> = f
         .facts
         .iter()
@@ -145,7 +166,10 @@ fn lignes_de_avec(f: &Facts, evs: &[Event], dormants: bool) -> Vec<Ligne> {
             },
         })
         .collect();
-    let r = Registre::from_events(evs);
+    let r = match vue {
+        Some((reg, lecteur)) => Registre::from_events_pour(evs, reg, lecteur),
+        None => Registre::from_events(evs),
+    };
     for o in &r.occurrences {
         out.push(Ligne {
             date: o.date.clone(),
@@ -1046,7 +1070,7 @@ pub fn contexte_large(
     let toutes = lignes(evs);
     let liens = crate::liens::from_events(evs);
     contexte_large_de(
-        evs, &toutes, question, today, k_sessions, k_lignes, &liens, true,
+        evs, &toutes, question, today, k_sessions, k_lignes, &liens, true, None,
     )
 }
 
@@ -1077,9 +1101,17 @@ pub fn contexte_large_pour_avec(
     expansion: bool,
 ) -> String {
     let toutes = lignes_pour(evs, reg, lecteur);
-    let liens = crate::liens::from_events(evs);
+    let liens = crate::liens::from_events_pour(evs, reg, lecteur);
     contexte_large_de(
-        evs, &toutes, question, today, k_sessions, k_lignes, &liens, expansion,
+        evs,
+        &toutes,
+        question,
+        today,
+        k_sessions,
+        k_lignes,
+        &liens,
+        expansion,
+        Some((reg, lecteur)),
     )
 }
 
@@ -1092,6 +1124,7 @@ fn contexte_large_de(
     k_lignes: usize,
     liens: &[crate::liens::Lien],
     expansion: bool,
+    vue: Option<(&crate::acteurs::Registre, &str)>,
 ) -> String {
     use crate::conversations;
     let mut cadre = cadre(question, today);
@@ -1111,10 +1144,13 @@ fn contexte_large_de(
             cadre = Cadre::Aucun;
         }
     }
-    let sess: Vec<conversations::Session> = conversations::from_events(evs)
-        .into_iter()
-        .filter(|s| garde(&s.date, &cadre))
-        .collect();
+    let sess: Vec<conversations::Session> = match vue {
+        Some((reg, lecteur)) => conversations::from_events_pour(evs, reg, lecteur),
+        None => conversations::from_events(evs),
+    }
+    .into_iter()
+    .filter(|s| garde(&s.date, &cadre))
+    .collect();
     if sess.is_empty() {
         return contexte_de(
             toutes,

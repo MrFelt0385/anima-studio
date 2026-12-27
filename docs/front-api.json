@@ -320,49 +320,49 @@
     "genre": "fn",
     "nom": "regler_espaces",
     "sig": "regler_espaces(home: &Path, ref_: &str, espaces: &[String]) -> Result<Acteur, String>",
-    "ligne": 169
+    "ligne": 179
    },
    {
     "genre": "fn",
     "nom": "autorite_pour",
     "sig": "autorite_pour(action: &str) -> &'static str",
-    "ligne": 183
+    "ligne": 193
    },
    {
     "genre": "fn",
     "nom": "chemin",
     "sig": "chemin(home: &Path) -> PathBuf",
-    "ligne": 192
+    "ligne": 202
    },
    {
     "genre": "fn",
     "nom": "charger",
     "sig": "charger(home: &Path) -> Registre",
-    "ligne": 197
+    "ligne": 207
    },
    {
     "genre": "fn",
     "nom": "ecrire",
     "sig": "ecrire(home: &Path, reg: &Registre) -> std::io::Result<()>",
-    "ligne": 204
+    "ligne": 214
    },
    {
     "genre": "fn",
     "nom": "init",
     "sig": "init(home: &Path) -> Result<Registre, String>",
-    "ligne": 211
+    "ligne": 221
    },
    {
     "genre": "fn",
     "nom": "changer_modele",
     "sig": "changer_modele(home: &Path, r: &str, modele: &str, date: &str) -> Result<Acteur, String>",
-    "ligne": 221
+    "ligne": 231
    },
    {
     "genre": "fn",
     "nom": "nouvel_acteur_ephemere",
     "sig": "nouvel_acteur_ephemere() -> String",
-    "ligne": 236
+    "ligne": 246
    }
   ],
   "arbitre": [
@@ -544,31 +544,43 @@
     "genre": "fn",
     "nom": "ajouter",
     "sig": "ajouter(",
-    "ligne": 32
+    "ligne": 35
+   },
+   {
+    "genre": "fn",
+    "nom": "ajouter_dans",
+    "sig": "ajouter_dans(",
+    "ligne": 49
    },
    {
     "genre": "fn",
     "nom": "from_events",
     "sig": "from_events(evs: &[Event]) -> Vec<Session>",
-    "ligne": 57
+    "ligne": 76
+   },
+   {
+    "genre": "fn",
+    "nom": "from_events_pour",
+    "sig": "from_events_pour(",
+    "ligne": 112
    },
    {
     "genre": "fn",
     "nom": "texte",
     "sig": "texte(s: &Session) -> String",
-    "ligne": 87
+    "ligne": 124
    },
    {
     "genre": "fn",
     "nom": "a_ingerer",
     "sig": "a_ingerer(evs: &[Event]) -> Vec<Session>",
-    "ligne": 97
+    "ligne": 134
    },
    {
     "genre": "fn",
     "nom": "phrase_source",
     "sig": "phrase_source(evs: &[Event], session_id: &str, texte: &str) -> Option<String>",
-    "ligne": 113
+    "ligne": 150
    }
   ],
   "docteur": [
@@ -709,78 +721,78 @@
     "genre": "fn",
     "nom": "fiche_sujet",
     "sig": "fiche_sujet(st: &Facts, sujet: &str) -> Option<String>",
-    "ligne": 516
+    "ligne": 509
    },
    {
     "genre": "fn",
     "nom": "similaires",
     "sig": "similaires(st: &Facts, sujet: &str, texte: &str) -> Vec<String>",
-    "ligne": 563
+    "ligne": 556
    },
    {
     "genre": "struct",
     "nom": "NewFact",
-    "ligne": 611
+    "ligne": 604
    },
    {
     "genre": "fn",
     "nom": "verifier_autorite",
     "sig": "verifier_autorite(j: &Journal, acteur: &str, action: &str) -> Result<(), String>",
-    "ligne": 651
+    "ligne": 644
    },
    {
     "genre": "fn",
     "nom": "create",
     "sig": "create(j: &Journal, nf: &NewFact) -> Result<(String, bool), String>",
-    "ligne": 658
+    "ligne": 651
    },
    {
     "genre": "fn",
     "nom": "ecarter",
     "sig": "ecarter(j: &Journal, id: &str, motif: &str, acteur: &str) -> Result<(), String>",
-    "ligne": 779
+    "ligne": 772
    },
    {
     "genre": "fn",
     "nom": "dormir",
     "sig": "dormir(j: &Journal, id: &str, acteur: &str) -> Result<(), String>",
-    "ligne": 806
+    "ligne": 799
    },
    {
     "genre": "fn",
     "nom": "reveiller",
     "sig": "reveiller(j: &Journal, id: &str, acteur: &str) -> Result<(), String>",
-    "ligne": 827
+    "ligne": 820
    },
    {
     "genre": "fn",
     "nom": "contester",
     "sig": "contester(j: &Journal, id: &str, texte: &str, acteur: &str) -> Result<(), String>",
-    "ligne": 851
+    "ligne": 844
    },
    {
     "genre": "fn",
     "nom": "retracte",
     "sig": "retracte(j: &Journal, ref_event: &str, motif: &str, acteur: &str) -> Result<(), String>",
-    "ligne": 873
+    "ligne": 866
    },
    {
     "genre": "fn",
     "nom": "promouvoir",
     "sig": "promouvoir(j: &Journal, id: &str, acteur: &str) -> Result<(), String>",
-    "ligne": 899
+    "ligne": 892
    },
    {
     "genre": "fn",
     "nom": "ajouter_preuve",
     "sig": "ajouter_preuve(",
-    "ligne": 923
+    "ligne": 916
    },
    {
     "genre": "fn",
     "nom": "lint",
     "sig": "lint(facts: &Facts) -> Vec<String>",
-    "ligne": 950
+    "ligne": 943
    }
   ],
   "gmes": [
@@ -1017,86 +1029,92 @@
    },
    {
     "genre": "fn",
+    "nom": "lignes_preferences_pour",
+    "sig": "lignes_preferences_pour(",
+    "ligne": 75
+   },
+   {
+    "genre": "fn",
     "nom": "lignes",
     "sig": "lignes(evs: &[Event]) -> Vec<Ligne>",
-    "ligne": 86
+    "ligne": 98
    },
    {
     "genre": "fn",
     "nom": "lignes_avec",
     "sig": "lignes_avec(evs: &[Event], dormants: bool) -> Vec<Ligne>",
-    "ligne": 93
+    "ligne": 105
    },
    {
     "genre": "fn",
     "nom": "lignes_pour",
     "sig": "lignes_pour(evs: &[Event], reg: &crate::acteurs::Registre, lecteur: &str) -> Vec<Ligne>",
-    "ligne": 103
+    "ligne": 115
    },
    {
     "genre": "fn",
     "nom": "lignes_pour_avec",
     "sig": "lignes_pour_avec(",
-    "ligne": 108
+    "ligne": 120
    },
    {
     "genre": "fn",
     "nom": "bm25",
     "sig": "bm25(lignes: &[Ligne], question: &str, k: usize) -> Vec<usize>",
-    "ligne": 169
+    "ligne": 193
    },
    {
     "genre": "fn",
     "nom": "contexte",
     "sig": "contexte(evs: &[Event], question: &str, today: &str, k: usize) -> String",
-    "ligne": 456
+    "ligne": 480
    },
    {
     "genre": "fn",
     "nom": "contexte_pour",
     "sig": "contexte_pour(",
-    "ligne": 463
+    "ligne": 487
    },
    {
     "genre": "fn",
     "nom": "contexte_pour_avec",
     "sig": "contexte_pour_avec(",
-    "ligne": 475
+    "ligne": 499
    },
    {
     "genre": "fn",
     "nom": "contexte_pour_dormants",
     "sig": "contexte_pour_dormants(",
-    "ligne": 494
+    "ligne": 518
    },
    {
     "genre": "fn",
     "nom": "tronquer_bytes",
     "sig": "tronquer_bytes(texte: &str, max_bytes: usize) -> String",
-    "ligne": 642
+    "ligne": 666
    },
    {
     "genre": "const",
     "nom": "PROTOCOLE",
-    "ligne": 690
+    "ligne": 714
    },
    {
     "genre": "fn",
     "nom": "contexte_large",
     "sig": "contexte_large(",
-    "ligne": 1039
+    "ligne": 1063
    },
    {
     "genre": "fn",
     "nom": "contexte_large_pour",
     "sig": "contexte_large_pour(",
-    "ligne": 1054
+    "ligne": 1078
    },
    {
     "genre": "fn",
     "nom": "contexte_large_pour_avec",
     "sig": "contexte_large_pour_avec(",
-    "ligne": 1069
+    "ligne": 1093
    }
   ],
   "lib": [
@@ -1296,13 +1314,19 @@
     "genre": "fn",
     "nom": "extraire",
     "sig": "extraire(phrase: &str) -> Option<(&'static str, &'static str)>",
-    "ligne": 161
+    "ligne": 164
+   },
+   {
+    "genre": "fn",
+    "nom": "from_events_pour",
+    "sig": "from_events_pour(",
+    "ligne": 170
    },
    {
     "genre": "fn",
     "nom": "from_events",
     "sig": "from_events(evs: &[Event]) -> Vec<Preference>",
-    "ligne": 167
+    "ligne": 182
    }
   ],
   "projection": [
@@ -1377,18 +1401,24 @@
    {
     "genre": "struct",
     "nom": "Filtre",
-    "ligne": 32
+    "ligne": 35
    },
    {
     "genre": "struct",
     "nom": "Registre",
-    "ligne": 66
+    "ligne": 69
    },
    {
     "genre": "fn",
     "nom": "ajouter",
     "sig": "ajouter(",
-    "ligne": 143
+    "ligne": 162
+   },
+   {
+    "genre": "fn",
+    "nom": "ajouter_dans",
+    "sig": "ajouter_dans(",
+    "ligne": 177
    }
   ],
   "reve": [
@@ -1790,7 +1820,7 @@
   },
   {
    "nom": "anima_occurrence",
-   "description": "Record one dated occurrence in the registry (write): date (YYYY-MM-DD), topic, what happened, status fait|plan, exact quote, source."
+   "description": "Record one dated occurrence in the registry (write): date (YYYY-MM-DD), topic, what happened, status fait|plan, exact quote, source. Optional espace: '' or part"
   },
   {
    "nom": "anima_fact",

@@ -26,6 +26,9 @@ pub struct Session {
     pub titre: String,
     #[serde(default)]
     pub tours: Vec<Tour>,
+    /// Espace de rangement (vide ou `partage` = public, `perso:<acteur>` = privé).
+    #[serde(default)]
+    pub espace: String,
 }
 
 /// Ajoute une session datée au journal.
@@ -36,6 +39,21 @@ pub fn ajouter(
     titre: &str,
     tours: &[Tour],
     source: &str,
+) -> io::Result<Event> {
+    ajouter_dans(j, date, id, titre, tours, source, "")
+}
+
+/// Idem, en rangeant la session dans un espace (`""` ou `partage` = public,
+/// `perso:<acteur>` = privé de cet acteur).
+#[allow(clippy::too_many_arguments)]
+pub fn ajouter_dans(
+    j: &Journal,
+    date: &str,
+    id: &str,
+    titre: &str,
+    tours: &[Tour],
+    source: &str,
+    espace: &str,
 ) -> io::Result<Event> {
     if date.trim().is_empty() || id.trim().is_empty() {
         return Err(io::Error::new(
@@ -49,6 +67,7 @@ pub fn ajouter(
         "titre": titre,
         "tours": tours,
         "source": source,
+        "espace": espace,
     });
     j.add("session_cree", "A-2", None, None, None, payload)
 }
@@ -72,15 +91,33 @@ pub fn from_events(evs: &[Event]) -> Vec<Session> {
             .get("tours")
             .and_then(|v| serde_json::from_value(v.clone()).ok())
             .unwrap_or_default();
+        let espace = e
+            .payload
+            .get("espace")
+            .and_then(Value::as_str)
+            .unwrap_or("");
         out.push(Session {
             id: sid.to_string(),
             date: date.to_string(),
             titre: titre.to_string(),
             tours,
+            espace: espace.to_string(),
         });
     }
     out.sort_by(|a, b| a.date.cmp(&b.date));
     out
+}
+
+/// Les sessions visibles pour `lecteur` (même règle que `Facts::pour`).
+pub fn from_events_pour(
+    evs: &[Event],
+    reg: &crate::acteurs::Registre,
+    lecteur: &str,
+) -> Vec<Session> {
+    from_events(evs)
+        .into_iter()
+        .filter(|s| reg.voit(lecteur, &s.espace))
+        .collect()
 }
 
 /// Texte d'une session (tours rôle: texte), prêt à être lu.
@@ -169,5 +206,24 @@ mod tests_phrase {
         let p = phrase_source(&evs, "s1", "bought a snake plant").unwrap();
         assert!(p.contains("snake plant"), "{p}");
         assert!(phrase_source(&evs, "s1", "xyzzy plugh").is_none());
+    }
+
+    #[test]
+    fn une_session_privee_ne_se_voit_que_par_son_acteur() {
+        let d = std::env::temp_dir().join(format!("anima-sess-esp-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let j = Journal::in_home(&d);
+        let t = vec![Tour {
+            role: "user".into(),
+            texte: "bonjour".into(),
+        }];
+        ajouter(&j, "2026-01-05", "s1", "public", &t, "s:test").unwrap();
+        ajouter_dans(&j, "2026-01-06", "s2", "privé", &t, "s:test", "perso:A-2").unwrap();
+        let evs = j.read_all().unwrap();
+        let reg = crate::acteurs::Registre::par_defaut();
+        assert_eq!(from_events_pour(&evs, &reg, "A-3").len(), 1);
+        assert_eq!(from_events_pour(&evs, &reg, "A-2").len(), 2);
+        assert_eq!(from_events(&evs).len(), 2);
     }
 }

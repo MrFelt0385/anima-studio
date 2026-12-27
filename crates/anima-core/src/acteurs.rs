@@ -145,6 +145,16 @@ impl Registre {
     /// Peut-on écrire dans cet espace ? Un `humain` peut toujours ; un acteur sans
     /// `espaces` déclarés suit la règle historique (l'autorité `ecriture` décide) ; sinon
     /// l'espace demandé (vide = `partage`) doit figurer dans sa liste, ou `*`.
+    /// Ce que `lecteur` a le droit de voir : un humain voit tout ; un espace vide ou
+    /// `partage` est public ; `perso:<acteur>` n'appartient qu'à cet acteur.
+    pub fn voit(&self, lecteur: &str, espace: &str) -> bool {
+        let humain = self
+            .get(lecteur)
+            .map(|a| a.role == "humain")
+            .unwrap_or(false);
+        humain || espace.is_empty() || espace == "partage" || espace == format!("perso:{lecteur}")
+    }
+
     pub fn peut_ecrire_dans(&self, acteur: &str, espace: &str) -> Result<(), String> {
         let a = self
             .get(acteur)

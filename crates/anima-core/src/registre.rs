@@ -26,6 +26,9 @@ pub struct Occurrence {
     pub statut: String,
     pub citation: String,
     pub source: String,
+    /// Espace de rangement (vide ou `partage` = public, `perso:<acteur>` = privé).
+    #[serde(default)]
+    pub espace: String,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -115,11 +118,27 @@ impl Registre {
                     .and_then(Value::as_str)
                     .unwrap_or("")
                     .to_string(),
+                espace: p
+                    .get("espace")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string(),
             });
         }
         out.occurrences
             .sort_by(|a, b| a.date.cmp(&b.date).then(a.repere.cmp(&b.repere)));
         out
+    }
+
+    /// Le registre tel que `lecteur` a le droit de le voir (même règle que `Facts::pour`).
+    pub fn from_events_pour(
+        evs: &[Event],
+        reg: &crate::acteurs::Registre,
+        lecteur: &str,
+    ) -> Registre {
+        let mut r = Registre::from_events(evs);
+        r.occurrences.retain(|o| reg.voit(lecteur, &o.espace));
+        r
     }
 
     pub fn filtrer(&self, f: &Filtre) -> Vec<&Occurrence> {
@@ -148,6 +167,22 @@ pub fn ajouter(
     statut: &str,
     citation: &str,
     source: &str,
+) -> Result<Event, String> {
+    ajouter_dans(j, date, sujet, quoi, statut, citation, source, "")
+}
+
+/// Idem, en rangeant l'occurrence dans un espace (`""` ou `partage` = public,
+/// `perso:<acteur>` = privé de cet acteur).
+#[allow(clippy::too_many_arguments)]
+pub fn ajouter_dans(
+    j: &Journal,
+    date: &str,
+    sujet: &str,
+    quoi: &str,
+    statut: &str,
+    citation: &str,
+    source: &str,
+    espace: &str,
 ) -> Result<Event, String> {
     if !crate::facts::date_ok(date) {
         return Err(format!("date invalide « {date} » — attendu AAAA-MM-JJ"));
@@ -195,6 +230,7 @@ pub fn ajouter(
             "statut": statut,
             "citation": citation,
             "source": source,
+            "espace": espace,
         }),
     )
     .map_err(|e| e.to_string())
@@ -335,5 +371,50 @@ mod tests {
         assert!(ajouter(&j, "2026-01-10", "", "y", "fait", "", "").is_err());
         assert!(ajouter(&j, "2026-01-10", "x", "y", "peut-etre", "", "").is_err());
         assert!(j.read_all().unwrap().is_empty());
+    }
+
+    #[test]
+    fn une_occurrence_privee_ne_se_voit_que_par_son_acteur() {
+        let d = std::env::temp_dir().join(format!("anima-reg-esp-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let j = Journal::in_home(&d);
+        ajouter(
+            &j,
+            "2026-01-05",
+            "jardin",
+            "tondeuse achetée",
+            "fait",
+            "",
+            "",
+        )
+        .unwrap();
+        ajouter_dans(
+            &j,
+            "2026-01-06",
+            "sante",
+            "ordonnance du Dr Martin",
+            "fait",
+            "",
+            "",
+            "perso:A-2",
+        )
+        .unwrap();
+        let evs = j.read_all().unwrap();
+        let reg = crate::acteurs::Registre::par_defaut();
+        // sans acteurs déclarés, personne n'est humain : les deux vues voient le public
+        assert_eq!(
+            Registre::from_events_pour(&evs, &reg, "A-3")
+                .occurrences
+                .len(),
+            1
+        );
+        assert_eq!(
+            Registre::from_events_pour(&evs, &reg, "A-2")
+                .occurrences
+                .len(),
+            2
+        );
+        assert_eq!(Registre::from_events(&evs).occurrences.len(), 2);
     }
 }

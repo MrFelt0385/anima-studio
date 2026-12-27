@@ -455,18 +455,11 @@ impl Facts {
     /// The facts visible to `lecteur`: the shared space ("") plus its own private space
     /// (`perso:<lecteur>`); a `humain` actor sees everything.
     pub fn pour(&self, reg: &crate::acteurs::Registre, lecteur: &str) -> Facts {
-        let humain = reg
-            .get(lecteur)
-            .map(|a| a.role == "humain")
-            .unwrap_or(false);
-        let perso = format!("perso:{lecteur}");
         Facts {
             facts: self
                 .facts
                 .iter()
-                .filter(|f| {
-                    humain || f.espace.is_empty() || f.espace == "partage" || f.espace == perso
-                })
+                .filter(|f| reg.voit(lecteur, &f.espace))
                 .cloned()
                 .collect(),
             problems: self.problems.clone(),

@@ -235,6 +235,17 @@ the space empty meaning `partage`. CLI: `anima acteurs espaces A-2 perso:A-2` to
 restricted to `perso:A-2` is refused on the shared space (clear message), passes in its
 private space, and writes shared again once lifted. Unit test `espaces_par_acteur`.
 
+**Done 27 Dec — the other records carry a space too.** `Occurrence` (payload `espace` of
+`occurrence_cree`, written by `registre::ajouter_dans`), `Session` (`session_cree`,
+`conversations::ajouter_dans`) and `Preference` (inherits the space of its session) each
+have `from_events_pour(evs, reg, lecteur)` on the same rule as `Facts::pour`;
+`Registre::voit(lecteur, espace)` is the single implementation. The context builder, the
+warm lines, `anima registre`, `anima session`, `anima preferences`, the MCP call and the
+import commands use the filtered views (`--espace perso:A-2` on `anima registre add`, an
+`espace` field accepted on both JSONL imports and on the MCP tools). Old events without the
+field stay shared (`""`). Unit tests: `une_occurrence_privee_ne_se_voit_que_par_son_acteur`,
+`une_session_privee_ne_se_voit_que_par_son_acteur`, `une_preference_suit_l_espace_de_sa_session`.
+
 **Still out of scope** (no notion of a *run* in ANIMA yet): a run's private notes ageing out
 when the run ends.
 
