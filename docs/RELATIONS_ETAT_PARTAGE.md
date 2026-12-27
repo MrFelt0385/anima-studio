@@ -1,0 +1,181 @@
+# Typed relations, supersession, shared state — what the field says, what it costs us
+
+Research notes, 27 Dec 2026. Three ideas that our own journal design runs into, looked up
+outside: typed relations between facts, supersession (a fact replaces another), and a
+shared state between several agents with permissions. Sources at the end. Nothing here is
+implemented yet: this is the map, the gap, and a design proposal per theme.
+
+---
+
+## 1. Supersession — the hard part is not writing it, it is enforcing it at the read
+
+**What the field found.**
+
+- **Zep / Graphiti** (*arXiv 2501.13956*) popularised a bi-temporal edge: each edge has
+  two time axes — when the fact was true in the world (`valid_at` / `invalid_at`) and
+  when the system knew it (`created_at` / `expired_at`). An update invalidates the old
+  edge instead of deleting it.
+- **Revoked but Still Authoritative** (*arXiv 2609.08258*, Sept 2026) measured five
+  systems (Graphiti/Zep, mem0, langmem, cognee) with a revoked policy and its
+  replacement. **None enforces revocation at retrieval by default**: the revoked record
+  is still returned, ranks above its replacement, and leads agents to the unsafe action
+  in more than two trials out of five. With no defence, the tool-execution rate was
+  17.2 % against 2.2 % with a retrieval filter. The fix is a **guard at the read** that
+  withholds revoked records — where the revocation is visible; and two of the five
+  systems did not even expose the label to the retrieval layer.
+- **TEPA** (*arXiv 2608.07429*) calls it *memory pollution*: under a full reversal of the
+  world, append-only memory and last-write-wins memory both score **0.210**, *below no
+  memory at all* (0.309); with active revocation (TEPA) 0.950. Lifecycle revocation is a
+  core operation, and revoked history stays for audit.
+- **DISCERN** (*arXiv 2611.15729*, Amazon) states the rule as **preserve at write,
+  resolve at read**: a strictly additive bi-temporal provenance graph that never merges
+  confusable entities and never drops superseded values; at read, a zero-LLM tool
+  surface ends in one of four gated terminal actions (answer, update, clarify,
+  **abstain**). Abstention F1 0.924 against 0.802 for the best baseline; entity
+  resolution 0.800 where no baseline passes 0.40; macro accuracy 0.861 against 0.806.
+- **BELIEFMEM** (EMNLP 2026 Findings): the store never deletes; a superseded belief keeps
+  a pointer to its successor, and a context-selection step decides, per query, whether
+  to surface the old belief too.
+- **Graphiti / MoM** (*arXiv 2609.25054*): validity intervals at query time.
+
+**What ANIMA already has.** `Statut` (Vive, Supplantee, Ecartee, Dormante),
+`remplace` / `remplace_par` (the chain), `valide_du` / `valide_jusqu_a` (world time),
+`contestations`, `preuve` (Etabli, Demontre, Rapporte, Conteste), `origines`, `reserves`,
+`source`, `acteur`, `pour_le_compte_de`, the hash-chained journal, `anima why`,
+`anima fait vrai-au <date>`. `wake.rs` and `mini.rs` filter `Statut::Vive`. The search
+path `lecture::contexte` reads the raw journal lines and does **not** filter on status —
+to be checked against the two failure modes above.
+
+**What to add.**
+
+1. **One read-time guard.** A single function (`faits_servables`) applied by every read
+   path — wake, mini, dossier, MCP, contexte — that refuses any fact whose status is not
+   `Vive` and can never rank a replaced fact above its replacement. This is the exact
+   guard of 2609.08258.
+2. **System time exposed.** The journal already carries it (`ts`); write `enregistre_le` /
+   `supplante_le` into the fact view so both axes are queryable — a fact valid in March
+   but recorded in December must be findable.
+3. **Abstention.** The four terminal actions: answer, update, clarify, abstain. When no
+   line is relevant, say so instead of returning the closest match (threshold on BM25,
+   explicit « rien de pertinent »).
+4. **Never merge confusable entities** (DISCERN: entity resolution 0.80 vs 0.40) — our
+   entity index (#10) must stay conservative and keep aliases as links, not as merges.
+5. **Re-promotion.** A superseded fact can come back (TEPA) — a new event, never an edit.
+6. **A revocation suite.** Load a revoked fact and its replacement; ask; check the
+   revoked one is never returned and never outranks the replacement. Nine scenarios, as
+   in the study, run as a `cargo test` suite.
+
+---
+
+## 2. Typed relations — a small, closed ontology in the journal, not a graph database
+
+**What the field found.**
+
+- A knowledge graph = entities as nodes, **typed** relations as edges. A schema is what
+  makes it a graph and not a pile: Neo4j Agent Memory's extraction pipeline says
+  relations are decoded *only* when the ontology declares the relationship types.
+- « Agent memory is only as good as its schema » (DailyDoseOfDS): left free, the
+  extraction LLM invents its own structure on every call.
+- GraphRAG (Edge et al., Microsoft, 2024): community summaries and traversals on top of
+  a typed graph; multi-hop questions are exactly where plain BM25/vector fails.
+
+**What ANIMA already has.** Topics, facts, `remplace` / `remplace_par`, occurrences,
+sources. No relation between two facts or two entities except replacement.
+
+**What to take — a minimal design, journal-first.**
+
+- A **closed ontology** of 6–8 relation types, chosen only where a question needs them:
+  `depend_de`, `fait_partie_de`, `bloque`, `decoule_de`, `concerne` (fact → topic),
+  `contredit`, plus `remplace` which already exists. No free-form relations.
+- **Storage**: an event `lien_cree` in the journal — `{source: F-…, relation: "depend_de",
+  cible: F-…}` — with the same actor, proof and source fields as a fact. The mirror is
+  two columns in the SQLite index (`liens(src, rel, dst)`); two-hop queries use SQLite
+  `WITH RECURSIVE`. **No graph database** — the journal stays the truth, the index
+  stays disposable.
+- **Links have a status** (living, retracted) — as a new event, never an edit.
+- **Uses**: the wake packet prints links around served facts in one line; `anima why`
+  and `anima dossier` traverse them; `anima contexte` can expand two hops from a hit.
+- **Measure before adopting**: run LongMemEval multi-hop with and without two-hop
+  expansion; if the gain is not there, the relation stays a reading aid.
+
+---
+
+## 3. Shared state multi-agent, with permissions — the scope ladder and who may write
+
+**What the field found.**
+
+- **Scopes** (Maximem, AgentEngineering, Zylos): per-agent, per-run, per-team, per-user,
+  per-tenant, global. The scope is assigned **at write time**, reads compose **upward
+  only**, and the scope is chosen before retrieval ranks anything.
+- **Default write access to shared scopes is « no »**; give it per role. Keep the brief
+  and agreed conclusions in a namespace workers cannot overwrite.
+- **Provenance** required on every shared write: writing agent (identity and role),
+  acting on behalf of, scope, source evidence, time stored and time the event happened,
+  confidence, **what it replaced**. « A provenance field the writer can set is not
+  provenance » (100-agent study, arXiv 2612.07908): attribution must not be forgeable.
+- **Semantic conflicts** (two agents assert incompatible facts): never overwrite — keep
+  both, mark the older historical, link it to its replacement, so the system can still
+  answer what it used to believe and why it changed. Watch the vague newer statement
+  that replaces a precise older one.
+- **Write conflicts** (two agents update the same record): one writer per record,
+  optimistic locking with version numbers, compare-and-swap; **stable IDs per unit of
+  work** so a retry replaces its earlier attempt instead of duplicating it.
+- **Retraction is a first-class operation** — reverse a specific write, restore what it
+  displaced, with the reason. Removal of the writer works where a content filter does
+  not.
+- **Promotion path**: private (agent, run) → team when checked or independently repeated
+  → user / organisation when durable. Each promotion is a write and gets the same check.
+- **Permissions follow the information**: recheck at read time, including when the
+  audience changes or a permission is revoked mid-run.
+- **Poisoning** (arXiv 2610.12822): a bad memory in a team is the premise every other
+  agent recalls; gate writes into shared scopes, never store an outcome without the
+  evidence behind it.
+- **Tests** (Mastra list + team cases): two people ask with different permissions; a
+  private discussion continues in a shared conversation; a private fact survives a
+  summary; a permission changes mid-call; a retry does not count twice; a planted bad
+  note — measure how many agents repeat it.
+
+**What ANIMA already has.** One journal, `acteur` (A-1 the human, A-2 the agent, …),
+`pour_le_compte_de` (acting on behalf of — already in the struct), the hash-chained
+journal as audit, `anima acteurs`, and issue #13 (*Shared journal / multi-agent with
+permissions*). No namespace, no policy, no promotion.
+
+**What to take — the smallest thing that matches the journal.**
+
+1. **A scope on facts and topics**: `espace` field, default `partage`; `perso:<acteur>`
+   for private. Two levels first (private per actor, shared) — the ladder can grow later.
+2. **Read rules**: an actor sees its private space plus the shared one; never another
+   actor's private space.
+3. **Write rules in a small policy file**: per actor → rights per space (read, propose,
+   write, supersede, forget). Default for an agent: write its own private space, and
+   *propose* in the shared one — promotion is validated.
+4. **Forgeable-free attribution**: the actor is set by the engine from the caller's
+   identity (the MCP server knows who calls), never from a field the caller writes.
+5. **Semantic conflict**: keep both, mark the older, link `remplace` — already our model;
+   add `conteste` as a first-class state when two live facts clash.
+6. **Retraction**: an event `retracte` that reverses one event and restores what it
+   displaced (once revocation is a real event, not a flag).
+7. **Promotion**: private → shared by an event, with evidence, never automatic.
+8. **Retention**: a run's private notes age out (dormant) when the run ends.
+9. **The guard of §1 applies to every actor's read.**
+
+**Not taken.** Neo4j, CRDTs (one central journal — no replication), the jury/vote
+mechanisms of the 100-agent study.
+
+---
+
+## Sources
+
+- Zep / Graphiti — arXiv 2501.13956 — temporal knowledge graph architecture for agent memory
+- Revoked but Still Authoritative — arXiv 2609.08258 (Sept 2026)
+- TEPA — arXiv 2608.07429 — revoking stale memories
+- DISCERN — arXiv 2611.15729 (Amazon) — preserve at write, resolve at read
+- BELIEFMEM — ACL Anthology, EMNLP 2026 Findings — belief-revising memory
+- MoM: Memory of Memory — arXiv 2609.25054
+- AI Agents Can Self-Govern — arXiv 2612.07908 (DeepMind, Dec 2026)
+- Shared-memory propagation — arXiv 2610.12822
+- Maximem — « Multi-Agent Shared Memory » (Oct 2026)
+- AgentEngineering — « Agent Memory Management for Multi-Agent Systems » (Aug 2026)
+- Zylos — multi-agent memory architectures; Mastra — fine-grained context
+- Neo4j Agent Memory — extraction pipeline, ontology-declared relations
+- GraphRAG — Edge et al., Microsoft, 2024
