@@ -282,3 +282,18 @@ these 23 to see the ceiling. No further spend until that coverage question is an
   Ceiling reached on the gold-ledger bound (extraction + retrieval still to be
   built end to end before this can be claimed on the 500).
 - **Running total: about $0.054.**
+
+## 15. Essai 13 — oracle removed: the ledger loop end to end (28 Dec)
+
+- 13a (the 10 first questions of the 500, ledger = `occ_local_qwen35` top-12 BM25
+  + local extraction): **2/10**.
+- 13b (the 47 oracle-only, same ledger, same reader): **8/47**, $0.0089
+  (wins: 104, 131, 205, 228, 344, 360, 426, 436).
+- Diagnostic (free): BM25 recall@12 on the 47 = **27/47**; 7 of the 8 wins are in the
+  recall hit. Gold sessions missing on 20 (qi 0/2/6 checked by hand: not in top 12).
+- Reading: the gold-ledger bound (47/47) is not the loop's. The bottleneck is upstream
+  — recall (27/47) then extraction (7 of 27 wins). The engine v82 recall is
+  `anima contexte` over the whole haystack, not this bench BM25.
+- Next: feed the ledger executors from the engine context (`anima contexte`) instead
+  of the bench BM25 — the 47/47 principles cannot show up on 500 before that.
+- **Running total: about $0.065.**
