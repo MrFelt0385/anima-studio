@@ -453,3 +453,18 @@ Replayed 269, 2, 426, 437, 301 (old P1 + new P2) and read the table:
 - À noter : le prototype Python (essais 20–22) perdait le PROTOCOLE (placé après la
   dernière session) ; le portage Rust le garde.
 - **Running total : ~1,65 $.**
+
+## 28. Essai 23 — spec + exécuteur écrits par le modèle local (28 Dec, 0 $)
+
+- Périmètre : les 22 questions de comptage des 47 oracle-only ; ledger = occ_local_qwen35
+  (extraction locale, sans oracle). Le Qwen3.5-9B local écrit une spec
+  `{"mots": [...], "operation": "count"}`, le code compte les lignes qui portent ces mots,
+  le lecteur narre, le juge est local. Tout est gratuit.
+- Résultat : **4/22** contre 5/22 pour l'essai 13 (le lecteur compte lui-même, même ledger).
+- Ce qui casse : les mots choisis sont faibles (« years, older, than » → 1 ligne) ; le
+  ledger local manque des occurrences (91 → 0 ligne, 201 → 1 contre 20 au gold) ; le
+  filtre sur-compte (98 → 42 lignes pour un gold de 4) ; le narrateur dit « not provided »
+  parfois alors que des lignes ont été comptées.
+- Lecture : la théorie tient, mais ses deux parties dures — le ledger et la spec — ne se
+  règlent pas avec le petit modèle local. Le prochain levier est la qualité du ledger,
+  pas l'exécuteur.
