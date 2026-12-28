@@ -380,3 +380,12 @@ Replayed 269, 2, 426, 437, 301 (old P1 + new P2) and read the table:
   Gold is doubtful here.
 - Common points for the phase 2 text: apply the question's time window; de-duplicate by
   value; latest row wins; check the exact condition/title the question names.
+
+## 22. Essai 18 — phase 2 v3 (the four rules) on the same 45 (28 Dec, $0.222)
+
+- Old P1 + P2 v3 (time window, de-duplicate, latest wins, exact condition). Failures:
+  **14/30** (same as essai 16), successes **13/15** (vs 12/15 in 16).
+- Diff vs 16: 301 won (the time-window rule is the one that worked), 85 lost; 133 and 332
+  still lost on the successes. Net 27/45 vs 26/45 — within noise.
+- The four extra rules change one question each way: they do not move the frontier.
+- **Running total: about $1.25.**
