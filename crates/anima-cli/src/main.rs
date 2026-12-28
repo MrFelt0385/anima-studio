@@ -3465,6 +3465,16 @@ fn http_post_json(url: &str, body: &str, cle: Option<&str>) -> Result<String, St
 
 /// Embeddings d'un service local compatible OpenAI : POST {url} {"input": [...]}
 /// → {"data":[{"embedding":[...]}]}. C'est le CLI qui parle au réseau, pas le cœur.
+/// Le tunnel dense (essai 28) : éteint par défaut depuis le 29/12 — le score avec le
+/// sens n'a pas dépassé celui sans (420 contre 425). Pour le rallumer : ANIMA_SENS=1
+/// + ANIMA_EMBED_URL ; sans ANIMA_SENS, rien ne change.
+fn sens_actif() -> Option<String> {
+    if std::env::var("ANIMA_SENS").ok().as_deref() != Some("1") {
+        return None;
+    }
+    std::env::var("ANIMA_EMBED_URL").ok().filter(|u| !u.is_empty())
+}
+
 fn embed_cli(url: &str, textes: &[String]) -> Result<Vec<Vec<f32>>, String> {
     let body = serde_json::json!({"input": textes}).to_string();
     let rep = http_post_json(url, &body, None)?;
@@ -3510,7 +3520,7 @@ fn contexte_cmd(args: &[String]) {
             .and_then(|s| s.parse().ok())
             .unwrap_or(80);
         let reg = anima_core::acteurs::charger(&h);
-        match std::env::var("ANIMA_EMBED_URL").ok().filter(|u| !u.is_empty()) {
+        match sens_actif() {
             // le tunnel dense : vecteur de la question + cartes de sens des sessions
             Some(u) => match embed_cli(&u, std::slice::from_ref(&question)) {
                 Ok(v) if !v.is_empty() => anima_core::lecture::contexte_large_pour_avec_sens(
@@ -3649,10 +3659,7 @@ fn conv_session_cmd(args: &[String]) {
         }
         // Les cartes de sens (essai 25) : calculées une fois à l'ingestion quand un
         // service d'embeddings local est déclaré (ANIMA_EMBED_URL) — sans lui, rien.
-        if let Some(u) = std::env::var("ANIMA_EMBED_URL")
-            .ok()
-            .filter(|u| !u.is_empty())
-        {
+        if let Some(u) = sens_actif() {
             if !ajoutes.is_empty() {
                 let ids: Vec<String> = ajoutes.iter().map(|(i, _)| i.clone()).collect();
                 let textes: Vec<String> = ajoutes.iter().map(|(_, t)| t.clone()).collect();

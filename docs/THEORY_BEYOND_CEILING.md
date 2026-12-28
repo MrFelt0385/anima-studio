@@ -581,3 +581,15 @@ Leçons :
 - Bilan : le tunnel dense n'apporte pas de gain au score réel (+2 multi, −5 tempororal,
   autres ±1). Le +5 de rappel (essai 26) ne se transforme pas en bonnes réponses.
 - Fin des tests payants (consigne du 28/12).
+
+## 36. Décision du 29 décembre — le sens éteint par défaut, mesures arrêtées
+
+- Le 500 complet du moteur du jour (essai 28, §34–§35) : 420/500 = 0,840 contre
+  425/500 = 0,850 le 27/12 — net −5 (bruit).
+- Mesuré : routeur de section = perte au plafond (−23) → éteint par défaut
+  (`ANIMA_ROUTEUR=1` pour rallumer) ; tunnel dense = aucun gain au score (420
+  contre 425) → éteint par défaut (`ANIMA_SENS=1` + `ANIMA_EMBED_URL`).
+- Non mesuré : le protocole des deux passes (essais 15–18) seul — il reste en place
+  (meilleur sur les 30 questions dures).
+- Les tests payants sont arrêtés (consigne du 28/12 au soir). Aucune mesure ne
+  reprendra sans accord.
