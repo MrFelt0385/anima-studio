@@ -349,3 +349,15 @@ these 23 to see the ceiling. No further spend until that coverage question is an
   p ≈ 0.22 (not significant). The new phase 2 helps the failures and costs a few
   successes; the new phase 1 adds nothing.
 - **Running total: about $1.01.**
+
+## 20. Content probe — is the answer in the context of the 30 failures? (28 Dec, free)
+
+- Lexical probe (gold words ≥ 4 chars found in `anima contexte --large`), no LLM call, on the
+  same 30 failures: the 16 that stayed failures have a **higher** gold-word fraction
+  (mean 0.60) than the 14 that passed (mean 0.47); 10 of the 16 lost ones are ≥ 0.5
+  (269, 2, 426, 301, 437, 136, 109, 148, 147, 145) — the words are there.
+- The 14 wins: 7 have fraction 0 (115 $720, 91 4, 166 5, 345 Tom, 99 59.6, 205 three,
+  104 5) — computed answers (sum, count, age), absent as words.
+- Reading: the remaining failures are not a content gap but a reading gap (the answer is
+  in the context, the table/answer step loses it). The content side to inspect is what the
+  phase 1 table does with those lines.
