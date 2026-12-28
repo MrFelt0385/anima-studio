@@ -145,3 +145,22 @@ these 23 to see the ceiling. No further spend until that coverage question is an
   and durations computed by code on numeric fields, same 23 (~$0.01). The extension to
   500 waits for ≥ 12/23.
 - **Running total spent on the theory:** $0.0111 + $0.0107 + $0.0092 = **$0.031**.
+
+## 8. Essais 4–5 — strict verifier and a date executor (28 Dec afternoon)
+
+- **Essai 4 — strict verifier on the gold ledger: 12/23 recovered** (69 calls, 50 189 in /
+  4 177 out, **$0.0087**). Recovered: 81, 84, 94, 98, 104, 115, 177, 205, 213, 228, 251,
+  436. The strict wording killed the over-counting (81 6→4, 98 5→4, 104 9→5) but lost
+  two: 116 (15 days → "2 trips") and 212 (43 → "no information").
+- **Union of the two selectors** (v2 ∪ v4, free): **14/23**, adding 116 and 212 (overlap 10).
+- **Essai 5 — the executor computes** (qi 285, "how many days ago"): question_date
+  2023-04-01 − event date 2023-03-20 → **12 days**, judge yes, **$0.0001**. With it:
+  v4 → 13/23, union → **15/23**.
+- **The remaining 8–11 split in three kinds:** ledger gaps (118 5 vs 99, 201 1 vs 20,
+  76 $160 vs $185 — the missing $25 is absent from the ledger); class ambiguity under the
+  strict verifier (91 6 vs 4, 102 6 vs 4, 222 2 vs 4, 71 1 vs 2); computation still done
+  in prose by the narration.
+- **Situation:** the §6 threshold (≥ 12/23) is reached with the strict verifier alone.
+  Next: extend to the 47 oracle-only (needs the gold ledger of the 24 other questions —
+  local, free), then the 500 (≈ $2.45 of reader, more than the remaining credit: waits
+  for 5 Jan). **Running total: $0.040.**
