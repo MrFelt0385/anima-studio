@@ -711,7 +711,7 @@ pub fn tronquer_bytes(texte: &str, max_bytes: usize) -> String {
 }
 
 /// Le protocole de lecture — deux passes, dans le cœur.
-pub const PROTOCOLE: &str = "\nPROTOCOLE — DEUX PASSES\n1) Écris le TABLEAU DE PREUVES : une ligne par mention — date | citation | valeur | statut.\n2) Réponds du tableau : compte les lignes, la date la plus récente gagne, écart = j2 − j1.\n";
+pub const PROTOCOLE: &str = "\nPROTOCOLE — DEUX PASSES\n1) Écris le TABLEAU DE PREUVES : une ligne par mention — date | citation | valeur | statut. Recopie la valeur EXACTE (nombre, montant, heure, nom, rang) sans la résumer ; pour une liste numérotée note le rang et le texte de l'entrée ; pour un écart note les deux dates.\n2) Réponds du tableau seul : compte les lignes (une occurrence par ligne, ne double pas) ; somme = addition des montants ; écart = j2 − j1 ; heure = départ + durée ; ordre = tri par date ; si aucune ligne ne porte la réponse, dis « information not provided » et n'invente rien.\n";
 
 /// Annote chaque date ISO du texte avec son numéro de jour : 2023-05-20[j20157].
 fn annoter_dates(s: &str) -> String {
@@ -1428,9 +1428,7 @@ fn contexte_large_de(
         ));
     }
 
-    out.push_str(
-        "\nPROTOCOLE — DEUX PASSES\n1) Écris le TABLEAU DE PREUVES : une ligne par mention — date | citation | valeur | statut.\n2) Réponds du tableau : compte les lignes, la date la plus récente gagne, écart = j2 − j1.\n",
-    );
+    out.push_str(PROTOCOLE);
     annoter_dates(&out)
 }
 
