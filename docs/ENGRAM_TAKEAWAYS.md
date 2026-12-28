@@ -12,12 +12,13 @@ ANIMA Studio?
 
 **The short answer.** The table, no: its rows are learned inside a transformer; ANIMA has
 no model and no training, and its memory is a journal, not a table of weights. What
-surrounds the table, yes, and it is free: (1) a **gate** that scales every retrieved memory
-by its fit with the current context and silences it when it does not fit; (2) an
+surrounds the table, yes: (1) a **gate** that scales every retrieved memory by its fit
+with the current context and silences it when it does not fit — **tested 29 Dec and
+rejected at stage 1** (dropping weak lexical lines costs 10 points, §6 bis); (2) an
 **allocation rule** — the budget split between static memory and the reader's computation
 has an optimum, and it is set by the question type; (3) a strong external confirmation of
 our two theses (verbatim lookup beats reconstruction; the memory answers, the model
-narrates). The free tests are in §6.
+narrates).
 
 ## 1. The notion
 
@@ -122,8 +123,8 @@ So: nothing to import from the table. What transfers sits around it.
    « Confiance faible » line) but **no per-line support label in the code today** —
    `appui` was an idea, not a shipped signal (correction, 29 Dec). Engram's contribution
    is the second half of the gate: **a line that matches weakly must be silenced, not
-   shown** — the reader should not have to ignore it. Test (stage 0, free) — **run on
-   29 Dec, see §6 bis**.
+   shown** — the reader should not have to ignore it. Tested 29 Dec (§6 bis): the gate as
+   specified is **rejected** — it cuts 21 % of text but costs 10 points.
 2. **Allocation rule — the budget has an optimum, set by the type.** Engram: 20–25 % static
    memory against 75–80 % computation at fixed budget; too much memory loses reasoning
    capacity, too little loses facts. ANIMA's budget today is one size
@@ -152,7 +153,9 @@ So: nothing to import from the table. What transfers sits around it.
 6. **Deterministic addressing → prefetch**: real, but our retrieval is 39–58 ms against a
    reader call in seconds. Argument for the disposable-index design, not a lever now.
 
-## 6 bis. Test 1 — run 29 Dec 2026 (stage 0, free, no model call)
+## 6 bis. Test 1 — run 29 Dec 2026 (stage 0 free, then stage 1 paid)
+
+### Stage 0 — free, no model call (500 contexts)
 
 Script: `bench/scripts/stage0_gate_bullets.py` — 500 LongMemEval-S contexts rebuilt the
 v82 way (`anima contexte --large --today`, same import), 51 s, 8 threads. **Support** of a
@@ -173,10 +176,31 @@ of `OBSERVATIONS`, `LIGNES RETENUES`, `REGISTRE DES DATES`, session blocks untou
 | gold session included in the context | 493 / 500 |
 
 Read it for what it is: the gate costs a fifth of the text and almost no gold string
-(4 of 500 lost), but it does **not** say the reader answers better — that is stage 1
-(paid): read 100 questions two ways, full vs gated. The bullets are not the only place the
-gold lives (session blocks keep it in 269 cases), so a failed answer after gating would
-point at the reader, not at the gate.
+(4 of 500 lost), but it does **not** say the reader answers better — that is stage 1.
+
+### Stage 1 — paid read (100 questions, both arms on the same context)
+
+`bench/scripts/stage1_gate_ab.py`: 100 LongMemEval-S questions, stratified by type, seed
+20261229; reader `deepseek-v4.1-flash-1214`; same protocol as v82 (evidence table →
+answer → official judge); 600 calls, 3 min 32 s, **$0.88**.
+
+| arm | right answers | |
+|---|---:|---|
+| full context (v82) | **86 / 100** | 0.860 |
+| gate (weak bullet lines removed) | **76 / 100** | 0.760 |
+
+Paired: full-only 11, gate-only 1. Chars cut: 21.1 % (median), the same as stage 0.
+By type: temporal-reasoning 25 → 20, multi-session 18 → 16, knowledge-update 16 → 14,
+preference 4 → 3, single-session-user 14 → 14, single-session-assistant 9 → 9.
+The 11 flipped questions are counting / order / date questions (« how many times did I
+bake », « order of the three trips », « how many days ago did I buy »).
+
+**Verdict: rejected.** The lines the gate removes are the many mentions a counting or
+temporal question needs; each shares ≤ 1 word with the question, so « weak lexical
+support » is not noise — it is the evidence envelope. Engram's gate is learned from the
+hidden state, not a word-count proxy: the analogy does not survive the reader. Do not
+retry this gate as is; if the idea comes back, it must be a per-type rule (keep every
+mention for counting / temporal questions) and tested at stage 1 again.
 
 ## 7. The other Engram — the one that looks like ANIMA
 
@@ -216,9 +240,11 @@ ours is an event.
 Engram (DeepSeek) is a different answer to the same question ANIMA asks — where do static
 facts live so they do not cost reasoning? They put them in the model's tables; ANIMA puts
 them in a journal outside, read verbatim. Their measurement is the best external evidence
-for our theses; their table is not a component to import. The two free levers to test first
-are the **gate** (silence a weakly matching line) and the **allocation by question type**.
-The homonym product is the one to read for **MMR** and outcome-weighted salience.
+for our theses; their table is not a component to import. Of the two levers around the
+table, the **gate** was tested on 29 Dec (stage 0 then stage 1, 100 questions, $0.88) and
+**rejected**: dropping weakly matching lines costs 10 points (86 → 76 / 100). The
+**allocation by question type** is still untested. The homonym product is the one to read
+for **MMR** and outcome-weighted salience.
 
 ## Sources
 
