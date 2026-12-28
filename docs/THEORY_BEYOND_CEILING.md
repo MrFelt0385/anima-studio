@@ -557,3 +557,16 @@ Leçons :
    pas encore que le système a régressé.
 5. Décision (28/12) : le routeur repasse derrière `ANIMA_ROUTEUR=1` (défaut : sans,
    comportement du 27/12). Le tunnel dense reste. Prochaine mesure : le 500 réel.
+
+## 34. Essai 28 — le 500 du moteur réel avec le tunnel dense (28 Dec, 1,8296 $) — run partiellement invalide
+
+- Moteur du jour : routeur OFF (défaut), `ANIMA_EMBED_URL` actif (service local MBP).
+- **131 réponses vides** : qi 369–499 = les 75 knowledge-update + 56 assistant →
+  appels au modèle en échec (`ask` → ""), pas le moteur. L'API répond de nouveau
+  (test après le run : `ask` → "ok").
+- Les 369 valides (qi 0–368) : **299/369 = 0,810** contre 304/369 = 0,824 le 27/12
+  sur les mêmes questions (21 gagnées, 26 perdues — bruit).
+- Par type (valides) : user 68/70 (68) · multi 97/133 (95) · temporal 111/133 (116) ·
+  preference 21/30 (22) · ku 2/3 (3).
+- Lecture : le tunnel dense n'a pas changé le score réel sur ces 369 questions.
+  Les 131 manquantes sont à rejouer avant de conclure.
