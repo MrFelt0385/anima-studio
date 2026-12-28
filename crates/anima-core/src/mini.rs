@@ -31,7 +31,22 @@ fn plein(s: &Sujet) -> String {
     format!("{} {} {} {}", s.title, s.cible, s.intention, s.prochain_pas).to_lowercase()
 }
 
+/// Poids du signal journal dans le match (le « plein » pèse 1).
+const POIDS_JOURNAL: f64 = 0.5;
+
+/// Journal lines of a topic, lowercased : signal faible pour le match.
+fn journal_bas(s: &Sujet) -> String {
+    if s.fichier.is_empty() {
+        return String::new();
+    }
+    sujets::lire_note(std::path::Path::new(&s.fichier))
+        .map(|n| lignes_journal(&n.body).join(" ").to_lowercase())
+        .unwrap_or_default()
+}
+
 /// Topics matched by IDF over the words of a text (descending).
+/// Le « plein » (titre, cible, intention, prochain pas) porte le score ; les lignes de
+/// journal ajoutent un signal plus faible, normalisé par la longueur (BM25, k1=1.2, b=0.75).
 pub fn match_topics(sujets: &[Sujet], texte: &str, max_n: usize) -> Vec<(f64, String)> {
     let ws = mots(texte);
     if ws.is_empty() || sujets.is_empty() {
@@ -42,19 +57,44 @@ pub fn match_topics(sujets: &[Sujet], texte: &str, max_n: usize) -> Vec<(f64, St
         ws.into_iter().filter(|w| seen.insert(w.clone())).collect()
     };
     let n = sujets.len() as f64;
+    let pleins: Vec<String> = sujets.iter().map(plein).collect();
+    let journaux: Vec<String> = sujets.iter().map(journal_bas).collect();
+    let lj: Vec<f64> = journaux
+        .iter()
+        .map(|j| mots(j).len().max(1) as f64)
+        .collect();
+    let lavg = (lj.iter().sum::<f64>() / (lj.len().max(1) as f64)).max(1.0);
     let mut out: Vec<(f64, String)> = Vec::new();
-    for s in sujets {
-        let full = plein(s);
+    for (i, s) in sujets.iter().enumerate() {
+        let full = &pleins[i];
         let mut sc = 0.0;
         for w in &uniq {
             let c = full.matches(w.as_str()).count();
             if c > 0 {
-                let df = sujets
+                let df = pleins
                     .iter()
-                    .filter(|x| plein(x).contains(w.as_str()))
+                    .filter(|x| x.contains(w.as_str()))
                     .count()
                     .max(1) as f64;
                 sc += (c.min(4) as f64) * (1.0 + n / df).ln();
+            }
+        }
+        let jfull = &journaux[i];
+        if !jfull.is_empty() {
+            const K1: f64 = 1.2;
+            const B: f64 = 0.75;
+            for w in &uniq {
+                let tf = jfull.matches(w.as_str()).count() as f64;
+                if tf > 0.0 {
+                    let df = journaux
+                        .iter()
+                        .filter(|j| j.contains(w.as_str()))
+                        .count()
+                        .max(1) as f64;
+                    let idf = (1.0 + n / df).ln();
+                    let bm = (tf * (K1 + 1.0)) / (tf + K1 * (1.0 - B + B * lj[i] / lavg));
+                    sc += POIDS_JOURNAL * bm * idf;
+                }
             }
         }
         if sc > 0.0 {
@@ -301,6 +341,56 @@ mod tests {
     fn pertinence_ne_panique_pas_sur_un_accent_coupe() {
         // « malgré » fait 6 caractères mais 7 octets : la racine de 6 doit se couper en chars.
         assert!(pertinence("malgré tout", "malgré") > 0.0);
+    }
+
+    #[test]
+    fn match_topics_voit_le_journal_avec_un_poids_faible() {
+        let dir = std::env::temp_dir().join(format!("anima_mini_test_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("hermes-config.md");
+        std::fs::write(
+            &f,
+            "---\ntitle: Hermes — configuration\n---\n\n## Journal\n- 2026-12-28 — livraison du Mac mini M6 entre le 5 et le 11 janvier\n",
+        )
+        .unwrap();
+        // un mot qui n'est que dans le journal ramène le sujet…
+        let s = vec![
+            Sujet {
+                topic: "hermes-config".into(),
+                title: "Hermes — configuration".into(),
+                fichier: f.to_string_lossy().to_string(),
+                ..Default::default()
+            },
+            Sujet {
+                topic: "autre".into(),
+                title: "Autre sujet".into(),
+                ..Default::default()
+            },
+        ];
+        let r = match_topics(&s, "date d'arrivée du mini", 3);
+        assert_eq!(
+            r.first().map(|x| x.1.as_str()),
+            Some("hermes-config"),
+            "{r:?}"
+        );
+        // … mais le « plein » pèse plus fort que le journal.
+        let s2 = vec![
+            Sujet {
+                topic: "a".into(),
+                title: "Mac mini configuration".into(),
+                ..Default::default()
+            },
+            Sujet {
+                topic: "b".into(),
+                title: "Autre".into(),
+                fichier: f.to_string_lossy().to_string(),
+                ..Default::default()
+            },
+        ];
+        let r2 = match_topics(&s2, "Mac mini", 3);
+        assert_eq!(r2.first().map(|x| x.1.as_str()), Some("a"), "{r2:?}");
+        std::fs::remove_file(&f).ok();
+        std::fs::remove_dir(&dir).ok();
     }
 
     #[test]
