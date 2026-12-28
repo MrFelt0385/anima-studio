@@ -440,3 +440,16 @@ Replayed 269, 2, 426, 437, 301 (old P1 + new P2) and read the table:
   0,0044 $ contre 0,0082 $**, contexte −57 %.
 - La tête filtrée ne change pas le score (gains 166, 2, 104 ; pertes 301, 344, 494).
 - **Running total : ~1,65 $.**
+
+## 27. Le routeur porté dans `lecture.rs` (28 Dec)
+
+- `crates/anima-core/src/lecture.rs` : `mots_cles`, `phrases`, `passage`, `porte`,
+  `filtrer_tete`, `router` — appelés à la fin de `contexte_large_de`
+  (`router(&annoter_dates(&out), question)`). Le PROTOCOLE final passe hors routeur ;
+  l'attribut `source="session:…"` reste sur le snippet.
+- 4 tests unitaires (mots_cles, passage, router session+protocole, lignes filtrées) ;
+  195 tests cœur passés ; clippy propre.
+- Vérifié au binaire : 269 26 542 chars (contre 76 684 plein), PROTOCOLE présent, 6 sessions.
+- À noter : le prototype Python (essais 20–22) perdait le PROTOCOLE (placé après la
+  dernière session) ; le portage Rust le garde.
+- **Running total : ~1,65 $.**
