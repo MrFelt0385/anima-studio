@@ -21,6 +21,7 @@ When a result contradicts a note, update the note the same day.
 | Cost benchmark | COST_BENCH.md | — (protocol only) | the comparatif |
 | Knowledge compiler, autolinker, Mirabase | KNOWLEDGE_COMPILER.md, SEMANTIC_AUTOLINKER.md, MIRABASE_TAKEAWAYS.md | — | per cards |
 | Research crossings (28 Dec) | RESEARCH_CROSSINGS.md | — | 6 pistes classées : spec+executor (TallyMem), routeur unique (SelRoute), règles du ledger (LEDGER), dense tunnel (AgentOS), consolidation (Synapse/SCM), dates à l'ingestion (SodaMem) |
+| Engram — conditional memory table (28 Dec) | ENGRAM_TAKEAWAYS.md | — | verdict: the table does not transfer (rows are learned); gate (silence a weak line) + allocation by type (2 free tests); MMR + outcome salience from the homonym |
 | Audit / plan | AUDIT.md, AUDIT_CODE.md, REMEDIATION_PLAN.md | — | dossiers en cours |
 
 ## Rules
