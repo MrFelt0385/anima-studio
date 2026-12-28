@@ -487,3 +487,23 @@ Replayed 269, 2, 426, 437, 301 (old P1 + new P2) and read the table:
   285] ; les deux ratent [247, 303, 435, 436].
 - Limites : 47 questions (les plus dures), sessions tronquées, mesure au niveau session.
 - Script : `bench-publics/sem47_mbp.py` (+ `sem47.json`).
+
+## 30. Essai 25 — le sens sur les 500 questions (28 Dec, 0 $)
+
+- Même protocole (session tronquée à 1500 chars, gold = answer_session_ids) sur 500
+  questions, Qwen3-Embedding-0.6B MLX sur le MBP, ~1 h de calcul local.
+
+  | méthode | top1 | top3 | top6 | top10 |
+  | --- | --- | --- | --- | --- |
+  | emb | 343 | 414 | 446 | 468 |
+  | bm25 | 352 | 412 | 439 | 452 |
+  | rrf (emb+bm25) | 377 | 426 | 449 | 466 |
+
+- RRF gagne partout sauf top10 où emb seul est devant (468 vs 466) : top1 +25 questions
+  (377 vs 352), top3 +14, top6 +10, top10 +14 vs bm25.
+- Par type, top6 (emb / bm25 / rrf) : single-session-user .74/.64/.67 · multi-session
+  .94/.96/.97 · preference .83/.63/.70 · temporal .89/.92/.95 · knowledge-update
+  .91/.90/.92 · assistant .98/.96/.96.
+- Le sens aide surtout preference (+.20) et single-session-user (+.10) ; bm25 reste
+  meilleur sur multi-session (.96 vs .94). RRF vs bm25 : 18 gains / 8 pertes (top6).
+- Prochaine étape : le tunnel dense dans le moteur (Rust), embeddings au fil de l'ingestion.
