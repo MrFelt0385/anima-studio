@@ -324,3 +324,16 @@ these 23 to see the ceiling. No further spend until that coverage question is an
   noise of v82 (425). No measured gain from the block or the enriched protocol.
 - The 47/47 gold-ledger bound stays a bound; the engine loop does not pick it up yet.
 - **Running total: about $0.58.**
+
+## 18. Essai 15 — the phrasing of the two passes (28 Dec)
+
+- Both passes rewritten (SYS_TABLE2: one row per mention, quote exact, a value column
+  (number, amount, clock time, duration, name, rank), status done/planned/preference/
+  updated/unsure, NO ROW when nothing, TOTAL: N ; SYS_ANSWER2: answer from the table
+  only, an explicit operation list, cite the rows [R1]).
+- Same engine as essai 14. 30 v82 failures + 15 v82 successes (seed 1):
+  * failures **10/30** vs **9/30** on the same 30 under essai 14 → +1, noise ;
+  * successes **13/15** (lost 133, 332), against 28/30 in essai 14 → the loss doubles ;
+  * the same 7 questions win in both (115, 345, 247, 344, 436, 251, 494): the phrasing
+    does not change which failures come back.
+- **Running total: about $0.80.**
