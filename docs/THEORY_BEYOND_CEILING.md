@@ -123,3 +123,25 @@ reader to the **coverage of the ledger**. Next step before another paying run: b
 count the ledger over **all** sessions (or the gold sessions, to get the upper bound of the
 loop without retrieval), and a free grep of the class words over the full haystack for
 these 23 to see the ceiling. No further spend until that coverage question is answered.
+
+## 7. Second test — the gold ledger (essai 3, 28 Dec 2026)
+
+- **What was run.** Same 23 counting questions. The ledger was rebuilt with the local
+  model (Qwen3.5-9B-4bit MLX on the MBP, `SYS_EXTRACT2`, thinking disabled via
+  `chat_template_kwargs`) over the **gold sessions** (`answer_session_ids`: 70 sessions,
+  1.09 M chars; 12–107 occurrences per question, 33 on average), then the same loop as
+  essai 2: VERIFY — count in Python — NARRATE — official judge.
+- **Result: 9/23 recovered** (against 4/23 with the per-question ledger), 69 calls,
+  53 133 in / 4 214 out → **$0.0092**. Recovered: 84, 115, 116, 177, 205, 212, 228, 251, 436.
+- **The remaining 14 split into three cheap, separate pieces.**
+  (a) *over-counting* — the v2 verifier says YES too easily: 81 → 6 vs 4, 91 → 13 vs 4,
+  102 → 8 vs 4, 104 → 9 vs 5, 98 → 5 vs 4;
+  (b) *incomplete extraction* when the text holds a list: 118 → 17 vs 99, 201 → 3 vs 20,
+  222 → 2 vs 4, 213 → 1 vs 7;
+  (c) *the executor does not compute*: 76 gives 9 items but no sum ($185), 94 gives 4 items
+  but no duration (0.5 h), 285 gives a date, not "12 days".
+- **Reading.** Doubling (4 → 9) from a pure coverage fix confirms the coverage diagnosis.
+  Next free move: a stricter verifier on the gold ledger (prompt only, ~$0.01), then sums
+  and durations computed by code on numeric fields, same 23 (~$0.01). The extension to
+  500 waits for ≥ 12/23.
+- **Running total spent on the theory:** $0.0111 + $0.0107 + $0.0092 = **$0.031**.
