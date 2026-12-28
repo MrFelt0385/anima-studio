@@ -417,3 +417,15 @@ Replayed 269, 2, 426, 437, 301 (old P1 + new P2) and read the table:
   purement lexical (pas de synonymes flew/flight) ; les passages coupés à 600 chars bruts.
   Piste : filtrer aussi les lignes retenues, puis porter le routeur dans `lecture.rs`.
 - **Running total : ~1,46 $.**
+
+## 25. Essai 21 — 4-grams dans le routeur (28 Dec)
+
+- Le moteur porte déjà les 4-grams (`index.rs` : `ngrammes_mot`, `texte_indexable`,
+  `requete_fts`) — c'est son stemming. Rappel BM25 .758→.832 (E0-7), mais E1-5 sur le
+  pipeline : 0,0 pt (7↑/7↓).
+- Routeur + 4-grams des mots de la question, 30 échecs : **13/30** (12/30 mots seuls,
+  14/30 plein), ctx 36 637 (vs 32 752 / 76 952), coût 0,075 $. Gains vs 20 : 301, 344 ;
+  perte : 104.
+- Petit gain (+1) : utile pour les variantes morphologiques (airline/airlines), inutile
+  pour les irréguliers (flew/flight : aucune 4-gram commune).
+- **Running total : ~1,54 $.**
