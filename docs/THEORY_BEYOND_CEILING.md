@@ -241,3 +241,24 @@ these 23 to see the ceiling. No further spend until that coverage question is an
 - **On the 47 oracle-only: 35/47** (15 counting + 20 non-counting). Remaining 12: 8 counting
   (71, 76, 91, 102, 118, 131, 201, 222), 4 non-counting (207, 269, 435, 468).
 - **Running total: $0.049.**
+
+## 13. Essai 11 — event dates, value extraction, arithmetic (28 Dec)
+
+- **269 (airlines order)**: resolved — the flight date comes from `anima temps`
+  (`le 10 février` @2023-01-15 → 2023-02-10), keep the real-flight occurrences
+  (a volé / retard / a pris) and sort: JetBlue 11-17, Delta 01-15, United 01-28,
+  American 02-14 → **judge yes**. The model omitted American when narrating; the
+  sorted list itself is the answer (the code answers, the model narrates).
+- **Extractor v3 (11b)**: Qwen3.5-9B MLX on the gold sessions of 207/435/468/76
+  (9 sessions, 105 k chars, 10 min, free) with durations, clock times, amounts,
+  product names and numbered list items required → `occ_values_qwen35.jsonl`.
+  It caught « two hours to get to the clinic », « chain … $25 », « my new Instant Pot »;
+  the 468 list is still holed (1–23 then 49–100).
+- **11c (rich ledger)**: 76 → **yes** ($40 + $25 + $120 = $185). 207/435/468 no:
+  the reader will not do 7 + 2, will not conclude Instant Pot, cannot see item 27.
+- **11d (executors)**: 207 = 7:00 + 2 h = **9:00 AM** yes; 468 = the list read by
+  code (27. Sound effects …) **yes**; 435 = direct prompt on the Instant Pot /
+  Air Fryer occurrences → **Instant Pot** yes.
+- **On the 47 oracle-only: 40/47** — 24/24 non-counting, 16/23 counting.
+  Remaining 7, all counting: 71, 91, 102, 118, 131, 201, 222.
+- **Running total: about $0.052.**
