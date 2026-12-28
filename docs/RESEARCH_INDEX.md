@@ -17,7 +17,7 @@ When a result contradicts a note, update the note the same day.
 | Retention / privacy | RETENTION.md | `oubli.rs`, dormance | — |
 | Judge tiers | JUGE_TIERS.md | judge choice in the bench | — |
 | LME levers | LME_PRIORITES.md, RESEARCH.md | bench scripts | the remaining levers |
-| Beyond the ceiling | THEORY_BEYOND_CEILING.md (#61) | essais 1–8, gold ledger | essai 9+, préférences, listes |
+| Beyond the ceiling | THEORY_BEYOND_CEILING.md (#61) | essais 1–13 ; `reponse.rs` (somme, comptage, ordre) branché dans `lecture::contexte` (§16) | 47/47 oracle-only ; boucle sans oracle 8/47 |
 | Cost benchmark | COST_BENCH.md | — (protocol only) | the comparatif |
 | Knowledge compiler, autolinker, Mirabase | KNOWLEDGE_COMPILER.md, SEMANTIC_AUTOLINKER.md, MIRABASE_TAKEAWAYS.md | — | per cards |
 | Audit / plan | AUDIT.md, AUDIT_CODE.md, REMEDIATION_PLAN.md | — | dossiers en cours |

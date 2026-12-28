@@ -10,8 +10,16 @@ fn main() {
             continue;
         }
         match anima_core::preferences::extraire(&l) {
-            Some((m, n)) => println!("{}\t{}\t{}", m, n, l.replace('\t', " ").chars().take(160).collect::<String>()),
-            None => println!("-\t-\t{}", l.replace('\t', " ").chars().take(160).collect::<String>()),
+            Some((m, n)) => println!(
+                "{}\t{}\t{}",
+                m,
+                n,
+                l.replace('\t', " ").chars().take(160).collect::<String>()
+            ),
+            None => println!(
+                "-\t-\t{}",
+                l.replace('\t', " ").chars().take(160).collect::<String>()
+            ),
         }
     }
 }

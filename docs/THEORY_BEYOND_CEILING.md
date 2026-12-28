@@ -297,3 +297,19 @@ these 23 to see the ceiling. No further spend until that coverage question is an
 - Next: feed the ledger executors from the engine context (`anima contexte`) instead
   of the bench BM25 — the 47/47 principles cannot show up on 500 before that.
 - **Running total: about $0.065.**
+
+## 16. The ledger wired into the engine (28 Dec)
+
+- New module `crates/anima-core/src/reponse.rs`: `executer(evs, question) -> Option<Reponse>`
+  — classes **Somme** (dollar amounts in the relevant occurrences, deduped per line),
+  **Comptage** (relevant occurrences counted and listed), **Ordre** (relevant occurrences
+  sorted by date); lexical selection on the question words (stopwords dropped, 30 max).
+  `Reponse::bloc()` renders the block « ### REPONSE DU CODE — … (à reprendre telle quelle) ».
+- Wired in `lecture.rs`: `contexte_large_de` (after OBSERVATIONS) and `contexte_de` (after
+  TOTAL — the session-less path) both call `reponse::executer`. The block comes before the
+  material to read.
+- Tests: 3 new unit tests (sum 40+120+25 = 185 $, count 2, order Muir Woods → Big Sur →
+  Yosemite); workspace `cargo test` 191 passed; clippy clean; fmt clean. Checked by hand:
+  `anima contexte "How much did I spend on my bike in total?" --large` on a temp ANIMA_HOME
+  prints `185 $ au total` with the three source lines.
+- Not yet measured: the 500 bench through the engine context with this block (essai 14).

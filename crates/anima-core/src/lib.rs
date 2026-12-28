@@ -31,6 +31,7 @@ pub mod preferences;
 pub mod projection;
 pub mod refs;
 pub mod registre;
+pub mod reponse;
 pub mod reve;
 pub mod sante;
 pub mod session;

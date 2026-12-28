@@ -653,6 +653,9 @@ fn contexte_de(
         ));
     }
     out.push_str(&format!("TOTAL: {}\n", picks.len()));
+    if let Some(r) = crate::reponse::executer_lignes(toutes, question) {
+        out.push_str(&r.bloc());
+    }
     out.push_str(PROTOCOLE);
     out
 }
@@ -1323,6 +1326,12 @@ fn contexte_large_de(
             ));
         }
         out.push('\n');
+    }
+
+    // REPONSE DU CODE — ce que le registre dit par calcul (somme, comptage, ordre),
+    // avant la matière à lire (théorie « la mémoire répond, le modèle raconte »).
+    if let Some(r) = crate::reponse::executer(evs, question) {
+        out.push_str(&r.bloc());
     }
 
     // Les lignes retenues, en entier (elles portent l'essentiel de la preuve).
