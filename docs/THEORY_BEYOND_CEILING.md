@@ -403,3 +403,17 @@ Replayed 269, 2, 426, 437, 301 (old P1 + new P2) and read the table:
   bruit. Ce qu'il faut, c'est un routeur qui choisit la bonne section (sujet, fenêtre, type),
   pas un tas plus petit.
 - **Running total : ~1,35 $.**
+
+## 24. Essai 20 — prototype du routeur de section (passages + mots de la question) (28 Dec)
+
+- `routeur.py` : garde la tête (observations, réponse du code, lignes retenues, dates), et
+  pour chaque session ne recopie que les tours dont une phrase porte un mot de la question,
+  puis une fenêtre de ±1 phrase (600 chars max). Mesure : 30 échecs 12/30 (vs 14/30),
+  15 succès 12/15 (vs 13/15) → **24/45 contre 27/45**.
+- Charche : ctx moyen 76 952 → **32 752** (−57 %) ; coût 0,0708 + 0,0365 = 0,107 $ pour 45
+  (essai 18 : 0,222 $) → **coût par bonne réponse 0,0045 $ contre 0,0082 $** (÷1,8).
+- Perdus : 115, 166, 301, 317, 344 ; gagnés : 494, 85, 437.
+- Ce qui reste : la tête pèse encore ~19k chars (lignes retenues 15,6k) ; le matching est
+  purement lexical (pas de synonymes flew/flight) ; les passages coupés à 600 chars bruts.
+  Piste : filtrer aussi les lignes retenues, puis porter le routeur dans `lecture.rs`.
+- **Running total : ~1,46 $.**
