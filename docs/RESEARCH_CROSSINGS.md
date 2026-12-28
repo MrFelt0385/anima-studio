@@ -3,7 +3,7 @@
 The pattern in our own numbers: every family that still loses points is an
 **aggregation** (multi-session 0.699, counting 0.821, temporal ~0.83), the ceiling of the
 reader-on-context protocol is the oracle **457/500 = 0.914**, and the time of the strong
-reader (0.920 projected) is the same wall. The theory stands: **the memory answers, the
+reader (0.920 projected) is the same wall. (28/12: 434 = 0.868 with the section router on — essai 27.) The theory stands: **the memory answers, the
 model narrates** (ledger → executor → narration). So the question of this note: what
 already exists here, and what outside work meets it?
 

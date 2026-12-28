@@ -1499,7 +1499,16 @@ fn contexte_large_de(
             .collect(),
         None => Vec::new(),
     };
-    router(&annoter_dates(&out), question, &sens_seul)
+    // Le routeur de section (essai 22) a été mis par défaut le 28/12 ; le 500 oracle du
+    // même jour l'a accusé : 434/500 contre 457/500 la veille (37 perdues, 14 gagnées,
+    // contexte 41 784 → 19 151 chars). Il repasse derrière le drapeau ANIMA_ROUTEUR=1
+    // en attendant que le score réel tranche.
+    let route = std::env::var("ANIMA_ROUTEUR").is_ok_and(|v| v != "0" && !v.is_empty());
+    if route {
+        router(&annoter_dates(&out), question, &sens_seul)
+    } else {
+        annoter_dates(&out)
+    }
 }
 
 // ─── Routeur de section (essai 22) ──────────────────────────────────────────
@@ -1922,10 +1931,9 @@ mod tests {
         let c = contexte_large(&evs, "quelles plantes ai-je acheté ?", "2023-05-30", 12, 80);
         assert!(c.contains("### SESSION 2023-05-20"));
         assert!(c.contains("sansevieria"));
-        assert!(
-            !c.contains("Arrosez-le"),
-            "un tour qui ne porte pas la question est retiré"
-        );
+        // sans le drapeau ANIMA_ROUTEUR (défaut, retour au 27/12), la session est lue
+        // entière ; c'est le test de router() qui vérifie la coupe du routeur.
+        assert!(c.contains("Arrosez-le"));
         assert!(c.contains("TOTAL:"));
         assert!(c.contains("PROTOCOLE — DEUX PASSES"));
     }

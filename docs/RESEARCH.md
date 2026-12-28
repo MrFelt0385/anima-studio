@@ -309,6 +309,10 @@ empty (that first run cost 0.94 $ for nothing).
 **Oracle, current protocol** (gold sessions only, same reader, same two-pass):
 **457/500 = 0.914** — knowledge-update 76/78 · multi-session 110/133 (0.827) ·
 assistant 56/56 · preference 24/30 (0.800) · user 68/70 · temporal 123/133 (0.925).
+> ⚠ 28/12 — même oracle avec le moteur du jour (routeur de section actif) : **434/500 = 0.868**
+> (essai 27 : 37 perdues, 14 gagnées contre ce 457 ; contexte 41 784 → 19 151 chars). Le routeur
+> repasse derrière `ANIMA_ROUTEUR=1` (défaut : sans routeur, comportement du 27/12).
+
 The old 0.858 oracle predates the evidence table: the ceiling of today's protocol is
 0.914, and the engine is 32 questions below it (15 of the gap in multi-session).
 
@@ -431,7 +435,7 @@ table then answer); the judge stays the cheap reader (official prompt).
 
 What the engine is worth today, with its own context and the cheap reader: **429/500 =
 0.858** (standard prompts 425 = 0.850). Third-party judges on the same answers: Claude
-0.780, Gemini 0.818. The ceiling of the current protocol (gold sessions): **457 = 0.914**.
+0.780, Gemini 0.818. The ceiling of the current protocol (gold sessions): **457 = 0.914** (28/12, routeur actif: 434 = 0.868 — voir essai 27).
 
 Two things paid:
 

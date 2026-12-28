@@ -245,6 +245,7 @@ the window in code.
 - **v82 (full 500): 425/500 = 0.850** (standard prompts; +5 vs 0.840, inside the noise).
   Third-party judges: Claude 0.770, Gemini 0.812.
 - **Oracle, current protocol: 457/500 = 0.914** — the ceiling; gap = 32 questions
+  ⚠ 28/12: same oracle with the day's engine (section router) = 434/500 = 0.868 (essai 27); router now behind ANIMA_ROUTEUR=1, default off.
   (47 oracle-only minus 15 engine-only), 22 of the 47 are counting.
 - **T3 preference: SYS_REC → 29/30** (vs 22/30). **T4 counting: SYS_COMPTE → 9/38**
   on the failures, but flat on the full 212 (174 → 174).

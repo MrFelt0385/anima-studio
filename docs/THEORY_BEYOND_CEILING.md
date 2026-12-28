@@ -9,6 +9,8 @@ data, then an experiment that could kill it.
   (v82). Third-party judges score 0.780 / 0.818 on the same answers (#44 open).
 - **Oracle, current protocol: 457/500 = 0.914.** Even handed the right evidence, the
   reader-on-context protocol loses 43 questions, 22 of them counting.
+  (28/12: same oracle with the section router on = 434/500 = 0.868 — essai 27; router
+  now behind `ANIMA_ROUTEUR=1`, default off.)
 - Stronger reader (Claude Sonnet 5.6) on the same context: 42/75 failures recovered,
   59/60 successes kept → projected **0.920**. Expensive, and still under the "well past".
 - Per type at v91: single-session-user / assistant **~98 %** (saturated), knowledge-update
@@ -532,3 +534,26 @@ Replayed 269, 2, 426, 437, 301 (old P1 + new P2) and read the table:
   session gold est seule. Échange : −54 % de contexte contre −4,6 points de plafond.
 - Le 425/500 du moteur (27/12) est donc antérieur au routeur : à remesurer avant de
   comparer au 434 d'aujourd'hui.
+
+## 33. Leçons du 28 décembre — ce que le plafond a dit
+
+- 27/12 : oracle 457/500 = 0.914 (moteur sans routeur) ; score moteur 425/500 = 0.850.
+- 28/12, moteur du jour (routeur de section + tunnel dense) : oracle 434/500 = 0.868
+  (essai 27, 0.7577 $). Le score moteur n'a pas été remesuré.
+- Le routeur (essai 22) : sur 45 questions 25/45 contre 27/45 en plein (−2, non
+  concluant), contexte −57 %, coût par bonne réponse ÷1,9. Le 500 oracle tranche :
+  −23 (37 perdues, 14 gagnées ; multi 13, temporal 10, preference 7, assistant 5,
+  user 1, ku 1).
+- Le tunnel dense ne change rien à l'oracle (sessions gold seules) ; il a été mesuré
+  au rappel (41 → 46/47, essai 26), pas au score.
+
+Leçons :
+1. Un écart de 2 sur 45 questions n'est pas un feu vert : c'est le 500 qui tranche (−23).
+2. Couper le texte est une optimisation de coût, pas de score : le routeur économisait
+   54 % de contexte mais retirait parfois la réponse.
+3. Un changement, une mesure : routeur et sens portés le même jour, le score réel n'a
+   pas été remesuré — impossible de comparer au 425 du 27/12.
+4. Le plafond n'est pas le score : sa baisse dit que le protocole de lecture a perdu,
+   pas encore que le système a régressé.
+5. Décision (28/12) : le routeur repasse derrière `ANIMA_ROUTEUR=1` (défaut : sans,
+   comportement du 27/12). Le tunnel dense reste. Prochaine mesure : le 500 réel.
