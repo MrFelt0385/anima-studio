@@ -389,3 +389,17 @@ Replayed 269, 2, 426, 437, 301 (old P1 + new P2) and read the table:
   still lost on the successes. Net 27/45 vs 26/45 — within noise.
 - The four extra rules change one question each way: they do not move the frontier.
 - **Running total: about $1.25.**
+
+## 23. Essai 19 — contexte réduit à l'aveugle (--sessions 2 --k 20), 8/30 (28 Dec)
+
+- Mêmes 30 échecs, P1 old + P2 v3, moteur avec `--large --sessions 2 --k 20` :
+  **8/30** (contre 14/30 en plein), ctx moyen **53 380** chars (contre 76 952),
+  coût 0,096 $ (0,0032 $/q contre 0,0045).
+- Perdus : 115, 91, 345, 301, 247, 99, 344, 251, 104 ; gagnés : 478, 136, 437.
+- Anatomie du contexte large (269, 76 684 chars) : 7 sessions sur 47 ≈ 53 000 chars,
+  LIGNES RETENUES 15 600, OBSERVATIONS 2 200, dates 900. Sans --large : 1 400–4 800 chars
+  mais le gold n'y est pas.
+- Leçon : couper les sessions à l'aveugle perd la réponse plus souvent qu'il n'enlève du
+  bruit. Ce qu'il faut, c'est un routeur qui choisit la bonne section (sujet, fenêtre, type),
+  pas un tas plus petit.
+- **Running total : ~1,35 $.**
