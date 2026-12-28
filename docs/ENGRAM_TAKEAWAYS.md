@@ -117,14 +117,13 @@ So: nothing to import from the table. What transfers sits around it.
 
 ## 6. Worth taking — in order, with the free test
 
-1. **A gate, not a table — inject only what fits, silence what does not.** ANIMA already
-   has the deterministic pieces: `appui` exact-hits (fort ≥ 2, faible 1, nul 0), `affinite()`
-   (lexical + e5 similarity, thresholds), the « Confiance faible » line. Engram's
-   contribution is the second half of the gate: **a line that matches weakly must be
-   silenced, not shown** — the reader should not have to ignore it. Test (stage 0, free):
-   on the 500, count served lines whose `appui` is faible or nul, and how often the answer
-   uses them; then drop them from the pack and compare gold-line recall. One more read at
-   stage 1 only if the count says so.
+1. **A gate, not a table — inject only what fits, silence what does not.** ANIMA has the
+   deterministic pieces (`affinite()` lexical + e5 similarity with thresholds, the
+   « Confiance faible » line) but **no per-line support label in the code today** —
+   `appui` was an idea, not a shipped signal (correction, 29 Dec). Engram's contribution
+   is the second half of the gate: **a line that matches weakly must be silenced, not
+   shown** — the reader should not have to ignore it. Test (stage 0, free) — **run on
+   29 Dec, see §6 bis**.
 2. **Allocation rule — the budget has an optimum, set by the type.** Engram: 20–25 % static
    memory against 75–80 % computation at fixed budget; too much memory loses reasoning
    capacity, too little loses facts. ANIMA's budget today is one size
@@ -152,6 +151,32 @@ So: nothing to import from the table. What transfers sits around it.
    counter of lookups.
 6. **Deterministic addressing → prefetch**: real, but our retrieval is 39–58 ms against a
    reader call in seconds. Argument for the disposable-index design, not a lever now.
+
+## 6 bis. Test 1 — run 29 Dec 2026 (stage 0, free, no model call)
+
+Script: `bench/scripts/stage0_gate_bullets.py` — 500 LongMemEval-S contexts rebuilt the
+v82 way (`anima contexte --large --today`, same import), 51 s, 8 threads. **Support** of a
+bullet line = number of distinct question words (≥ 3 letters, stop words removed, accents
+folded) that the line contains; **weak** = support ≤ 1; **gate** = drop weak bullet lines
+of `OBSERVATIONS`, `LIGNES RETENUES`, `REGISTRE DES DATES`, session blocks untouched.
+
+| measure | value |
+|---|---:|
+| bullet lines served over 500 contexts | 56,195 |
+| — OBSERVATIONS / LIGNES / REGISTRE | 9,290 / 42,481 / 4,424 |
+| weak (support ≤ 1) | 48,193 = **85.8 %** (91 % / 84 % / 94 %) |
+| context text removed by the gate (median) | **21.0 %** (max 31.1 %) |
+| gold answer string in the full context | 273 / 500 |
+| — in a bullet line | 245 / 500 |
+| — only in weak bullet lines | 52 / 500 |
+| gold answer string still in the context after the gate | **269 / 500** (4 lost) |
+| gold session included in the context | 493 / 500 |
+
+Read it for what it is: the gate costs a fifth of the text and almost no gold string
+(4 of 500 lost), but it does **not** say the reader answers better — that is stage 1
+(paid): read 100 questions two ways, full vs gated. The bullets are not the only place the
+gold lives (session blocks keep it in 269 cases), so a failed answer after gating would
+point at the reader, not at the gate.
 
 ## 7. The other Engram — the one that looks like ANIMA
 
