@@ -116,3 +116,21 @@ and under their own reader/judge; we compare only against what we can measure ou
 - Agent Memory 2026 (benchmark theater) — https://brainbyteslab.org/articles/agent-memory-2026/
 - Mem0 — https://mem0.ai/blog/state-of-ai-agent-memory-2026
 - Awesome-Agent-Memory 2026 — https://github.com/AgentMemoryWorld/Awesome-Agent-Memory/blob/main/papers/2026.md
+
+## 5. First measure — the type router by form, rules only (28 Dec, free)
+
+`bench-publics/classifieur_types.py` (regex, no LLM) on the 500 questions, against the
+gold question_type:
+
+- **A (tight)**: 287/500 = **0.574**. Preference 30/30 (1.000), assistant 42/56 (.75),
+  user 51/70 (.73), multi-session 92/133 (.69), temporal 58/133 (.44),
+  knowledge-update 14/78 (.18).
+- **B (wide temporal motifs: ago, when, first, since, how many days…)**: 315/500 =
+  **0.63** — temporal .91, but multi-session falls to .50: the « how many » cars trade.
+- Reading: **the gold type is not a form**. What the form routes is the answer
+  template: preference 30/30 (SYS_REC), counting (SYS_COMPTE) cuts across types (212
+  questions). SelRoute routes a retrieval pipeline on its own query classes; here the
+  usable classes are the prompt gabarits, not the gold types.
+- Consequence: a single router = the form router we already have (preference, counting,
+  order/sum via `reponse.rs`) feeding both the prompt and the context lane; no hope of
+  recovering the gold type labels by regex.
