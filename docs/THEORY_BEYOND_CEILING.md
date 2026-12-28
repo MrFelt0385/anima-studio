@@ -570,3 +570,14 @@ Leçons :
   preference 21/30 (22) · ku 2/3 (3).
 - Lecture : le tunnel dense n'a pas changé le score réel sur ces 369 questions.
   Les 131 manquantes sont à rejouer avant de conclure.
+
+## 35. Essai 28 (suite) — les 131 rejouées : 500 complet = 420/500 = 0,840
+
+- Rejeu de qi 369–499 (2 threads, 4 essais sur réponse vide) : 121/131 justes, 0 vide.
+- Total : **420/500 = 0,840** contre 425/500 = 0,850 le 27/12 (24 gagnées, 29 perdues →
+  net −5, dans le bruit).
+- Par type (aujourd'hui / 27/12) : ku 71/78 (73) · multi 97/133 (95) · assistant 52/56
+  (51) · preference 21/30 (22) · user 68/70 (68) · temporal 111/133 (116).
+- Bilan : le tunnel dense n'apporte pas de gain au score réel (+2 multi, −5 tempororal,
+  autres ±1). Le +5 de rappel (essai 26) ne se transforme pas en bonnes réponses.
+- Fin des tests payants (consigne du 28/12).
