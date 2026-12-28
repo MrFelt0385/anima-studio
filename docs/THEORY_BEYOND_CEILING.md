@@ -507,3 +507,14 @@ Replayed 269, 2, 426, 437, 301 (old P1 + new P2) and read the table:
 - Le sens aide surtout preference (+.20) et single-session-user (+.10) ; bm25 reste
   meilleur sur multi-session (.96 vs .94). RRF vs bm25 : 18 gains / 8 pertes (top6).
 - Prochaine étape : le tunnel dense dans le moteur (Rust), embeddings au fil de l'ingestion.
+
+## 31. Essai 26 — le tunnel dense dans le moteur, mesuré (28 Dec, 0 $)
+
+- 47 questions oracle-only ; un home par question, `anima session import` (53 sessions)
+  puis `anima contexte --large --today` ; avec vs sans `ANIMA_EMBED_URL` (service local
+  sur le MBP, Qwen3-Embedding-0.6B, 0 $).
+- La session gold présente dans le contexte : **sans 41/47 → avec 46/47** (+5 :
+  145, 222, 262, 299, 451 ; aucune perte).
+- Rang moyen 2,29 → 2,30 ; sessions 14,3 → 15,8 ; chars 27 309 → 33 309 (+22 %).
+- Ce que ça dit : le tunnel dense dans le moteur rend ce que promettait l'essai 25 —
+  la bonne session entre dans le contexte quand les mots la rataient.
