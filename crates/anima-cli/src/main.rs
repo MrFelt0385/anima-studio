@@ -3463,6 +3463,28 @@ fn http_post_json(url: &str, body: &str, cle: Option<&str>) -> Result<String, St
     Ok(corps)
 }
 
+/// Embeddings d'un service local compatible OpenAI : POST {url} {"input": [...]}
+/// → {"data":[{"embedding":[...]}]}. C'est le CLI qui parle au réseau, pas le cœur.
+fn embed_cli(url: &str, textes: &[String]) -> Result<Vec<Vec<f32>>, String> {
+    let body = serde_json::json!({"input": textes}).to_string();
+    let rep = http_post_json(url, &body, None)?;
+    let v: serde_json::Value = serde_json::from_str(&rep).map_err(|e| e.to_string())?;
+    let arr = v["data"]
+        .as_array()
+        .ok_or_else(|| "réponse embeddings sans data".to_string())?;
+    let mut out = Vec::new();
+    for d in arr {
+        let e: Vec<f32> = d["embedding"]
+            .as_array()
+            .ok_or_else(|| "embedding manquant".to_string())?
+            .iter()
+            .filter_map(|x| x.as_f64().map(|f| f as f32))
+            .collect();
+        out.push(e);
+    }
+    Ok(out)
+}
+
 fn contexte_cmd(args: &[String]) {
     let question = match args.first() {
         Some(q) => q.clone(),
@@ -3487,16 +3509,57 @@ fn contexte_cmd(args: &[String]) {
         let kl: usize = flag(&args[1..], "--k")
             .and_then(|s| s.parse().ok())
             .unwrap_or(80);
-        anima_core::lecture::contexte_large_pour_avec(
-            &evs,
-            &question,
-            &today,
-            ks,
-            kl,
-            &anima_core::acteurs::charger(&h),
-            &lecteur(),
-            expansion,
-        )
+        let reg = anima_core::acteurs::charger(&h);
+        match std::env::var("ANIMA_EMBED_URL").ok().filter(|u| !u.is_empty()) {
+            // le tunnel dense : vecteur de la question + cartes de sens des sessions
+            Some(u) => match embed_cli(&u, std::slice::from_ref(&question)) {
+                Ok(v) if !v.is_empty() => anima_core::lecture::contexte_large_pour_avec_sens(
+                    &evs,
+                    &question,
+                    &today,
+                    ks,
+                    kl,
+                    &reg,
+                    &lecteur(),
+                    expansion,
+                    &h,
+                    &v[0],
+                ),
+                Ok(_) => anima_core::lecture::contexte_large_pour_avec(
+                    &evs,
+                    &question,
+                    &today,
+                    ks,
+                    kl,
+                    &reg,
+                    &lecteur(),
+                    expansion,
+                ),
+                Err(e) => {
+                    eprintln!("anima contexte : embeddings indisponibles ({e}) — BM25 seul");
+                    anima_core::lecture::contexte_large_pour_avec(
+                        &evs,
+                        &question,
+                        &today,
+                        ks,
+                        kl,
+                        &reg,
+                        &lecteur(),
+                        expansion,
+                    )
+                }
+            },
+            None => anima_core::lecture::contexte_large_pour_avec(
+                &evs,
+                &question,
+                &today,
+                ks,
+                kl,
+                &reg,
+                &lecteur(),
+                expansion,
+            ),
+        }
     } else {
         let reg = anima_core::acteurs::charger(&h);
         if has_flag(args, "--avec-dormants") {
@@ -3548,6 +3611,7 @@ fn conv_session_cmd(args: &[String]) {
         };
         let source = flag(args, "--source").unwrap_or_default();
         let (mut ok, mut bad) = (0u32, 0u32);
+        let mut ajoutes: Vec<(String, String)> = Vec::new();
         for line in text.lines() {
             let line = line.trim();
             if line.is_empty() {
@@ -3569,8 +3633,42 @@ fn conv_session_cmd(args: &[String]) {
             match anima_core::conversations::ajouter_dans(
                 &j, date, id, titre, &tours, &source, espace,
             ) {
-                Ok(_) => ok += 1,
+                Ok(_) => {
+                    ok += 1;
+                    let s = anima_core::conversations::Session {
+                        id: id.to_string(),
+                        date: date.to_string(),
+                        titre: titre.to_string(),
+                        tours: tours.clone(),
+                        espace: espace.to_string(),
+                    };
+                    ajoutes.push((id.to_string(), anima_core::vecteurs::texte_session(&s)));
+                }
                 Err(_) => bad += 1,
+            }
+        }
+        // Les cartes de sens (essai 25) : calculées une fois à l'ingestion quand un
+        // service d'embeddings local est déclaré (ANIMA_EMBED_URL) — sans lui, rien.
+        if let Some(u) = std::env::var("ANIMA_EMBED_URL")
+            .ok()
+            .filter(|u| !u.is_empty())
+        {
+            if !ajoutes.is_empty() {
+                let ids: Vec<String> = ajoutes.iter().map(|(i, _)| i.clone()).collect();
+                let textes: Vec<String> = ajoutes.iter().map(|(_, t)| t.clone()).collect();
+                match embed_cli(&u, &textes) {
+                    Ok(vs) if vs.len() == ids.len() => {
+                        let mut n = 0;
+                        for (id, v) in ids.iter().zip(vs.iter()) {
+                            if anima_core::vecteurs::enregistrer(&h, id, v).is_ok() {
+                                n += 1;
+                            }
+                        }
+                        eprintln!("vecteurs : {n} carte(s) de sens enregistrée(s)");
+                    }
+                    Ok(_) => eprintln!("vecteurs : nombre de vecteurs inattendu — ignoré"),
+                    Err(e) => eprintln!("vecteurs : service indisponible ({e}) — aucune carte"),
+                }
             }
         }
         println!("session import : {ok} session(s) ajoutée(s), {bad} rejetée(s)");

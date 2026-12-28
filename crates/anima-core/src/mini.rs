@@ -133,12 +133,13 @@ fn pertinence(ligne: &str, query: &str) -> f64 {
             sc += 1.0;
         }
     }
-    // 6-letter root
+    // 6-character root (in chars, never bytes: slicing an accent would panic)
     for w in ql
         .split(|c: char| !c.is_alphanumeric())
         .filter(|w| w.chars().count() >= 6)
     {
-        if lm.contains(&w[..6.min(w.len())]) {
+        let racine: String = w.chars().take(6).collect();
+        if lm.contains(&racine) {
             sc += 0.5;
         }
     }
@@ -190,13 +191,27 @@ pub fn mini_paquet(
                 .enumerate()
                 .map(|(i, l)| (pertinence(l, query), i))
                 .collect();
-            scores.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+            // à pertinence égale, la ligne la plus récente l'emporte
+            scores.sort_by(|a, b| {
+                b.0.partial_cmp(&a.0)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+                    .then(b.1.cmp(&a.1))
+            });
             choisis = scores
                 .into_iter()
                 .filter(|(sc, _)| *sc > 0.0)
                 .take(2)
                 .map(|(_, i)| i)
                 .collect();
+            // la ligne la plus récente du sujet est toujours montrée : à budget serré,
+            // le fait le plus récent l'emporte (elle remplace la moins pertinente des deux)
+            let dernier = journal.len() - 1;
+            if !choisis.is_empty() && !choisis.contains(&dernier) {
+                if choisis.len() == 2 {
+                    choisis.pop();
+                }
+                choisis.push(dernier);
+            }
             choisis.sort();
         }
         if choisis.is_empty() {
@@ -280,6 +295,12 @@ mod tests {
         assert!(r.contains("bf3-app (J-0)"), "{r}");
         assert!(r.contains("chronolex (J-3)"), "{r}");
         assert!(r.contains("échus : bf3-app 2026-12-20"), "{r}");
+    }
+
+    #[test]
+    fn pertinence_ne_panique_pas_sur_un_accent_coupe() {
+        // « malgré » fait 6 caractères mais 7 octets : la racine de 6 doit se couper en chars.
+        assert!(pertinence("malgré tout", "malgré") > 0.0);
     }
 
     #[test]

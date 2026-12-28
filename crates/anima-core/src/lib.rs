@@ -39,6 +39,7 @@ pub mod sessions;
 pub mod source;
 pub mod sujets;
 pub mod temps;
+pub mod vecteurs;
 pub mod veille;
 pub mod wake;
 
