@@ -361,3 +361,22 @@ these 23 to see the ceiling. No further spend until that coverage question is an
 - Reading: the remaining failures are not a content gap but a reading gap (the answer is
   in the context, the table/answer step loses it). The content side to inspect is what the
   phase 1 table does with those lines.
+
+## 21. Essai 17 — five of the 16 remaining failures, their table read (28 Dec, $0.021)
+
+Replayed 269, 2, 426, 437, 301 (old P1 + new P2) and read the table:
+
+- **269** (airlines order): P1's table omits JetBlue (the context has it) and lists American
+  three times; P2 repeats all seven rows, Spirit included, no dedupe. Two faults: a missed
+  row in P1, no de-duplication in P2.
+- **301** (« two months ago »): the table has the October 2022 visit with a friend and the
+  January 2023 one; P2 answers Yes from October — the question's time window is not applied.
+- **426** (« currently »): table has the Mustang (user, 05-20) and the F-150 (assistant,
+  05-26); P2 takes the Mustang — « latest wins » not applied, speaker role not weighed.
+- **437** (gold: not enough): the question says « Software Engineer Manager », the user
+  said « Senior Software Engineer »; P2 answers 5 engineers anyway — the exact title is
+  not checked.
+- **2** (gold Target): Target appears only in an assistant example row; P2 says not enough.
+  Gold is doubtful here.
+- Common points for the phase 2 text: apply the question's time window; de-duplicate by
+  value; latest row wins; check the exact condition/title the question names.
