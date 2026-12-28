@@ -1973,7 +1973,16 @@ mod tests {
         // sans le sens : BM25 ne retient rien ; seules les 2 sessions les plus
         // récentes sont jointes, la plus ancienne (s_velo) reste dehors
         let sans = contexte_large_de(
-            &evs, &toutes, q, "2023-06-01", 1, 80, &liens, false, None, None,
+            &evs,
+            &toutes,
+            q,
+            "2023-06-01",
+            1,
+            80,
+            &liens,
+            false,
+            None,
+            None,
         );
         assert!(
             !sans.contains("session:s_velo"),
@@ -2002,7 +2011,9 @@ mod tests {
             "le sens devait retenir s_velo : {:?}",
             avec.chars().take(600).collect::<String>()
         );
-        let premier = avec.find("### SESSION").map(|i| &avec[i..i + 60.min(avec.len() - i)]);
+        let premier = avec
+            .find("### SESSION")
+            .map(|i| &avec[i..i + 60.min(avec.len() - i)]);
         assert!(
             premier.unwrap_or("").contains("s_velo"),
             "s_velo devait être la première : {:?}",

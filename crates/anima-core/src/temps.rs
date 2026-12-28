@@ -202,7 +202,8 @@ fn jour_relatif(q: &str, t: i64) -> Option<Quand> {
             return None;
         };
         (n, sens)
-    } else if let Some(c) = r.en_jour_rel.captures(q) {
+    } else {
+        let c = r.en_jour_rel.captures(q)?;
         let n = num_jour(&c[2].to_lowercase())?;
         let sens = match &c[1] {
             "last" => -1,
@@ -211,8 +212,6 @@ fn jour_relatif(q: &str, t: i64) -> Option<Quand> {
             _ => return None,
         };
         (n, sens)
-    } else {
-        return None;
     };
     let w = jour_sem(t) as i64;
     let j = match sens {
@@ -375,10 +374,9 @@ fn reference(q: &str, t: i64) -> Option<Quand> {
         (-1, c[1].to_string())
     } else if let Some(c) = r.jour_apres.captures(q) {
         (1, c[1].to_string())
-    } else if let Some(c) = r.day_before_after.captures(q) {
-        (if &c[1] == "before" { -1 } else { 1 }, c[2].to_string())
     } else {
-        return None;
+        let c = r.day_before_after.captures(q)?;
+        (if &c[1] == "before" { -1 } else { 1 }, c[2].to_string())
     };
     let base: String = base
         .trim()

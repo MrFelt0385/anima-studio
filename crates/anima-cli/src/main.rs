@@ -3472,7 +3472,9 @@ fn sens_actif() -> Option<String> {
     if std::env::var("ANIMA_SENS").ok().as_deref() != Some("1") {
         return None;
     }
-    std::env::var("ANIMA_EMBED_URL").ok().filter(|u| !u.is_empty())
+    std::env::var("ANIMA_EMBED_URL")
+        .ok()
+        .filter(|u| !u.is_empty())
 }
 
 fn embed_cli(url: &str, textes: &[String]) -> Result<Vec<Vec<f32>>, String> {

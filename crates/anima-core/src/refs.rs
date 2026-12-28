@@ -51,7 +51,7 @@ mod tests {
 
     #[test]
     fn alphabet_excludes_confusable() {
-        for ch in [b'I', b'L', b'O', b'U'] {
+        for ch in *b"ILOU" {
             assert!(!ALPHABET.contains(&ch));
         }
         assert_eq!(ALPHABET.len(), 32);

@@ -127,12 +127,7 @@ pub fn classer(
         rs[i] = r;
     }
     let mut scores: Vec<(usize, f64)> = (0..n)
-        .map(|i| {
-            (
-                i,
-                1.0 / (60.0 + rb[i] as f64) + 1.0 / (60.0 + rs[i] as f64),
-            )
-        })
+        .map(|i| (i, 1.0 / (60.0 + rb[i] as f64) + 1.0 / (60.0 + rs[i] as f64)))
         .collect();
     scores.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
     Some(scores.into_iter().map(|(i, _)| i).collect())
