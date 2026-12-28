@@ -1,0 +1,125 @@
+# Beyond the ceiling — a theory for going well past 92 % on LME-S
+
+Written 28 Dec 2026, after the reasoning rule added to Sypherine: a causal theory against the
+data, then an experiment that could kill it.
+
+## 1. Where we stand (measured)
+
+- Best measured full run: **429/500 = 0.858** (v91, routed); 425/500 = 0.850 unbeaten prompts
+  (v82). Third-party judges score 0.780 / 0.818 on the same answers (#44 open).
+- **Oracle, current protocol: 457/500 = 0.914.** Even handed the right evidence, the
+  reader-on-context protocol loses 43 questions, 22 of them counting.
+- Stronger reader (Claude Sonnet 5.6) on the same context: 42/75 failures recovered,
+  59/60 successes kept → projected **0.920**. Expensive, and still under the "well past".
+- Per type at v91: single-session-user / assistant **~98 %** (saturated), knowledge-update
+  **~96 %**, temporal **~0.81–0.84**, preference **~93–97 %** once the recommendation prompt
+  routes (v73c: 29/30), multi-session **0.699**, counting **0.821** (212 q, flat since T4).
+- Retrieval is **not** the bottleneck any more: stage 0 recall 94.8 % (v64) → 97.6 % (v64b).
+- Every family of question that still loses points is an **aggregation**: count over
+  sessions, order and compare dates, return the current version, assert an absence
+  ("no record of X" — 18 of the 93 early failures).
+
+## 2. The causal theory
+
+**The test is not a reading test. It is a query test.** The architecture — choose excerpts,
+lay them in a prompt, let a probabilistic reader answer — has a ceiling that is not a
+training or budget limit: it is the architecture. Exact counting, exact date arithmetic and
+proof of absence are operations no attention pass over 60 000 characters performs reliably,
+and the oracle (0.914) is the measurement of that wall.
+
+So the way past it is not a better reader (that is the data-driven bet: more capacity, more
+money, ~0.920 ceiling seen). It is to **change the contract: the memory answers, the model
+narrates.**
+
+1. **ROUTE** — classify the question's shape (count, latest, order/interval, absence,
+   profile/recommendation, plain lookup). Routing already works exactly where it was tried
+   (preference router 30/30, 0 FP).
+2. **COMPILE** — turn the question into an operation over a **ledger of typed events**, not
+   into a search for similar sentences: `(who, action-type, object, date, source-turn)`
+   extracted at ingestion, independently of any question.
+3. **EXECUTE** — code does the operation deterministically: the count, the ordering, the
+   window filter (`temps::resoudre` exists), the zero-result absence query over the whole
+   ledger. The LLM never counts a list again.
+4. **NARRATE** — the reader receives the *result* (N, the bulleted evidence retained, the
+   dates) and only writes the answer sentence. Its job is language, not arithmetic.
+
+The one hard part is the event class ("a project I led", "an instrument I learned"). This is
+where TallyMem (v81) failed: the reader wrote a text predicate, and text predicates
+under-count and over-count (7 weddings found, 3 expected). The difference here: the class
+is not a filter string, it is a **yes/no question asked per candidate event** — "is this
+event a project the user led?" — and a reader answers that reliably; a second pass checks
+every candidate the code proposes. LLMs are good at judging one item, bad at enumerating a
+set. Split the work along that line.
+
+## 3. What it predicts (falsifiable)
+
+If the theory is right, a pre-computed, executed answer must recover mostly from the
+**aggregation families** — multi-session, temporal, counting, absence — and leave the
+saturated types alone. The decisive cheap test exists already: the **47 oracle-only
+questions of which 22 are counting** (see docs/RESEARCH.md, 27 Dec). Re-ask those 47 with
+the executed answer in place of the reader's count. Precedent cost of a
+failures-only re-run: $0.42–0.43 (v58, v59).
+
+**Kill criterion:** if the pre-computed answer recovers fewer than half of the 22 counting
+questions, the theory is wrong and the reader is the real ceiling — the escalation lever
+(confidence-gated strong reader) is then the honest road, ceiling ~0.92.
+
+Secondary test (free, no model): on the ledger we already have (v68 ingestion, 69.6
+occurrences per question), count how many of the 33 "gold word still in context" failures
+are in fact computable by code from the occurrence dates alone.
+
+## 4. Why it would change the product, not only the bench
+
+- **The absence answer becomes provable.** "No record of X" is a zero-result query on the
+  full ledger, not a failure to notice in a window — this is also the honest behaviour a
+  memory owes its user.
+- **A permanent answer cache in the journal.** The ledger stores counts, latest version and
+  dates as ordinary facts; the wake package carries the canonical answers instead of raw
+  lines, which is the token economy we promised (#60 thinking, same principle).
+- **Cost.** Ingestion of typed events costs once per session (v68: $1.98 for the whole
+  bench); the per-question path gets *shorter* — the reader reads a result, not a haystack.
+
+## 5. Limits, said plainly
+
+- The ledger is an LLM-extraction product: it inherits extraction errors, and on the bench
+  the extraction was paid with credits. The local model after 11 Jan makes it nearly free
+  to rebuild, but not error-free.
+- LongMemEval-S is a synthetic haystack of chat sessions; the real vault has no such
+  sessions and no "events" — a second, separate extractor for notes will be needed before
+  the gain is claimed outside the bench.
+- This is a theory with a cheap kill test, not a promise. Nothing gets coded in the core
+  until the 47-question re-run says yes.
+
+## 6. First test — 28 Dec 2026 (essai 1 & 2)
+
+Run in `~/Projects/memoire-anima/bench-publics/` (`essai_ledger_v1.py`, `_v2.py`, logs
+`essai_ledger_v1_res.jsonl`, `_v2_res.jsonl`). Corpus: the **23 counting questions** among
+the 47 oracle-only (the regex catches one more than the 22 of the research note). Ledger:
+`occ_local_qwen35.jsonl`, the local ingestion (mean 46 occurrences per question). Loop:
+VERIFY each occurrence with a yes/no question → **count done in Python** → NARRATE from the
+verified count → official judge. No `anima contexte` call.
+
+- **v1: 3/23 recovered** (qi 76, 205, 228). **v2: 4/23** (76, 116, 205, 228) after relaxing
+  the verifier (status hidden, "plan counts, another person does not"). Cost was
+  **$0.0111 then $0.0107** for 69 calls each — about $0.0005 per question for the whole
+  loop, 100× cheaper than a context read.
+- **Where it lost is not the count.** The ledger has no event of the class asked: qi 81
+  (movie festivals, gold 4) → 0 occurrences mentioning a festival out of 54; qi 91
+  (cuisines, gold 4) → 0; qi 94 (jogging/yoga hours) → 0; qi 213 (years since college) → 0.
+  The per-question occurrences come from the BM25-selected sessions, and these oracle-only
+  questions are precisely where that selection missed the gold session.
+- Where the ledger was complete, the loop worked from the start: qi 76 ($185 from 7 items),
+  qi 116 (15 days from 3 items), qi 205 (3, gold "three"), qi 228. Near misses: qi 98
+  (3 vs 4), qi 104 (3–4 vs 5), qi 102 (2 vs 4), qi 71 (1 vs 2) — the missing item is
+  again absent from the ledger, not mis-counted.
+- Free coverage probe afterwards: only 6 of 23 answers' significant words appear in the
+  occurrences at all. On the **gold sessions** of the same 23 questions, the class words
+  are there (festival 34 occurrences, cuisine 12, yoga 149, class 39, rare 140, online
+  courses 131 …): a ledger built over all sessions would have the material the
+  per-question ledger missed.
+
+**Reading:** the theory is not killed — it is localised. The bottleneck moved from the
+reader to the **coverage of the ledger**. Next step before another paying run: build and
+count the ledger over **all** sessions (or the gold sessions, to get the upper bound of the
+loop without retrieval), and a free grep of the class words over the full haystack for
+these 23 to see the ceiling. No further spend until that coverage question is answered.
