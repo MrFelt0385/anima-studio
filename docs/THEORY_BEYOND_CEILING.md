@@ -204,3 +204,22 @@ these 23 to see the ceiling. No further spend until that coverage question is an
 - Remaining 18 (union): 8 counting (71, 76, 91, 102, 118, 131, 201, 222) and 10
   non-counting (3 preference, 185, 207, 247, 269, 435, 468, 494).
 - **Running total: $0.048.**
+
+## 11. Essai 9 — the research put back to work: preferences (28 Dec)
+
+- The 28 Dec ledger runs had rebuilt by hand what the repo already had. Verified now:
+  `anima temps "four weeks ago" --le 2023-03-28` → **2023-02-28**, « 10 days ago » →
+  2023-03-15, « last month » → 2023-04-01..30 (temps::comprendre).
+- `preferences::extraire` probed (new `crates/anima-core/examples/prefs_probe.rs`) on the
+  637 sentences of the gold sessions of qi 135/138/145: **2 marks, both qi 138**
+  (« I prefer a structured schedule », « I prefer winding down by 9:30 pm »). 135/145
+  carry no marker — revealed preference, the gap PREFERENCES.md names.
+- **New `docs/RESEARCH_INDEX.md`**: note → module → what is still to take; rule #1 read
+  it first. The rule is also in the agent's memory (the skill hit its 100 000-char limit).
+- **Essai 9** — the 4 preference questions (135, 138, 145, 160): ledger gold + the
+  code-extracted PREFERENCES block + `SYS_REC` (v73c): **4/4, $0.0008** (essai 8 without
+  them: 0/3 on 135/138/145). `mise bout à bout`: time module, preference module and the
+  recommendation prompt, each already measured elsewhere.
+- **On the 47 oracle-only: 32/47** (counting 15 with the union + date executor, non-counting
+  17 = 13 + the 3 preferences + 299), against 0/47 for engine v82.
+- **Running total: $0.049.**
