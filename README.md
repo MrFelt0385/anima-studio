@@ -119,7 +119,10 @@ LongMemEval_S, 500 questions, full haystack (reader: DeepSeek v4.1 flash).
 
 The engine's context costs **19,200 tokens per question against 122,300 for the full
 haystack** — **84 % fewer input tokens** at 0.858 (chars ÷ 4 on both sides,
-`bench/scripts/cout_contexte.py`).
+`bench/scripts/cout_contexte.py`). Since 29 Dec the default cap is **40,000 chars
+(≈ 9,600 tokens)**: same 100-question sample, 86/100 at 80k → 84/100 at 40k (ns) →
+80/100 at 24k, so half the reading text for ~2 points (`docs/ENGRAM_TAKEAWAYS.md` §6 bis;
+`ANIMA_MAX_CHARS` overrides).
 
 The 0.858 is self-judged (reader = judge); the same answers re-scored by two independent
 judges give **0.780 (Claude Sonnet 5.6)** and **0.818 (Gemini 4 Neon)**. Read by a strong

@@ -21,7 +21,7 @@ When a result contradicts a note, update the note the same day.
 | Cost benchmark | COST_BENCH.md | — (protocol only) | the comparatif |
 | Knowledge compiler, autolinker, Mirabase | KNOWLEDGE_COMPILER.md, SEMANTIC_AUTOLINKER.md, MIRABASE_TAKEAWAYS.md | — | per cards |
 | Research crossings (28 Dec) | RESEARCH_CROSSINGS.md | — | 6 pistes classées : spec+executor (TallyMem), routeur unique (SelRoute), règles du ledger (LEDGER), dense tunnel (AgentOS), consolidation (Synapse/SCM), dates à l'ingestion (SodaMem) |
-| Engram — conditional memory table (28 Dec) | ENGRAM_TAKEAWAYS.md | lecture.rs (`ANIMA_MAX_CHARS`) | verdict: the table does not transfer (rows are learned); gate tested 29 Dec — stage 0: 85.8% weak, −21% text, 4/500 gold lost; stage 1 (100 q, $0.88): 86 → 76/100 → **rejected**; allocation by type: flat at stage 0 (500), cap halved 80k→40k: 86 → 84/100 (ns, $0.75); next = lower cap (20–25k) for tokens; MMR + outcome salience from the homonym |
+| Engram — conditional memory table (28 Dec) | ENGRAM_TAKEAWAYS.md | lecture.rs (`ANIMA_MAX_CHARS`, défaut 40 000) | verdict: the table does not transfer (rows are learned); gate tested 29 Dec — stage 0: 85.8% weak, −21% text, 4/500 gold lost; stage 1 (100 q, $0.88): 86 → 76/100 → **rejected**; allocation by type: flat at stage 0 (500); cap curve 80k 86 / 40k 84 (ns) / 24k 80 → **défaut 40 000 chars adopté** (29 Dec); MMR + outcome salience from the homonym |
 | Audit / plan | AUDIT.md, AUDIT_CODE.md, REMEDIATION_PLAN.md | — | dossiers en cours |
 
 ## Rules

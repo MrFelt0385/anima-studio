@@ -1422,11 +1422,14 @@ fn contexte_large_de(
     // Le reste du budget va aux sessions (~19 000 tokens au total). Une session qui
     // tombe dans la fenêtre temporelle reçoit trois parts : c'est elle qui porte
     // l'événement demandé, et sa troncature coupait le tour utile.
-    // ANIMA_MAX_CHARS permet au banc de faire varier le budget (défaut 80_000).
+    // ANIMA_MAX_CHARS permet au banc de faire varier le budget.
+    // Défaut 40 000 : décision du 29/12 — moitié du texte lu, −47 % de texte
+    // pour −2 points sur 100 questions (86 → 84, non significatif) ; 24 000
+    // coûte 7 points (80/100) et n'est pas retenu. 80 000 = ancien défaut.
     let max_chars: usize = std::env::var("ANIMA_MAX_CHARS")
         .ok()
         .and_then(|v| v.parse().ok())
-        .unwrap_or(80_000);
+        .unwrap_or(40_000);
     let reste = max_chars.saturating_sub(out.len());
     let poids = |s: &conversations::Session| -> usize {
         if matches!(cadre, Cadre::Fenetre { .. }) && rang(&s.date) == 0 {

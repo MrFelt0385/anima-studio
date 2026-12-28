@@ -177,6 +177,8 @@ def run_arm(ctx, q, arm):
 
 def run_one(qi):
     q = s0.D[qi]
+    # référence du test : plafond 80 000 (le défaut est passé à 40 000 le 29/12)
+    os.environ["ANIMA_MAX_CHARS"] = "80000"
     ctx = s0.core_ctx(qi)
     qt = s0.toks(q["question"])
     g = gate(ctx, qt)

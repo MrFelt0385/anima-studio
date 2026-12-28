@@ -32,12 +32,10 @@ _ctx_lock = threading.Lock()
 
 
 def ctx_cap(qi, cap):
-    """The v82 core_ctx with an optional ANIMA_MAX_CHARS (None = default 80 000)."""
+    """The v82 core_ctx with an explicit ANIMA_MAX_CHARS (None = reference 80 000)."""
     q = s0.D[qi]
     home = tempfile.mkdtemp(prefix="bud_")
-    env = dict(os.environ, ANIMA_HOME=home)
-    if cap:
-        env["ANIMA_MAX_CHARS"] = str(cap)
+    env = dict(os.environ, ANIMA_HOME=home, ANIMA_MAX_CHARS=str(cap or 80000))
     rows = []
     for sid, date, sess in zip(q["haystack_session_ids"], q["haystack_dates"], q["haystack_sessions"]):
         tours = [{"role": t.get("role", "user"), "texte": (t.get("content") or "")} for t in sess]

@@ -241,8 +241,17 @@ Paired: full-only 6, half-only 4 (McNemar exact p = 0.75, not a difference). By 
 preference 5 → 4, temporal 24 → 23, the other four identical. **Reading**: the budget is
 flat from 40 k to 80 k chars, not a U — halving the reading text is nearly free at
 n=100 (−47 % of reader input for −2 points, within noise). The Engram optimum does not
-show at our scale; the only lever left is to test a lower cap (20–25 k) for token
-savings, not a per-type split.
+show at our scale.
+
+**Third point — cap 24 000 chars ($0.62, same 100 questions).** full 87/100 → cap24
+**80/100** (full-only 7, cap-only 0; multi-session 19 → 14). Too low: the bullet lists
+alone take ~20 k chars, so almost no session text is left.
+
+**Decision (29 Dec).** Default cap set to **40 000 chars** (`lecture.rs`,
+`unwrap_or(40_000)`; `ANIMA_MAX_CHARS` overrides, 80 000 = old default, now pinned in
+the bench scripts). Curve on the same 100 questions: 80 k = 86, 40 k = 84 (ns), 24 k =
+80 → **−47 % of reader text for −2 points; 24 k rejected**. Rebuild done, 31 lecture
+tests pass.
 
 ## 7. The other Engram — the one that looks like ANIMA
 
@@ -286,9 +295,9 @@ for our theses; their table is not a component to import. Both levers around the
 were tested on 29 Dec. The **gate** (stage 0 then stage 1, 100 questions, $0.88) is
 **rejected**: dropping weakly matching lines costs 10 points (86 → 76 / 100). The
 **allocation by type** (stage 0 on 500, then stage 1 cap halved, $0.75) is **flat**: no
-per-type threshold, and halving the reading text (80k → 40k chars) costs 2 points
-(86 → 84, ns). What is left is a lower cap (20–25k) for token savings, not a per-type
-split. The homonym product is the one to read for **MMR** and outcome-weighted salience.
+per-type threshold; and the cap curve is 80k = 86, 40k = 84 (ns), 24k = 80 → the default
+is now **40 000 chars** (−47 % of reader text for −2 points, $1.37 in total). The
+homonym product is the one to read for **MMR** and outcome-weighted salience.
 
 ## Sources
 
