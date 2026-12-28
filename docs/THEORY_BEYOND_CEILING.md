@@ -518,3 +518,17 @@ Replayed 269, 2, 426, 437, 301 (old P1 + new P2) and read the table:
 - Rang moyen 2,29 → 2,30 ; sessions 14,3 → 15,8 ; chars 27 309 → 33 309 (+22 %).
 - Ce que ça dit : le tunnel dense dans le moteur rend ce que promettait l'essai 25 —
   la bonne session entre dans le contexte quand les mots la rataient.
+
+## 32. Essai 27 — le plafond remesuré avec le moteur du 28 (28 Dec, 0,7577 $)
+
+- Même essai oracle que le 27/12 (sessions gold seules, lecteur deux passes, juge) :
+  **434/500 = 0,868** contre 457/500 = 0,914 le 27/12. Coût 0,7577 $.
+- Par type (aujourd'hui) : ku 75/78 .962 · multi 104/133 .782 · assistant 51/56 .911 ·
+  preference 21/30 .700 · user 68/70 .971 · temporal 115/133 .865.
+- Against 27/12: 14 gained, 37 lost (−23). Losses: multi 13, temporal 10, preference 7,
+  assistant 5, user 1, ku 1. Contexte moyen 41 784 → 19 151 chars (−54 %).
+- Lecture : le routeur de section (essai 22) coûte 23 questions au plafond — le filtre
+  « passages qui portent les mots de la question » enlève des passages utiles quand la
+  session gold est seule. Échange : −54 % de contexte contre −4,6 points de plafond.
+- Le 425/500 du moteur (27/12) est donc antérieur au routeur : à remesurer avant de
+  comparer au 434 d'aujourd'hui.
