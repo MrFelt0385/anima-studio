@@ -429,3 +429,14 @@ Replayed 269, 2, 426, 437, 301 (old P1 + new P2) and read the table:
 - Petit gain (+1) : utile pour les variantes morphologiques (airline/airlines), inutile
   pour les irréguliers (flew/flight : aucune 4-gram commune).
 - **Running total : ~1,54 $.**
+
+## 26. Essai 22 — tête filtrée + 4-grams, routeur complet (28 Dec)
+
+- `filtrer_tete` : dans LIGNES RETENUES (85 lignes, ~15,6k chars) ne garde que celles qui
+  portent un mot de la question → 52 (269), 47 (301), 65 (426), 69 (115) lignes.
+- 4-grams + tête filtrée : 30 échecs **13/30** (comme sans filtre), ctx 32 987 (vs 36 637),
+  coût 0,0725 ; 15 succès **12/15**, ctx 33 135, coût 0,0376.
+- vs plein (14/30 + 13/15 = 27/45, 0,222 $) : 25/45 pour 0,110 $ → **coût par bonne réponse
+  0,0044 $ contre 0,0082 $**, contexte −57 %.
+- La tête filtrée ne change pas le score (gains 166, 2, 104 ; pertes 301, 344, 494).
+- **Running total : ~1,65 $.**
