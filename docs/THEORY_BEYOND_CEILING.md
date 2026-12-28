@@ -313,3 +313,14 @@ these 23 to see the ceiling. No further spend until that coverage question is an
   `anima contexte "How much did I spend on my bike in total?" --large` on a temp ANIMA_HOME
   prints `185 $ au total` with the three source lines.
 - Not yet measured: the 500 bench through the engine context with this block (essai 14).
+
+## 17. Essai 14 — the engine with the code block and the new protocol (28 Dec)
+
+- The 75 v82 failures replayed through the rebuilt engine (`contexte --large`, new
+  PROTOCOLE + `reponse::executer` block): **18/75 recovered**, $0.36. With the
+  REPONSE DU CODE block: 11/45 ; without: 7/30 — same rate (~24 %).
+- 30 random v82 successes replayed: **28/30 kept** (lost: 161, 439 — both without block)
+  → ~28 projected losses on 425 → net ≈ 425 + 18 − 28 = **415/500 (0.83)**, within
+  noise of v82 (425). No measured gain from the block or the enriched protocol.
+- The 47/47 gold-ledger bound stays a bound; the engine loop does not pick it up yet.
+- **Running total: about $0.58.**
