@@ -164,3 +164,43 @@ these 23 to see the ceiling. No further spend until that coverage question is an
   Next: extend to the 47 oracle-only (needs the gold ledger of the 24 other questions —
   local, free), then the 500 (≈ $2.45 of reader, more than the remaining credit: waits
   for 5 Jan). **Running total: $0.040.**
+
+## 9. Essai 6 — the 24 other oracle-only questions, ledger alone (28 Dec)
+
+- Gold ledger for the 24 other oracle-only questions (same recipe: Qwen3.5-9B-4bit MLX on
+  the MBP, `SYS_EXTRACT2`, thinking disabled, gold sessions): 24 questions, 4–53 occ each,
+  26 min local, **free**.
+- Protocol: **one call per question** — question + numbered events (date | what | quote) →
+  one sentence → official judge. No context, no verifier, no executor.
+- Result: **10/24 recovered** (23, 99, 160, 262, 344, 360, 426, 451, 478, 488),
+  **$0.0039**.
+- The 14 failures: 3 preference (135, 138, 145) — the event extractor never writes a
+  preference; 2 date-window questions (299 "four weeks ago", 303 "10 days ago") whose event
+  IS in the ledger at the right date (2023-03-01, 2023-03-15) but the reader does not do
+  the subtraction; 2 relative-date orderings (317, 345); 2 list orderings (247, 269);
+  1 age at a birth (185); 1 time of day (207); 1 precedence (435); 1 list index (468);
+  1 song letters (494).
+- Combined on the 47 oracle-only: 12–15/23 counting + 10/24 non-counting ≈ **22–25/47**
+  from the ledger alone, against 0/47 for the engine v82 and 47/47 for the oracle.
+- Next: the two date pieces (299, 303: filter events to the window [qdate−n, qdate−n+2])
+  and the relative-date comparisons (317, 345); then a preference extractor and list
+  indexing. **Running total: $0.044.**
+
+## 10. Essais 7–8 — the date of today (28 Dec afternoon)
+
+- **Essai 7 — date-window executor** (qi 299 "four weeks ago", qi 303 "10 days ago"):
+  filter the ledger to events dated qdate−n±1, hand them to the model. Without a TODAY
+  line: 0/2 ("information is not enough"). With `TODAY: <question_date>`: **2/2**
+  ($0.0002 per run). The subtraction is done by code; the reader still needs to be told
+  what day it is.
+- **Essai 8 — the 24 questions, ledger + TODAY line**: **13/24** (vs 10 without TODAY),
+  **$0.0038**. Gained 303, 317, 345; lost none. Remaining: preferences (135, 138, 145),
+  age at a birth (185), clinic time (207), two orderings (247, 269), precedence (435),
+  list index (468), song letters (494), and 299 (needs the window filter).
+- With both: **14/24** non-counting (13 + 299 by the executor).
+- **Across the 47 oracle-only:** 13/23 (strict v4) + 14/24 = **27/47**; with the union
+  v2∪v4 and the date executor (qi 285, 299): **29/47** — against 0/47 for the engine v82
+  and 47/47 for the oracle.
+- Remaining 18 (union): 8 counting (71, 76, 91, 102, 118, 131, 201, 222) and 10
+  non-counting (3 preference, 185, 207, 247, 269, 435, 468, 494).
+- **Running total: $0.048.**
