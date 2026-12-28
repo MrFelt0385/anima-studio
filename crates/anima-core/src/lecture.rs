@@ -1422,8 +1422,12 @@ fn contexte_large_de(
     // Le reste du budget va aux sessions (~19 000 tokens au total). Une session qui
     // tombe dans la fenêtre temporelle reçoit trois parts : c'est elle qui porte
     // l'événement demandé, et sa troncature coupait le tour utile.
-    const MAX_CHARS: usize = 80_000;
-    let reste = MAX_CHARS.saturating_sub(out.len());
+    // ANIMA_MAX_CHARS permet au banc de faire varier le budget (défaut 80_000).
+    let max_chars: usize = std::env::var("ANIMA_MAX_CHARS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(80_000);
+    let reste = max_chars.saturating_sub(out.len());
     let poids = |s: &conversations::Session| -> usize {
         if matches!(cadre, Cadre::Fenetre { .. }) && rang(&s.date) == 0 {
             3

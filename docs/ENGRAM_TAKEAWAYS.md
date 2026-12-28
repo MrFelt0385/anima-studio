@@ -130,9 +130,8 @@ So: nothing to import from the table. What transfers sits around it.
    capacity, too little loses facts. ANIMA's budget today is one size
    (`topic_budget_tokens`, `contexte_large`); the question type should set the split —
    counting / order / preference → ledger or executor (`reponse.rs`), lookup → facts,
-   multi-session → sessions. Test (stage 0): gold-line recall per type at 0.5× / 1× / 1.5×
-   budget — is there a U-shape of our own, and does its minimum move by type? (We suspect
-   context rot; this would turn it into a rule.)
+   multi-session → sessions. Tested 29 Dec (§6 bis, test 2): **flat, no type gain at
+   stage 0**; halving the cap (80k → 40k chars) costs 2 points (86 → 84 / 100, ns).
 3. **The two theses get a mechanism.** NIAH 84.2 → 97.0 when local patterns are looked up
    instead of rebuilt, and the 29–44 % / 81–93 % split, are the strongest external argument
    for « verbatim beats paraphrase » (+24 pts) and « the memory answers, the model
@@ -202,6 +201,49 @@ hidden state, not a word-count proxy: the analogy does not survive the reader. D
 retry this gate as is; if the idea comes back, it must be a per-type rule (keep every
 mention for counting / temporal questions) and tested at stage 1 again.
 
+### Test 2 — allocation by type and budget (29 Dec 2026)
+
+**Stage 0 — free, 500 questions.**
+
+1. Session recall@k by type (`anima-bench lme --ngram --ks 1,3,6,9,12,18,24,32,40`, 7 s):
+
+| type | @1 | @3 | @6 | @9 | @12 | @18 | @24 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| knowledge-update | .923 | .987 | .987 | .987 | .987 | 1.000 | 1.000 |
+| multi-session | .797 | .947 | .962 | .970 | .970 | .985 | .985 |
+| single-session-assistant | .982 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+| single-session-preference | .433 | .600 | .800 | .833 | .867 | .900 | .900 |
+| single-session-user | .843 | .986 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+| temporal-reasoning | .835 | .902 | .947 | .970 | .977 | .985 | .985 |
+| GLOBAL | .832 | .932 | .962 | .972 | .976 | .986 | .986 |
+
+The need differs by type (single-session-assistant saturates at @3, preference climbs to
+@18), but 4 of 6 types are full at @6.
+
+2. Budget curve inside the context (`bench/scripts/stage0_budget_types.py`, 500, 3 min):
+   the `--large` context is pinned at 80 000 chars (a constant `MAX_CHARS`); scaling
+   `--sessions/--k` 0.5× / 1× / 1.5× only reallocates (sessions 11 / 21 / 30, bullet
+   lines 75 / 119 / 162, text 75.9 / 79.9 / 80.9 kc). Gold string in context: .550 / .546
+   / .552; gold session: .982 / .986 / .992. **Flat — no U and no type threshold to
+   exploit at stage 0.**
+
+**Stage 1 — paid read, 100 questions, cap halved.** New knob `ANIMA_MAX_CHARS` in
+`lecture.rs` (default 80 000; 40 000 halves the session text, bullet list untouched:
+22 sessions, 112 bullets, 40.4 kc instead of 78.1 kc). Script `bench/scripts/stage1_budget_ab.py`,
+same sample and protocol as test 1, $0.75.
+
+| arm | right answers | |
+|---|---:|---|
+| full cap 80 000 (78 kc) | **86 / 100** | 0.860 |
+| half cap 40 000 (41 kc, −47 %) | **84 / 100** | 0.840 |
+
+Paired: full-only 6, half-only 4 (McNemar exact p = 0.75, not a difference). By type:
+preference 5 → 4, temporal 24 → 23, the other four identical. **Reading**: the budget is
+flat from 40 k to 80 k chars, not a U — halving the reading text is nearly free at
+n=100 (−47 % of reader input for −2 points, within noise). The Engram optimum does not
+show at our scale; the only lever left is to test a lower cap (20–25 k) for token
+savings, not a per-type split.
+
 ## 7. The other Engram — the one that looks like ANIMA
 
 `engram.so` / `github.com/softmaxdata/engram` (MIT): a portable context database — atomic
@@ -240,11 +282,13 @@ ours is an event.
 Engram (DeepSeek) is a different answer to the same question ANIMA asks — where do static
 facts live so they do not cost reasoning? They put them in the model's tables; ANIMA puts
 them in a journal outside, read verbatim. Their measurement is the best external evidence
-for our theses; their table is not a component to import. Of the two levers around the
-table, the **gate** was tested on 29 Dec (stage 0 then stage 1, 100 questions, $0.88) and
+for our theses; their table is not a component to import. Both levers around the table
+were tested on 29 Dec. The **gate** (stage 0 then stage 1, 100 questions, $0.88) is
 **rejected**: dropping weakly matching lines costs 10 points (86 → 76 / 100). The
-**allocation by question type** is still untested. The homonym product is the one to read
-for **MMR** and outcome-weighted salience.
+**allocation by type** (stage 0 on 500, then stage 1 cap halved, $0.75) is **flat**: no
+per-type threshold, and halving the reading text (80k → 40k chars) costs 2 points
+(86 → 84, ns). What is left is a lower cap (20–25k) for token savings, not a per-type
+split. The homonym product is the one to read for **MMR** and outcome-weighted salience.
 
 ## Sources
 
