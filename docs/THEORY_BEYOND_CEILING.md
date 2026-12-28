@@ -468,3 +468,22 @@ Replayed 269, 2, 426, 437, 301 (old P1 + new P2) and read the table:
 - Lecture : la théorie tient, mais ses deux parties dures — le ledger et la spec — ne se
   règlent pas avec le petit modèle local. Le prochain levier est la qualité du ledger,
   pas l'exécuteur.
+
+## 29. Le sens (embeddings) contre les mots (BM25) — mesure gratuite (28 Dec)
+
+- Modèle : Qwen3-Embedding-0.6B-4bit-DWQ sur le MBP (mlx-embeddings, installé avec uv) — 0 $.
+- Jeu : les 47 questions oracle-only, leurs 2245 sessions (texte tronqué à 1500 chars),
+  gold = answer_session_ids.
+- Rang de la session qui porte la réponse (sur 47) :
+
+  | méthode | top1 | top3 | top6 | top10 |
+  | --- | --- | --- | --- | --- |
+  | emb | 32 | 37 | 40 | 43 |
+  | bm25 | 30 | 36 | 38 | 41 |
+  | rrf (emb+bm25) | 30 | 38 | 42 | 43 |
+
+- Le sens seul : +2 partout ; la fusion RRF : +4 au top6 contre BM25 seul.
+- Complémentarité (top6) : sens seul gagne [145, 213, 222, 262, 299] ; mots seuls [71, 160,
+  285] ; les deux ratent [247, 303, 435, 436].
+- Limites : 47 questions (les plus dures), sessions tronquées, mesure au niveau session.
+- Script : `bench-publics/sem47_mbp.py` (+ `sem47.json`).
