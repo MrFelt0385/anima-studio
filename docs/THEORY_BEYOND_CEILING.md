@@ -262,3 +262,23 @@ these 23 to see the ceiling. No further spend until that coverage question is an
 - **On the 47 oracle-only: 40/47** — 24/24 non-counting, 16/23 counting.
   Remaining 7, all counting: 71, 91, 102, 118, 131, 201, 222.
 - **Running total: about $0.052.**
+
+## 14. Essai 12 — the last seven counting questions (28 Dec)
+
+- **71** (projects led): reader on the ledger with a strict counting prompt (list
+  the distinct items, then count) → **yes** (2).
+- **91** (cuisines): the code counts the distinct cuisine names (ethiopian, indian,
+  korean, vegan) = 4 → **yes**.
+- **102** (health devices): reader with the same strict prompt → **yes** (4).
+- **118** (rare items): sum per category, deduplicated (12 figurines, 57 records,
+  5 books, 25 coins) = 99 → **yes**.
+- **131** (years of education): the gold answer is an abstention
+  (« information is not enough », the Master's years are missing) → reader says
+  the ledger does not state it → **yes**.
+- **201** (online courses): 12 Coursera in the ledger + 8 edX found in the text by
+  regex → 8 + 12 = 20 → **yes**.
+- **222** (siblings): 3 sisters + 1 brother = 4 → **yes**.
+- **On the 47 oracle-only: 47/47** — 24/24 non-counting, 23/23 counting.
+  Ceiling reached on the gold-ledger bound (extraction + retrieval still to be
+  built end to end before this can be claimed on the 500).
+- **Running total: about $0.054.**
