@@ -337,3 +337,15 @@ these 23 to see the ceiling. No further spend until that coverage question is an
   * the same 7 questions win in both (115, 345, 247, 344, 436, 251, 494): the phrasing
     does not change which failures come back.
 - **Running total: about $0.80.**
+
+## 19. Essai 16 — old phase 1, new phase 2 (28 Dec)
+
+- Old SYS_TABLE + new SYS_ANSWER2, same 45 questions (30 v82 failures + 15 successes, seed 1),
+  same engine.
+- Failures: **14/30** (vs 10/30 essai 15, 9/30 essai 14). New wins not in 15: 91, 166, 317,
+  205, 104; lost: 494.
+- Successes: **12/15** (lost 133, 332, 139), against 13/15 in 15 and 28/30 in 14.
+- Best arm on the failures is old P1 + new P2 — +5 against new P1 + new P2, McNemar
+  p ≈ 0.22 (not significant). The new phase 2 helps the failures and costs a few
+  successes; the new phase 1 adds nothing.
+- **Running total: about $1.01.**
