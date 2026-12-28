@@ -223,3 +223,21 @@ these 23 to see the ceiling. No further spend until that coverage question is an
 - **On the 47 oracle-only: 32/47** (counting 15 with the union + date executor, non-counting
   17 = 13 + the 3 preferences + 299), against 0/47 for engine v82.
 - **Running total: $0.049.**
+
+## 12. Essai 10 — executors on the gold ledger (28 Dec): order by date, age, quote
+
+- **247 (order of three trips)**: sort the ledger by date, keep Muir Woods (03-10), Big Sur
+  (04-20), Yosemite (05-15) → **Muir Woods, Big Sur, Yosemite**, judge yes.
+- **494 (chorus chord progression)**: the sequence C D E F G A B A G F E D C was in the
+  *citation* of the « Do majeur » occurrence; select the quotes holding a note sequence →
+  **yes**.
+- **185 (age when Alex was born)**: ages read from the ledger (user 32, Alex 21) → 32 − 21
+  = **11**, judge yes. (First regex took 75 = the grandmother and gave 54; fixed.)
+- **269 (airlines order)**: fails still — sorting by session date puts Delta/United/American
+  on the wrong days; their flight dates are in the text (« le 10 février ») and need the
+  event-date registry (registre_dates, TEMPS_REFERENCES.md §5–6).
+- **207, 435, 468, 76**: the ledger does not hold the answer (9:00 AM, « Instant Pot »,
+  the 27th item of the list, the missing $25) — extraction gap, not a reading gap.
+- **On the 47 oracle-only: 35/47** (15 counting + 20 non-counting). Remaining 12: 8 counting
+  (71, 76, 91, 102, 118, 131, 201, 222), 4 non-counting (207, 269, 435, 468).
+- **Running total: $0.049.**
